@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:upp_one/main.dart';
 import 'package:upp_one/core/theme/app_typography.dart';
+import 'package:upp_one/core/theme/app_colors.dart';
+import 'package:upp_one/core/theme/app_theme.dart';
 
 List<String> displayedLogoAssets(
   WidgetTester tester,
@@ -271,6 +273,126 @@ void main() {
         AppTypography.headingFont,
       );
     }
+
+    expect(tester.takeException(), isNull);
+  });
+  test('UPP ONE light theme configuration', () {
+    final theme = AppTheme.light;
+
+    expect(theme.brightness, Brightness.light);
+    expect(
+      theme.colorScheme.primary,
+      AppColors.navy,
+    );
+    expect(
+      theme.scaffoldBackgroundColor,
+      AppColors.lightBackground,
+    );
+    expect(
+      theme.colorScheme.surface,
+      AppColors.lightSurface,
+    );
+    expect(
+      theme.colorScheme.onSurface,
+      AppColors.lightPrimaryText,
+    );
+  });
+
+  test('UPP ONE dark theme configuration', () {
+    final theme = AppTheme.dark;
+
+    expect(theme.brightness, Brightness.dark);
+    expect(
+      theme.colorScheme.primary,
+      AppColors.gold,
+    );
+    expect(
+      theme.scaffoldBackgroundColor,
+      AppColors.darkBackground,
+    );
+    expect(
+      theme.colorScheme.surface,
+      AppColors.darkSurface,
+    );
+    expect(
+      theme.colorScheme.onSurface,
+      AppColors.darkPrimaryText,
+    );
+  });
+
+  test('UPP ONE central theme typography', () {
+    final themes = [
+      AppTheme.light,
+      AppTheme.dark,
+    ];
+
+    for (final theme in themes) {
+      expect(
+        theme.textTheme.headlineLarge!.fontFamily,
+        AppTypography.headingFont,
+      );
+      expect(
+        theme.textTheme.bodyMedium!.fontFamily,
+        AppTypography.bodyFont,
+      );
+      expect(
+        theme.textTheme.headlineLarge!.fontSize,
+        26,
+      );
+      expect(
+        theme.textTheme.bodyMedium!.fontSize,
+        14,
+      );
+    }
+  });
+
+  testWidgets('UPP ONE adaptive theme integration',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    final scaffold = find.byType(Scaffold);
+
+    ThemeData currentTheme() {
+      return Theme.of(tester.element(scaffold));
+    }
+
+    expect(
+      currentTheme().brightness,
+      Brightness.light,
+    );
+    expect(
+      currentTheme().colorScheme.primary,
+      AppColors.navy,
+    );
+
+    await tester.tap(
+      find.byKey(const Key('theme_toggle')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      currentTheme().brightness,
+      Brightness.dark,
+    );
+    expect(
+      currentTheme().colorScheme.primary,
+      AppColors.gold,
+    );
+
+    await tester.tap(
+      find.byKey(const Key('theme_toggle')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      currentTheme().brightness,
+      Brightness.light,
+    );
+    expect(
+      currentTheme().colorScheme.primary,
+      AppColors.navy,
+    );
 
     expect(tester.takeException(), isNull);
   });
