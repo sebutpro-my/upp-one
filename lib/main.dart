@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_typography.dart';
+import 'core/theme/app_theme.dart';
 
 void main() {
   runApp(const MyApp());
@@ -50,26 +51,8 @@ class _MyAppState extends State<MyApp> {
       debugShowCheckedModeBanner: false,
       themeMode:
           _isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: ThemeData(
-        useMaterial3: true,
-        fontFamily: AppTypography.bodyFont,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.navy,
-          brightness: Brightness.light,
-        ),
-        scaffoldBackgroundColor:
-            AppColors.lightBackground,
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        fontFamily: AppTypography.bodyFont,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.gold,
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor:
-            AppColors.darkBackground,
-      ),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
       home: LogoPreviewPage(
         isDarkMode: _isDarkMode,
         onToggleTheme: _toggleTheme,
