@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_typography.dart';
 import 'core/theme/app_theme.dart';
+import 'widgets/app_logo.dart';
 
 void main() {
   runApp(const MyApp());
@@ -136,9 +137,10 @@ class LogoPreviewPage extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   Image.asset(
-                    isDarkMode
-                        ? AppAssets.logoWhite
-                        : AppAssets.logoPrimary,
+                    AppLogo.assetFor(
+                      AppLogoType.primary,
+                      isDarkMode,
+                    ),
                     key: const Key('main_logo'),
                     height: 240,
                     fit: BoxFit.contain,
@@ -188,9 +190,10 @@ class LogoPreviewPage extends StatelessWidget {
 
                   _buildLogoCard(
                     title: 'Logo Horizontal',
-                    asset: isDarkMode
-                        ? AppAssets.logoHorizontalWhite
-                        : AppAssets.logoHorizontal,
+                    asset: AppLogo.assetFor(
+                      AppLogoType.horizontal,
+                      isDarkMode,
+                    ),
                     height: 100,
                     surfaceColor: surfaceColor,
                     textColor: textColor,
@@ -200,9 +203,10 @@ class LogoPreviewPage extends StatelessWidget {
 
                   _buildLogoCard(
                     title: 'Logo Monogram',
-                    asset: isDarkMode
-                        ? AppAssets.logoMonogramWhite
-                        : AppAssets.logoMonogram,
+                    asset: AppLogo.assetFor(
+                      AppLogoType.monogram,
+                      isDarkMode,
+                    ),
                     height: 120,
                     surfaceColor: surfaceColor,
                     textColor: textColor,
