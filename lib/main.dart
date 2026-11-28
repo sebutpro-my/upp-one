@@ -103,7 +103,9 @@ class LogoPreviewPage extends StatelessWidget {
         title: const Text(
           'UPP ONE',
           style: TextStyle(
-            fontWeight: FontWeight.bold,
+            fontFamily: AppTypography.headingFont,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
           ),
         ),
         actions: [
@@ -140,10 +142,11 @@ class LogoPreviewPage extends StatelessWidget {
                     'PENGUJIAN IDENTITI VISUAL',
                     textAlign: TextAlign.center,
                     style: TextStyle(
+                      fontFamily: AppTypography.headingFont,
                       color: textColor,
                       fontSize: 12,
                       letterSpacing: 2,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
 
@@ -270,8 +273,9 @@ class LogoPreviewPage extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
+              fontFamily: AppTypography.headingFont,
               fontSize: 14,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
               color: textColor,
             ),
           ),
