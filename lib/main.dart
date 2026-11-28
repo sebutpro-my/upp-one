@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_colors.dart';
+import 'core/theme/app_typography.dart';
 
 void main() {
   runApp(const MyApp());
@@ -51,6 +52,7 @@ class _MyAppState extends State<MyApp> {
           _isDarkMode ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
         useMaterial3: true,
+        fontFamily: AppTypography.bodyFont,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.navy,
           brightness: Brightness.light,
@@ -60,6 +62,7 @@ class _MyAppState extends State<MyApp> {
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
+        fontFamily: AppTypography.bodyFont,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.gold,
           brightness: Brightness.dark,
