@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:upp_one/main.dart';
+import 'package:upp_one/core/theme/app_typography.dart';
 
 List<String> displayedLogoAssets(
   WidgetTester tester,
@@ -205,5 +206,72 @@ void main() {
 
       expect(tester.takeException(), isNull);
     }
+  });
+  testWidgets('UPP ONE Inter light mode font',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    final MaterialApp app = tester.widget<MaterialApp>(
+      find.byType(MaterialApp),
+    );
+
+    expect(
+      app.theme!.textTheme.bodyMedium!.fontFamily,
+      AppTypography.bodyFont,
+    );
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('UPP ONE Inter dark mode font',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const Key('theme_toggle')),
+    );
+
+    await tester.pumpAndSettle();
+
+    final MaterialApp app = tester.widget<MaterialApp>(
+      find.byType(MaterialApp),
+    );
+
+    expect(app.themeMode, ThemeMode.dark);
+
+    expect(
+      app.darkTheme!.textTheme.bodyMedium!.fontFamily,
+      AppTypography.bodyFont,
+    );
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('UPP ONE Plus Jakarta Sans headings',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    final headings = [
+      'UPP ONE',
+      'PENGUJIAN IDENTITI VISUAL',
+      'Logo Horizontal',
+      'Logo Monogram',
+    ];
+
+    for (final heading in headings) {
+      final Text text = tester.widget<Text>(
+        find.text(heading),
+      );
+
+      expect(
+        text.style?.fontFamily,
+        AppTypography.headingFont,
+      );
+    }
+
+    expect(tester.takeException(), isNull);
   });
 }
