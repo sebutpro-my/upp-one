@@ -88,10 +88,13 @@ class ComponentPreview extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        const AppButton(
-          label: 'Memproses',
-          onPressed: null,
-          isLoading: true,
+        const TickerMode(
+          enabled: false,
+          child: AppButton(
+            label: 'Memproses',
+            onPressed: null,
+            isLoading: true,
+          ),
         ),
         const SizedBox(height: 12),
 
