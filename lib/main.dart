@@ -9,26 +9,6 @@ void main() {
   runApp(const MyApp());
 }
 
-class AppAssets {
-  static const String logoPrimary =
-      'assets/logos/logo_primary.png';
-
-  static const String logoWhite =
-      'assets/logos/logo_white.PNG';
-
-  static const String logoHorizontal =
-      'assets/logos/logo_horizontal.png';
-
-  static const String logoHorizontalWhite =
-      'assets/logos/logo_horizontal_white.png';
-
-  static const String logoMonogram =
-      'assets/logos/logo_monogram.png';
-
-  static const String logoMonogramWhite =
-      'assets/logos/logo_monogram_white.png';
-}
-
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
