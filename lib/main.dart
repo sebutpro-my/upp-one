@@ -4,6 +4,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_typography.dart';
 import 'core/theme/app_theme.dart';
 import 'widgets/app_logo.dart';
+import 'widgets/component_preview.dart';
 
 void main() {
   runApp(const MyApp());
@@ -183,9 +184,12 @@ class LogoPreviewPage extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 32),
-
+                  const Divider(),
+                  const SizedBox(height: 24),
+                  const ComponentPreview(),
+                  const SizedBox(height: 32),
                   Text(
-                    'UPP ONE | Modul 1.1E',
+                    'UPP ONE | Modul 1.2E',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
