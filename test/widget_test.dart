@@ -5,6 +5,7 @@ import 'package:upp_one/main.dart';
 import 'package:upp_one/core/theme/app_typography.dart';
 import 'package:upp_one/core/theme/app_colors.dart';
 import 'package:upp_one/core/theme/app_theme.dart';
+import 'package:upp_one/widgets/app_logo.dart';
 
 List<String> displayedLogoAssets(
   WidgetTester tester,
@@ -394,6 +395,113 @@ void main() {
       AppColors.navy,
     );
 
+    expect(tester.takeException(), isNull);
+  });
+  test('UPP ONE adaptive logo asset mapping', () {
+    expect(
+      AppLogo.assetFor(AppLogoType.primary, false),
+      AppAssets.logoPrimary,
+    );
+    expect(
+      AppLogo.assetFor(AppLogoType.primary, true),
+      AppAssets.logoWhite,
+    );
+    expect(
+      AppLogo.assetFor(AppLogoType.horizontal, false),
+      AppAssets.logoHorizontal,
+    );
+    expect(
+      AppLogo.assetFor(AppLogoType.horizontal, true),
+      AppAssets.logoHorizontalWhite,
+    );
+    expect(
+      AppLogo.assetFor(AppLogoType.monogram, false),
+      AppAssets.logoMonogram,
+    );
+    expect(
+      AppLogo.assetFor(AppLogoType.monogram, true),
+      AppAssets.logoMonogramWhite,
+    );
+  });
+
+  test('UPP ONE primary logo size normalization', () {
+    expect(
+      AppLogo.visualHeight(
+        AppLogoType.primary, false, 240,
+      ),
+      240,
+    );
+
+    expect(
+      AppLogo.visualHeight(
+        AppLogoType.primary, true, 240,
+      ),
+      closeTo(221, 0.001),
+    );
+
+    expect(
+      AppLogo.visualHeight(
+        AppLogoType.primary, true, 120,
+      ),
+      closeTo(110.5, 0.001),
+    );
+  });
+
+  test('UPP ONE secondary logo sizes preserved', () {
+    for (final type in [
+      AppLogoType.horizontal,
+      AppLogoType.monogram,
+    ]) {
+      expect(
+        AppLogo.visualHeight(type, false, 120),
+        120,
+      );
+      expect(
+        AppLogo.visualHeight(type, true, 120),
+        120,
+      );
+    }
+  });
+
+  testWidgets('UPP ONE reusable logo components',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byType(AppLogo),
+      findsNWidgets(3),
+    );
+
+    Image primaryLogo() {
+      return tester.widget<Image>(
+        find.byKey(const Key('main_logo')),
+      );
+    }
+
+    expect(primaryLogo().height, 240);
+
+    await tester.tap(
+      find.byKey(const Key('theme_toggle')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byType(AppLogo),
+      findsNWidgets(3),
+    );
+
+    expect(
+      primaryLogo().height,
+      closeTo(221, 0.001),
+    );
+
+    await tester.tap(
+      find.byKey(const Key('theme_toggle')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(primaryLogo().height, 240);
     expect(tester.takeException(), isNull);
   });
 }
