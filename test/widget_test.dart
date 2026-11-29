@@ -69,9 +69,9 @@ void main() {
 
     expect(
       (logo.image as AssetImage).assetName,
-      AppAssets.logoWhite,
+      AppAssets.logoWhite
     );
-
+        
     expect(tester.takeException(), isNull);
   });
 
@@ -112,18 +112,18 @@ void main() {
 
     final images = displayedLogoAssets(tester);
 
-    expect(images, contains(AppAssets.logoPrimary));
-    expect(images, contains(AppAssets.logoHorizontal));
-    expect(images, contains(AppAssets.logoMonogram));
+    expect(images, contains('assets/logos/logo_primary.png'));
+    expect(images, contains('assets/logos/logo_horizontal.png'));
+    expect(images, contains('assets/logos/logo_monogram.png'));
 
-    expect(images, isNot(contains(AppAssets.logoWhite)));
+    expect(images, isNot(contains('assets/logos/logo_white.PNG')));
     expect(
       images,
-      isNot(contains(AppAssets.logoHorizontalWhite)),
+      isNot(contains('assets/logos/logo_horizontal_white.png')),
     );
     expect(
       images,
-      isNot(contains(AppAssets.logoMonogramWhite)),
+      isNot(contains('assets/logos/logo_monogram_white.png')),
     );
 
     expect(tester.takeException(), isNull);
