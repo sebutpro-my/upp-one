@@ -136,19 +136,10 @@ class LogoPreviewPage extends StatelessWidget {
 
                   const SizedBox(height: 24),
 
-                  SizedBox(
+                  const AppLogo(
+                    type: AppLogoType.primary,
                     height: 240,
-                    child: Center(
-                      child: Image.asset(
-                        AppLogo.assetFor(
-                          AppLogoType.primary,
-                          isDarkMode,
-                        ),
-                        key: const Key('main_logo'),
-                        height: isDarkMode ? 221 : 240,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
+                    imageKey: Key('main_logo'),
                   ),
 
                   const SizedBox(height: 20),
