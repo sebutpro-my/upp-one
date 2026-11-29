@@ -11,12 +11,14 @@ class AppLogo extends StatelessWidget {
   final AppLogoType type;
   final double height;
   final double? width;
-
+  final Key? imageKey;
+  
   const AppLogo({
     super.key,
     this.type = AppLogoType.primary,
     this.height = 120,
     this.width,
+    this.imageKey,
   });
 
   static String assetFor(
@@ -64,6 +66,7 @@ class AppLogo extends StatelessWidget {
       child: Center(
         child: Image.asset(
           assetFor(type, isDark),
+          key: imageKey,
           height: visualHeight(type, isDark, height),
           width: width,
           fit: BoxFit.contain,
