@@ -195,10 +195,7 @@ class LogoPreviewPage extends StatelessWidget {
 
                   _buildLogoCard(
                     title: 'Logo Horizontal',
-                    asset: AppLogo.assetFor(
-                      AppLogoType.horizontal,
-                      isDarkMode,
-                    ),
+                    logoType: AppLogoType.horizontal,
                     height: 100,
                     surfaceColor: surfaceColor,
                     textColor: textColor,
@@ -208,10 +205,7 @@ class LogoPreviewPage extends StatelessWidget {
 
                   _buildLogoCard(
                     title: 'Logo Monogram',
-                    asset: AppLogo.assetFor(
-                      AppLogoType.monogram,
-                      isDarkMode,
-                    ),
+                    logoType: AppLogoType.monogram,
                     height: 120,
                     surfaceColor: surfaceColor,
                     textColor: textColor,
@@ -249,7 +243,7 @@ class LogoPreviewPage extends StatelessWidget {
 
   Widget _buildLogoCard({
     required String title,
-    required String asset,
+    required AppLogoType logoType,
     required double height,
     required Color surfaceColor,
     required Color textColor,
@@ -272,10 +266,9 @@ class LogoPreviewPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Image.asset(
-            asset,
+          AppLogo(
+            type: logoType,
             height: height,
-            fit: BoxFit.contain,
           ),
         ],
       ),
