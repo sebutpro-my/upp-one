@@ -41,17 +41,35 @@ class AppLogo extends StatelessWidget {
     }
   }
 
+  static double visualHeight(
+    AppLogoType type,
+    bool isDark,
+    double height,
+  ) {
+    if (type == AppLogoType.primary && isDark) {
+      return height * (221 / 240);
+    }
+
+    return height;
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDark =
         Theme.of(context).brightness == Brightness.dark;
 
-    return Image.asset(
-      assetFor(type, isDark),
+    return SizedBox(
       height: height,
       width: width,
-      fit: BoxFit.contain,
-      semanticLabel: 'UPP ONE',
+      child: Center(
+        child: Image.asset(
+          assetFor(type, isDark),
+          height: visualHeight(type, isDark, height),
+          width: width,
+          fit: BoxFit.contain,
+          semanticLabel: 'UPP ONE',
+        ),
+      ),
     );
   }
 }
