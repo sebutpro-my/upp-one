@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../widgets/app_card.dart';
+import 'design_identity_page.dart';
 
 class DesignSystemPage extends StatelessWidget {
   const DesignSystemPage({
@@ -59,7 +60,7 @@ class DesignSystemPage extends StatelessWidget {
 
                   const SizedBox(height: 20),
 
-                  _buildCategories(isDark),
+                  _buildCategories(context, isDark),
 
                   const SizedBox(height: 32),
 
@@ -168,7 +169,10 @@ class DesignSystemPage extends StatelessWidget {
     );
   }
 
-  Widget _buildCategories(bool isDark) {
+  Widget _buildCategories(
+    BuildContext context,
+    bool isDark,
+  ) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final bool useTwoColumns =
@@ -189,6 +193,14 @@ class DesignSystemPage extends StatelessWidget {
                 description: 'Logo dan aset rasmi.',
                 icon: Icons.image_outlined,
                 isDark: isDark,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) =>
+                          const DesignIdentityPage(),
+                    ),
+                  );
+                },
               ),
             ),
 
@@ -253,82 +265,96 @@ class DesignSystemPage extends StatelessWidget {
   }
 
   Widget _buildCategoryCard({
-    required String title,
-    required String description,
-    required IconData icon,
-    required bool isDark,
-  }) {
-    return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.secondarySurface(
-                isDark,
+  required String title,
+  required String description,
+  required IconData icon,
+  required bool isDark,
+  VoidCallback? onTap,
+}) {
+  final bool isActive = onTap != null;
+
+  return AppCard(
+    onTap: onTap,
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment:
+          CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.secondarySurface(
+              isDark,
+            ),
+            borderRadius:
+                BorderRadius.circular(12),
+          ),
+          child: Icon(
+            icon,
+            color: AppColors.primary(isDark),
+            size: 24,
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        Text(
+          title,
+          style: AppTypography.bodyMedium(
+            isDark,
+          ).copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        Text(
+          description,
+          style: AppTypography.bodySmall(
+            isDark,
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                isActive
+                    ? 'Lihat komponen'
+                    : 'Dalam integrasi',
+                style: AppTypography.caption(
+                  isDark,
+                ).copyWith(
+                  color: isActive
+                      ? AppColors.primary(isDark)
+                      : AppColors.secondaryText(
+                          isDark,
+                        ),
+                  fontWeight: isActive
+                      ? FontWeight.w600
+                      : FontWeight.w400,
+                ),
               ),
-              borderRadius:
-                  BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: AppColors.primary(isDark),
-              size: 24,
-            ),
-          ),
 
-          const SizedBox(height: 16),
-
-          Text(
-            title,
-            style: AppTypography.bodyMedium(
-              isDark,
-            ).copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          Text(
-            description,
-            style: AppTypography.bodySmall(
-              isDark,
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Dalam integrasi',
-                  style: AppTypography.caption(
-                    isDark,
-                  ).copyWith(
-                    color: AppColors.secondaryText(
+            Icon(
+              isActive
+                  ? Icons.chevron_right
+                  : Icons.schedule_outlined,
+              size: 16,
+              color: isActive
+                  ? AppColors.primary(isDark)
+                  : AppColors.secondaryText(
                       isDark,
                     ),
-                  ),
-                ),
-              ),
-
-              Icon(
-                Icons.chevron_right,
-                size: 16,
-                color: AppColors.secondaryText(
-                  isDark,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+ }
