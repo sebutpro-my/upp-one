@@ -227,13 +227,13 @@ class LogoPreviewPage extends StatelessWidget {
                                   'Pengujian Status',
                                 ),
                               ),
-                              body: const SafeArea(
+                              body: SafeArea(
                                 child: Center(
                                   child: ConstrainedBox(
-                                    constraints: BoxConstraints(
+                                    constraints: const BoxConstraints(
                                       maxWidth: 600,
                                     ),
-                                    child: SingleChildScrollView(
+                                    child: const SingleChildScrollView(
                                       padding: EdgeInsets.all(24),
                                       child: StatusPreview(),
                                     ),
