@@ -4,6 +4,8 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../widgets/app_card.dart';
 import 'design_identity_page.dart';
+import 'design_colors_page.dart';
+import 'design_typography_page.dart';
 
 class DesignSystemPage extends StatelessWidget {
   const DesignSystemPage({
@@ -205,26 +207,42 @@ class DesignSystemPage extends StatelessWidget {
             ),
 
             SizedBox(
-              width: itemWidth,
-              child: _buildCategoryCard(
-                title: 'Sistem Warna',
-                description:
-                    'Palet warna Light dan Dark.',
-                icon: Icons.palette_outlined,
-                isDark: isDark,
-              ),
-            ),
+  width: itemWidth,
+  child: _buildCategoryCard(
+    title: 'Sistem Warna',
+    description:
+        'Palet warna Light dan Dark.',
+    icon: Icons.palette_outlined,
+    isDark: isDark,
+    onTap: () {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) =>
+              const DesignColorsPage(),
+        ),
+      );
+    },
+  ),
+),
 
             SizedBox(
-              width: itemWidth,
-              child: _buildCategoryCard(
-                title: 'Tipografi',
-                description:
-                    'Font, tajuk dan teks.',
-                icon: Icons.text_fields,
-                isDark: isDark,
-              ),
-            ),
+  width: itemWidth,
+  child: _buildCategoryCard(
+    title: 'Tipografi',
+    description:
+        'Font, tajuk dan teks.',
+    icon: Icons.text_fields,
+    isDark: isDark,
+    onTap: () {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) =>
+              const DesignTypographyPage(),
+        ),
+      );
+    },
+  ),
+),
 
             SizedBox(
               width: itemWidth,
