@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_typography.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/app_theme_storage.dart';
 import 'widgets/app_logo.dart';
 import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
@@ -20,13 +21,45 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  bool _isDarkMode = false;
+  bool _isDarkMode =
+    AppThemeStorage.defaultIsDarkMode;
 
-  void _toggleTheme() {
-    setState(() {
-      _isDarkMode = !_isDarkMode;
-    });
+bool _hasUserChangedTheme = false;
+
+@override
+void initState() {
+  super.initState();
+  _loadSavedTheme();
+}
+
+Future<void> _loadSavedTheme() async {
+  final savedTheme =
+      await AppThemeStorage.loadTheme();
+
+  if (!mounted || _hasUserChangedTheme) {
+    return;
   }
+
+  if (_isDarkMode == savedTheme) {
+    return;
+  }
+
+  setState(() {
+    _isDarkMode = savedTheme;
+  });
+}
+
+  Future<void> _toggleTheme() async {
+  _hasUserChangedTheme = true;
+
+  final newTheme = !_isDarkMode;
+
+  setState(() {
+    _isDarkMode = newTheme;
+  });
+
+  await AppThemeStorage.saveTheme(newTheme);
+}
 
   @override
   Widget build(BuildContext context) {
