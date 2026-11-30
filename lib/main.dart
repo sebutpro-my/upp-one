@@ -6,6 +6,7 @@ import 'core/theme/app_theme.dart';
 import 'widgets/app_logo.dart';
 import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
+import 'widgets/status_preview.dart';
 
 void main() {
   runApp(const MyApp());
@@ -193,8 +194,69 @@ class LogoPreviewPage extends StatelessWidget {
                   const SizedBox(height: 24),
                   const FormPreview(),
                   const SizedBox(height: 32),
+                  const Divider(),
+                  const SizedBox(height: 24),
+
                   Text(
-                    'UPP ONE | Modul 1.2E',
+                    'Komponen Status dan Notifikasi',
+                    style: AppTypography.headingMedium(
+                      isDarkMode,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    'Pengujian tujuh komponen status '
+                    'dan keadaan sistem.',
+                    style: AppTypography.bodySmall(
+                      isDarkMode,
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (context) {
+                            return Scaffold(
+                              appBar: AppBar(
+                                title: const Text(
+                                  'Pengujian Status',
+                                ),
+                              ),
+                              body: const SafeArea(
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: 600,
+                                    ),
+                                    child: SingleChildScrollView(
+                                      padding: EdgeInsets.all(24),
+                                      child: StatusPreview(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.notifications_outlined,
+                    ),
+                    label: const Text(
+                      'Buka Pengujian Status',
+                    ),
+                  ),
+
+                  const SizedBox(height: 32),
+
+                  Text(
+                    'UPP ONE | Modul 1.2G',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
