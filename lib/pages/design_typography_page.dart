@@ -453,7 +453,7 @@ class DesignTypographyPage extends StatelessWidget {
             FontWeight.w400;
 
     final fontWeightValue =
-        (fontWeight.index + 1) * 100;
+        fontWeight.value;
 
     final displayFontName =
         fontFamily == AppTypography.headingFont
