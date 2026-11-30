@@ -27,12 +27,12 @@ void main() {
 
       expect(
         find.byType(AppButton, skipOffstage: false),
-        findsNWidgets(6),
+        findsNWidgets(8),
       );
 
       expect(
         find.byType(AppCard, skipOffstage: false),
-        findsNWidgets(7),
+        findsNWidgets(10),
       );
 
       expect(
@@ -70,7 +70,7 @@ void main() {
             AppButton,
             skipOffstage: false,
           ),
-          findsNWidgets(6),
+          findsNWidgets(8),
         );
 
         expect(
