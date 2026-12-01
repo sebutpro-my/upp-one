@@ -533,7 +533,7 @@ void main() {
 
       expect(
         find.text('Lihat komponen'),
-        findsNWidgets(5),
+        findsNWidgets(6),
       );
 
       expect(tester.takeException(), isNull);
