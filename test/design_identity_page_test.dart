@@ -322,12 +322,12 @@ void main() {
 
       expect(
         find.text('Lihat komponen'),
-        findsNWidgets(5),
+        findsNWidgets(6),
       );
 
       expect(
         find.text('Dalam integrasi'),
-        findsOneWidget,
+        findsNothing,
       );
     },
   );
@@ -448,14 +448,39 @@ void main() {
   );
 
   testWidgets(
-    'Inactive category does not open a page',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        buildTestApp(
-          const DesignSystemPage(),
-        ),
-      );
+  'DesignSystemPage has all categories active',
+  (WidgetTester tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const DesignSystemPage(),
+      ),
+    );
 
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Lihat komponen'),
+      findsNWidgets(6),
+    );
+
+    expect(
+      find.text('Dalam integrasi'),
+      findsNothing,
+    );
+
+    expect(
+      find.byIcon(Icons.chevron_right),
+      findsNWidgets(6),
+    );
+
+    expect(
+      find.byIcon(Icons.schedule_outlined),
+      findsNothing,
+    );
+
+    expect(tester.takeException(), isNull);
+  },
+);
       await tester.pumpAndSettle();
 
       final inactiveCard = find.text(
