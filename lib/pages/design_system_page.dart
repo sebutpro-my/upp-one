@@ -6,6 +6,7 @@ import '../widgets/app_card.dart';
 import 'design_identity_page.dart';
 import 'design_colors_page.dart';
 import 'design_typography_page.dart';
+import 'design_components_page.dart';
 
 class DesignSystemPage extends StatelessWidget {
   const DesignSystemPage({
@@ -245,15 +246,23 @@ class DesignSystemPage extends StatelessWidget {
 ),
 
             SizedBox(
-              width: itemWidth,
-              child: _buildCategoryCard(
-                title: 'Butang dan Kad',
-                description:
-                    'Komponen antaramuka.',
-                icon: Icons.touch_app_outlined,
-                isDark: isDark,
-              ),
-            ),
+  width: itemWidth,
+  child: _buildCategoryCard(
+    title: 'Butang dan Kad',
+    description:
+        'Komponen antaramuka.',
+    icon: Icons.touch_app_outlined,
+    isDark: isDark,
+    onTap: () {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) =>
+              const DesignComponentsPage(),
+        ),
+      );
+    },
+  ),
+),
 
             SizedBox(
               width: itemWidth,
