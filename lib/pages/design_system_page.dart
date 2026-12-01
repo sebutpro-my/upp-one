@@ -8,6 +8,7 @@ import 'design_colors_page.dart';
 import 'design_typography_page.dart';
 import 'design_components_page.dart';
 import 'design_form_page.dart';
+import 'design_status_page.dart';
 
 class DesignSystemPage extends StatelessWidget {
   const DesignSystemPage({
@@ -285,15 +286,23 @@ class DesignSystemPage extends StatelessWidget {
 ),
 
             SizedBox(
-              width: itemWidth,
-              child: _buildCategoryCard(
-                title: 'Status dan Notifikasi',
-                description:
-                    'Badge, makluman dan ralat.',
-                icon: Icons.notifications_outlined,
-                isDark: isDark,
-              ),
-            ),
+  width: itemWidth,
+  child: _buildCategoryCard(
+    title: 'Status dan Notifikasi',
+    description:
+        'Badge, makluman dan ralat.',
+    icon: Icons.notifications_outlined,
+    isDark: isDark,
+    onTap: () {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) =>
+              const DesignStatusPage(),
+        ),
+      );
+    },
+  ),
+),
           ],
         );
       },
