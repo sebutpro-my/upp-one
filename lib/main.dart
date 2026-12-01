@@ -8,6 +8,7 @@ import 'widgets/app_logo.dart';
 import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
 import 'widgets/status_preview.dart';
+import 'pages/design_system_page.dart';
 
 void main() {
   runApp(const MyApp());
@@ -221,7 +222,118 @@ class LogoPreviewPage extends StatelessWidget {
                   const SizedBox(height: 32),
                   const Divider(),
                   const SizedBox(height: 24),
-                  const ComponentPreview(),
+                  Card(
+  color: AppColors.surface(isDarkMode),
+  elevation: 0,
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(16),
+    side: BorderSide(
+      color: AppColors.border(isDarkMode),
+    ),
+  ),
+  child: Padding(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment:
+          CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.secondarySurface(
+                  isDarkMode,
+                ),
+                borderRadius:
+                    BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.layers_outlined,
+                color:
+                    AppColors.primary(isDarkMode),
+                size: 24,
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'UPP ONE Design System',
+                    style:
+                        AppTypography.headingSmall(
+                      isDarkMode,
+                    ),
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    'Pusat rujukan reka bentuk '
+                    'dan komponen sistem.',
+                    style: AppTypography.bodySmall(
+                      isDarkMode,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 16),
+
+        ElevatedButton.icon(
+          key: const Key(
+            'open_design_system',
+          ),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) =>
+                    const DesignSystemPage(),
+              ),
+            );
+          },
+          icon: const Icon(
+            Icons.layers_outlined,
+          ),
+          label: const Text(
+            'Buka Design System',
+          ),
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(
+              double.infinity,
+              48,
+            ),
+            backgroundColor:
+                AppColors.primary(isDarkMode),
+            foregroundColor:
+                AppColors.onPrimary(isDarkMode),
+            shape: RoundedRectangleBorder(
+              borderRadius:
+                  BorderRadius.circular(12),
+            ),
+          ),
+        ),
+      ],
+    ),
+  ),
+),
+
+const SizedBox(height: 32),
+
+const Divider(),
+
+const SizedBox(height: 24),
+
+const ComponentPreview(),
                   const SizedBox(height: 32),
                   const Divider(),
                   const SizedBox(height: 24),
