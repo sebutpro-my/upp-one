@@ -200,11 +200,15 @@ void main() {
       );
 
       expect(
-        find.text(
-          'Saya mengesahkan maklumat ini.',
-        ),
-        findsOneWidget,
-      );
+  find.descendant(
+    of: find.byType(AppCheckbox),
+    matching: find.textContaining(
+      'Saya mengesahkan maklumat ini',
+      findRichText: true,
+    ),
+  ),
+  findsOneWidget,
+);
 
       expect(
         find.text('Aktifkan Notifikasi'),
