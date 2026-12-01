@@ -7,6 +7,7 @@ import 'design_identity_page.dart';
 import 'design_colors_page.dart';
 import 'design_typography_page.dart';
 import 'design_components_page.dart';
+import 'design_form_page.dart';
 
 class DesignSystemPage extends StatelessWidget {
   const DesignSystemPage({
@@ -265,15 +266,23 @@ class DesignSystemPage extends StatelessWidget {
 ),
 
             SizedBox(
-              width: itemWidth,
-              child: _buildCategoryCard(
-                title: 'Komponen Borang',
-                description:
-                    'Input dan pengesahan.',
-                icon: Icons.edit_note,
-                isDark: isDark,
-              ),
-            ),
+  width: itemWidth,
+  child: _buildCategoryCard(
+    title: 'Komponen Borang',
+    description:
+        'Input dan pengesahan.',
+    icon: Icons.edit_note,
+    isDark: isDark,
+    onTap: () {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) =>
+              const DesignFormPage(),
+        ),
+      );
+    },
+  ),
+),
 
             SizedBox(
               width: itemWidth,
