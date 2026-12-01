@@ -481,35 +481,6 @@ void main() {
     expect(tester.takeException(), isNull);
   },
 );
-      await tester.pumpAndSettle();
-
-      final inactiveCard = find.text(
-        'Status dan Notifikasi',
-      );
-
-      await tester.ensureVisible(inactiveCard);
-      await tester.pump();
-      await tester.tap(inactiveCard);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byType(DesignSystemPage),
-        findsOneWidget,
-      );
-
-      expect(
-        find.byType(DesignIdentityPage),
-        findsNothing,
-      );
-
-      expect(
-        find.text('Dalam integrasi'),
-        findsOneWidget,
-      );
-
-      expect(tester.takeException(), isNull);
-    },
-  );
 
   testWidgets(
     'DesignIdentityPage handles mobile layout',
