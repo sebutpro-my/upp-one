@@ -322,12 +322,12 @@ void main() {
 
       expect(
         find.text('Lihat komponen'),
-        findsOneWidget,
+        findsNWidgets(3),
       );
 
       expect(
         find.text('Dalam integrasi'),
-        findsNWidgets(5),
+        findsNWidgets(3),
       );
     },
   );
@@ -459,7 +459,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final inactiveCard = find.text(
-        'Sistem Warna',
+        'Butang dan Kad',
       );
 
       await tester.ensureVisible(inactiveCard);
@@ -479,7 +479,7 @@ void main() {
 
       expect(
         find.text('Dalam integrasi'),
-        findsNWidgets(5),
+        findsNWidgets(3),
       );
 
       expect(tester.takeException(), isNull);
