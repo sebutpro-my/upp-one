@@ -96,7 +96,7 @@ class _LoginPageState extends State<LoginPage> {
               maxWidth: 460,
             ),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               child: Column(
                 crossAxisAlignment:
                     CrossAxisAlignment.stretch,
@@ -104,23 +104,23 @@ class _LoginPageState extends State<LoginPage> {
                   if (widget.onToggleTheme != null)
                     _buildThemeControl(isDark),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 4),
 
                   _buildIdentity(isDark),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 16),
 
                   _buildLoginCard(isDark),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
                   _buildAccessNotice(isDark),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 12),
 
                   const Divider(),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
 
                   _buildFooter(isDark),
                 ],
@@ -158,11 +158,11 @@ class _LoginPageState extends State<LoginPage> {
       children: [
         const AppLogo(
           type: AppLogoType.primary,
-          height: 180,
+          height: 144,
           imageKey: Key('login_logo'),
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
         Text(
           'Unit Pembangunan dan '
@@ -187,7 +187,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
 
         Center(
           child: Container(
@@ -206,7 +206,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _buildLoginCard(bool isDark) {
     return AppCard(
-  padding: const EdgeInsets.all(24),
+  padding: const EdgeInsets.all(20),
   child: Form(
     key: _formKey,
     autovalidateMode:
@@ -379,7 +379,7 @@ suffixIcon: IconButton(
           ),
         ),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
 
         Text(
           'Sistem Pengurusan Dalaman UPP JAINJ',
