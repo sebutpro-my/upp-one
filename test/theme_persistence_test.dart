@@ -19,7 +19,7 @@ Future<void> openApp(
   WidgetTester tester,
 ) async {
   await tester.pumpWidget(
-    const MyApp(),
+    const MyApp(showDesignPreview: true),
   );
 
   await tester.pumpAndSettle();
