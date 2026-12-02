@@ -7,6 +7,8 @@ import 'login_page.dart';
 
 class AppStartupPage extends StatefulWidget {
   final bool isThemeReady;
+  final bool isSupabaseReady;
+  final bool hasSupabaseError;
   final VoidCallback onToggleTheme;
   final Duration splashDuration;
 
@@ -14,6 +16,8 @@ class AppStartupPage extends StatefulWidget {
     super.key,
     required this.isThemeReady,
     required this.onToggleTheme,
+    this.isSupabaseReady = true,
+    this.hasSupabaseError = false,
     this.splashDuration =
         const Duration(seconds: 2),
   });
@@ -59,7 +63,11 @@ class _AppStartupPageState
     super.didUpdateWidget(oldWidget);
 
     if (oldWidget.isThemeReady !=
-        widget.isThemeReady) {
+            widget.isThemeReady ||
+        oldWidget.isSupabaseReady !=
+            widget.isSupabaseReady ||
+        oldWidget.hasSupabaseError !=
+            widget.hasSupabaseError) {
       _completeStartupIfReady();
     }
   }
@@ -70,7 +78,9 @@ class _AppStartupPageState
     }
 
     if (!_minimumDurationElapsed ||
-        !widget.isThemeReady) {
+        !widget.isThemeReady ||
+        !widget.isSupabaseReady ||
+        widget.hasSupabaseError) {
       return;
     }
 
@@ -86,9 +96,54 @@ class _AppStartupPageState
     super.dispose();
   }
 
+  Widget _buildStartupError() {
+    return Scaffold(
+      key: const Key('startup_error_page'),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .error,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Sistem Belum Bersedia',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'UPP ONE tidak dapat dimulakan. '
+                  'Sila muat semula aplikasi '
+                  'untuk mencuba lagi.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (!_showLogin) {
+    if (widget.hasSupabaseError) {
+      return _buildStartupError();
+    }
+
+    if (!_showLogin ||
+        !widget.isSupabaseReady) {
       return const SplashPage(
         key: Key('startup_splash_page'),
       );
