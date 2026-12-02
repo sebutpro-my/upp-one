@@ -130,6 +130,8 @@ class DesignTypographyPage extends StatelessWidget {
                       'Button':
                           AppTypography.button(
                         isDark,
+                      ).copyWith(
+                        color: AppColors.primaryText(isDark),
                       ),
                       'Caption':
                           AppTypography.caption(
