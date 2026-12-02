@@ -468,7 +468,11 @@ class DesignTypographyPage extends StatelessWidget {
       children: [
         Text(
           name,
-          style: style,
+          style: name == 'Button'
+              ? style.copyWith(
+                  color: AppColors.primaryText(isDark),
+                 )
+               : style,
         ),
 
         const SizedBox(height: 8),
