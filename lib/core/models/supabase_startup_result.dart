@@ -39,12 +39,9 @@ class SupabaseStartupResult {
         );
 
   const SupabaseStartupResult.failed({
-    required SupabaseStartupError error,
+    required this.error,
   })  : assert(error != SupabaseStartupError.none),
-        this._(
-          status: SupabaseStartupStatus.failed,
-          error: error,
-        );
+        status = SupabaseStartupStatus.failed;
 
   bool get isReady =>
       status == SupabaseStartupStatus.ready;
@@ -66,8 +63,7 @@ class SupabaseStartupResult {
       case SupabaseStartupError.none:
         return '';
 
-      case SupabaseStartupError
-            .invalidConfiguration:
+      case SupabaseStartupError.invalidConfiguration:
         return 'Konfigurasi sistem tidak sah. '
             'Sila hubungi pentadbir sistem.';
 
@@ -75,8 +71,7 @@ class SupabaseStartupResult {
         return 'Sistem mengambil masa terlalu lama '
             'untuk dimulakan. Sila cuba semula.';
 
-      case SupabaseStartupError
-            .initializationFailed:
+      case SupabaseStartupError.initializationFailed:
         return 'UPP ONE tidak dapat dimulakan. '
             'Sila cuba semula.';
 
