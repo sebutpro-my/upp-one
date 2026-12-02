@@ -10,36 +10,76 @@ class SupabaseStartupService {
   static const Duration defaultTimeout =
       Duration(seconds: 15);
 
-  static Future<void>? _activeInitialization;
+  static final SupabaseStartupRunner _runner =
+      SupabaseStartupRunner(
+    isConfigured: () =>
+        SupabaseConfig.isConfigured,
+    isInitialized: () =>
+        SupabaseService.isInitialized,
+    initializer: SupabaseService.initialize,
+  );
 
   static bool get isInitializationInProgress =>
-      _activeInitialization != null;
+      _runner.isInitializationInProgress;
 
   static bool get canRetry =>
-      !isInitializationInProgress;
+      _runner.canRetry;
 
   static Future<SupabaseStartupResult> initialize({
     Duration timeout = defaultTimeout,
+  }) {
+    return _runner.initialize(
+      timeout: timeout,
+    );
+  }
+}
+
+class SupabaseStartupRunner {
+  final bool Function() _isConfigured;
+
+  final bool Function() _isInitialized;
+
+  final Future<void> Function() _initializer;
+
+  Future<void>? _activeInitialization;
+
+  SupabaseStartupRunner({
+    required bool Function() isConfigured,
+    required bool Function() isInitialized,
+    required Future<void> Function() initializer,
+  })  : _isConfigured = isConfigured,
+        _isInitialized = isInitialized,
+        _initializer = initializer;
+
+  bool get isInitializationInProgress =>
+      _activeInitialization != null;
+
+  bool get canRetry =>
+      !isInitializationInProgress;
+
+  Future<SupabaseStartupResult> initialize({
+    Duration timeout =
+        SupabaseStartupService.defaultTimeout,
   }) async {
-    if (SupabaseService.isInitialized) {
-      return const SupabaseStartupResult.ready();
-    }
-
-    if (!SupabaseConfig.isConfigured) {
-      return const SupabaseStartupResult.failed(
-        error:
-            SupabaseStartupError.invalidConfiguration,
-      );
-    }
-
     try {
+      if (_isInitialized()) {
+        return const SupabaseStartupResult.ready();
+      }
+
+      if (!_isConfigured()) {
+        return const SupabaseStartupResult.failed(
+          error:
+              SupabaseStartupError.invalidConfiguration,
+        );
+      }
+
       final Future<void> initialization =
-          _activeInitialization ??=
-              _initializeAndTrack();
+          _activeInitialization ??
+              _startInitialization();
 
       await initialization.timeout(timeout);
 
-      if (SupabaseService.isInitialized) {
+      if (_isInitialized()) {
         return const SupabaseStartupResult.ready();
       }
 
@@ -63,11 +103,15 @@ class SupabaseStartupService {
     }
   }
 
-  static Future<void> _initializeAndTrack() async {
-    try {
-      await SupabaseService.initialize();
-    } finally {
+  Future<void> _startInitialization() {
+    final Future<void> initialization =
+        Future<void>.microtask(_initializer)
+            .whenComplete(() {
       _activeInitialization = null;
-    }
+    });
+
+    _activeInitialization = initialization;
+
+    return initialization;
   }
 }
