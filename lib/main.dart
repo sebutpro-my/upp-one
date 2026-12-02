@@ -115,11 +115,24 @@ class _MyAppState extends State<MyApp> {
               isDarkMode: _isDarkMode,
               onToggleTheme: _toggleTheme,
             )
-          : FutureBuilder<bool>(
+                    : FutureBuilder<bool>(
               future: _supabaseInitialization,
               builder: (context, snapshot) {
+                final bool isSupabaseReady =
+                    snapshot.connectionState ==
+                            ConnectionState.done &&
+                        snapshot.data == true;
+
+                final bool hasSupabaseError =
+                    snapshot.hasError ||
+                        (snapshot.connectionState ==
+                                ConnectionState.done &&
+                            snapshot.data != true);
+
                 return AppStartupPage(
                   isThemeReady: _isThemeReady,
+                  isSupabaseReady: isSupabaseReady,
+                  hasSupabaseError: hasSupabaseError,
                   onToggleTheme: _toggleTheme,
                 );
               },
