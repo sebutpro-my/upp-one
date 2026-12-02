@@ -1,0 +1,356 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_typography.dart';
+import '../widgets/app_logo.dart';
+import '../widgets/app_card.dart';
+import '../widgets/app_text_field.dart';
+import '../widgets/app_button.dart';
+
+class LoginPage extends StatefulWidget {
+  final VoidCallback? onToggleTheme;
+
+  const LoginPage({
+    super.key,
+    this.onToggleTheme,
+  });
+
+  @override
+  State<LoginPage> createState() =>
+      _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final TextEditingController _emailController =
+      TextEditingController();
+
+  final TextEditingController _passwordController =
+      TextEditingController();
+
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  }
+
+  void _handleLogin() {
+    FocusScope.of(context).unfocus();
+
+    _showMessage(
+      'Fungsi autentikasi akan diaktifkan '
+      'dalam Modul 1.4.',
+    );
+  }
+
+  void _handleForgotPassword() {
+    FocusScope.of(context).unfocus();
+
+    _showMessage(
+      'Fungsi pemulihan kata laluan '
+      'akan diaktifkan kemudian.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark =
+        Theme.of(context).brightness ==
+            Brightness.dark;
+
+    return Scaffold(
+      backgroundColor:
+          AppColors.background(isDark),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: 460,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.onToggleTheme != null)
+                    _buildThemeControl(isDark),
+
+                  const SizedBox(height: 16),
+
+                  _buildIdentity(isDark),
+
+                  const SizedBox(height: 32),
+
+                  _buildLoginCard(isDark),
+
+                  const SizedBox(height: 24),
+
+                  _buildAccessNotice(isDark),
+
+                  const SizedBox(height: 24),
+
+                  const Divider(),
+
+                  const SizedBox(height: 16),
+
+                  _buildFooter(isDark),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildThemeControl(bool isDark) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: IconButton(
+        key: const Key('login_theme_toggle'),
+        tooltip: isDark
+            ? 'Tukar kepada Light Mode'
+            : 'Tukar kepada Dark Mode',
+        onPressed: widget.onToggleTheme,
+        icon: Icon(
+          isDark
+              ? Icons.light_mode_outlined
+              : Icons.dark_mode_outlined,
+          color: AppColors.primary(isDark),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIdentity(bool isDark) {
+    return Column(
+      crossAxisAlignment:
+          CrossAxisAlignment.stretch,
+      children: [
+        const AppLogo(
+          type: AppLogoType.primary,
+          height: 180,
+          imageKey: Key('login_logo'),
+        ),
+
+        const SizedBox(height: 16),
+
+        Text(
+          'Unit Pembangunan dan '
+          'Penyelenggaraan',
+          textAlign: TextAlign.center,
+          style: AppTypography.headingSmall(
+            isDark,
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        Text(
+          'Jabatan Agama Islam Negeri Johor',
+          textAlign: TextAlign.center,
+          style: AppTypography.bodyMedium(
+            isDark,
+          ).copyWith(
+            color: AppColors.secondaryText(
+              isDark,
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        Center(
+          child: Container(
+            width: 40,
+            height: 3,
+            decoration: BoxDecoration(
+              color: AppColors.gold,
+              borderRadius:
+                  BorderRadius.circular(4),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLoginCard(bool isDark) {
+    return AppCard(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Selamat Datang',
+            style: AppTypography.headingLarge(
+              isDark,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            'Sila log masuk ke akaun '
+            'kakitangan anda untuk meneruskan.',
+            style: AppTypography.bodyMedium(
+              isDark,
+            ).copyWith(
+              color: AppColors.secondaryText(
+                isDark,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          AppTextField(
+            key: const Key('login_email'),
+            label: 'Alamat E-mel',
+            hint: 'Masukkan alamat e-mel',
+            controller: _emailController,
+            keyboardType:
+                TextInputType.emailAddress,
+            textInputAction:
+                TextInputAction.next,
+            prefixIcon: Icons.email_outlined,
+            isRequired: true,
+          ),
+
+          const SizedBox(height: 20),
+
+          AppTextField(
+            key: const Key('login_password'),
+            label: 'Kata Laluan',
+            hint: 'Masukkan kata laluan',
+            controller: _passwordController,
+            textInputAction:
+                TextInputAction.done,
+            prefixIcon: Icons.lock_outline,
+            obscureText: _obscurePassword,
+            isRequired: true,
+            suffixIcon: IconButton(
+              key: const Key(
+                'login_password_visibility',
+              ),
+              tooltip: _obscurePassword
+                  ? 'Papar kata laluan'
+                  : 'Sembunyikan kata laluan',
+              onPressed: () {
+                setState(() {
+                  _obscurePassword =
+                      !_obscurePassword;
+                });
+              },
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const Key(
+                'login_forgot_password',
+              ),
+              onPressed: _handleForgotPassword,
+              child: Text(
+                'Lupa kata laluan?',
+                style: AppTypography.label(
+                  isDark,
+                ).copyWith(
+                  color:
+                      AppColors.primary(isDark),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          AppButton(
+            key: const Key('login_submit'),
+            label: 'Log Masuk',
+            icon: Icons.login,
+            onPressed: _handleLogin,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccessNotice(bool isDark) {
+    return Row(
+      mainAxisAlignment:
+          MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.shield_outlined,
+          size: 18,
+          color: AppColors.secondaryText(
+            isDark,
+          ),
+        ),
+
+        const SizedBox(width: 8),
+
+        Flexible(
+          child: Text(
+            'Akses kakitangan yang '
+            'dibenarkan sahaja',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodySmall(
+              isDark,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFooter(bool isDark) {
+    return Column(
+      children: [
+        Text(
+          'UPP ONE | V1.0',
+          textAlign: TextAlign.center,
+          style: AppTypography.caption(
+            isDark,
+          ).copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        Text(
+          'Sistem Pengurusan Dalaman UPP JAINJ',
+          textAlign: TextAlign.center,
+          style: AppTypography.caption(
+            isDark,
+          ),
+        ),
+      ],
+    );
+  }
+}
