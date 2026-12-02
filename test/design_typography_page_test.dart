@@ -42,7 +42,9 @@ Map<String, TextStyle> expectedStyles(
     'Label':
         AppTypography.label(isDark),
     'Button':
-        AppTypography.button(isDark),
+    AppTypography.button(isDark).copyWith(
+      color: AppColors.primaryText(isDark),
+    ),
     'Caption':
         AppTypography.caption(isDark),
   };
