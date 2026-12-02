@@ -656,7 +656,7 @@ void main() {
     'UPP ONE opens and closes status preview',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        const MyApp(),
+        const MyApp(showDesignPreview: true),
       );
 
       await tester.pumpAndSettle();
