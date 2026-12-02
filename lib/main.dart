@@ -24,7 +24,7 @@ class MyApp extends StatefulWidget {
 
   const MyApp({
     super.key,
-    this.showDesignPreview = true,
+    this.showDesignPreview = false,
   });
 
   @override
