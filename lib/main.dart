@@ -4,6 +4,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_typography.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_theme_storage.dart';
+import 'core/services/supabase_service.dart';
 import 'widgets/app_logo.dart';
 import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
@@ -12,19 +13,24 @@ import 'pages/design_system_page.dart';
 import 'pages/app_startup_page.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
   runApp(
     const MyApp(
       showDesignPreview: false,
+      enableSupabase: true,
     ),
   );
 }
 
 class MyApp extends StatefulWidget {
   final bool showDesignPreview;
+  final bool enableSupabase;
 
   const MyApp({
     super.key,
     this.showDesignPreview = false,
+    this.enableSupabase = false,
   });
 
   @override
@@ -33,46 +39,67 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   bool _isDarkMode =
-    AppThemeStorage.defaultIsDarkMode;
+      AppThemeStorage.defaultIsDarkMode;
 
-bool _hasUserChangedTheme = false;
-  
-bool _isThemeReady = false;
+  bool _hasUserChangedTheme = false;
 
-@override
-void initState() {
-  super.initState();
-  _loadSavedTheme();
-}
+  bool _isThemeReady = false;
 
-Future<void> _loadSavedTheme() async {
-  final savedTheme =
-      await AppThemeStorage.loadTheme();
+  late final Future<bool> _supabaseInitialization;
 
-  if (!mounted) {
-    return;
+  @override
+  void initState() {
+    super.initState();
+
+    _loadSavedTheme();
+
+    _supabaseInitialization =
+        _initializeSupabase();
   }
 
-  setState(() {
-    if (!_hasUserChangedTheme) {
-      _isDarkMode = savedTheme;
+  Future<bool> _initializeSupabase() async {
+    if (!widget.enableSupabase ||
+        widget.showDesignPreview) {
+      return true;
     }
 
-    _isThemeReady = true;
-  });
-}
+    try {
+      await SupabaseService.initialize();
+
+      return SupabaseService.isInitialized;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _loadSavedTheme() async {
+    final savedTheme =
+        await AppThemeStorage.loadTheme();
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      if (!_hasUserChangedTheme) {
+        _isDarkMode = savedTheme;
+      }
+
+      _isThemeReady = true;
+    });
+  }
 
   Future<void> _toggleTheme() async {
-  _hasUserChangedTheme = true;
+    _hasUserChangedTheme = true;
 
-  final newTheme = !_isDarkMode;
+    final newTheme = !_isDarkMode;
 
-  setState(() {
-    _isDarkMode = newTheme;
-  });
+    setState(() {
+      _isDarkMode = newTheme;
+    });
 
-  await AppThemeStorage.saveTheme(newTheme);
-}
+    await AppThemeStorage.saveTheme(newTheme);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,14 +111,19 @@ Future<void> _loadSavedTheme() async {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       home: widget.showDesignPreview
-    ? LogoPreviewPage(
-        isDarkMode: _isDarkMode,
-        onToggleTheme: _toggleTheme,
-      )
-    : AppStartupPage(
-        isThemeReady: _isThemeReady,
-        onToggleTheme: _toggleTheme,
-      ),
+          ? LogoPreviewPage(
+              isDarkMode: _isDarkMode,
+              onToggleTheme: _toggleTheme,
+            )
+          : FutureBuilder<bool>(
+              future: _supabaseInitialization,
+              builder: (context, snapshot) {
+                return AppStartupPage(
+                  isThemeReady: _isThemeReady,
+                  onToggleTheme: _toggleTheme,
+                );
+              },
+            ),
     );
   }
 }
