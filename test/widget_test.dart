@@ -23,7 +23,7 @@ List<String> displayedLogoAssets(
 void main() {
   testWidgets('UPP ONE application startup',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     expect(find.byType(MaterialApp), findsOneWidget);
@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('UPP ONE default light mode',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     expect(find.text('LIGHT MODE'), findsOneWidget);
@@ -53,7 +53,7 @@ void main() {
 
   testWidgets('UPP ONE switch to dark mode',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     await tester.tap(
@@ -77,7 +77,7 @@ void main() {
 
   testWidgets('UPP ONE return to light mode',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     final toggle =
@@ -107,7 +107,7 @@ void main() {
 
   testWidgets('UPP ONE all light mode logos',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     final images = displayedLogoAssets(tester);
@@ -131,7 +131,7 @@ void main() {
 
   testWidgets('UPP ONE all dark mode logos',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     await tester.tap(
@@ -166,7 +166,7 @@ void main() {
 
   testWidgets('UPP ONE repeated theme switching',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     final toggle =
@@ -212,7 +212,7 @@ void main() {
   });
   testWidgets('UPP ONE Inter light mode font',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     final MaterialApp app = tester.widget<MaterialApp>(
@@ -229,7 +229,7 @@ void main() {
 
   testWidgets('UPP ONE Inter dark mode font',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     await tester.tap(
@@ -254,7 +254,7 @@ void main() {
 
   testWidgets('UPP ONE Plus Jakarta Sans headings',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     final headings = [
@@ -349,7 +349,7 @@ void main() {
 
   testWidgets('UPP ONE adaptive theme integration',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     final scaffold = find.byType(Scaffold);
@@ -465,7 +465,7 @@ void main() {
 
   testWidgets('UPP ONE reusable logo components',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const MyApp(showDesignPreview: true));
     await tester.pumpAndSettle();
 
     expect(
