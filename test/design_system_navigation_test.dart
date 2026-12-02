@@ -92,9 +92,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('UPP ONE Design System'),
-        findsOneWidget,
-      );
+  find.descendant(
+    of: find.ancestor(
+      of: designSystemButton(),
+      matching: find.byType(Card),
+    ),
+    matching: find.text('UPP ONE Design System'),
+  ),
+  findsOneWidget,
+);
 
       expect(
         designSystemButton(),
