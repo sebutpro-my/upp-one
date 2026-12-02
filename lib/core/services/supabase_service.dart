@@ -47,7 +47,7 @@ class SupabaseService {
   static Future<void> _initializeSdk() async {
     await Supabase.initialize(
       url: SupabaseConfig.url,
-      anonKey: SupabaseConfig.publishableKey,
+      publishableKey: SupabaseConfig.publishableKey,
     );
 
     _isInitialized = true;
