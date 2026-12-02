@@ -4,7 +4,8 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_typography.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_theme_storage.dart';
-import 'core/services/supabase_service.dart';
+import 'core/models/supabase_startup_result.dart';
+import 'core/controllers/supabase_startup_controller.dart';
 import 'widgets/app_logo.dart';
 import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
@@ -45,31 +46,46 @@ class _MyAppState extends State<MyApp> {
 
   bool _isThemeReady = false;
 
-  late final Future<bool> _supabaseInitialization;
+  late final SupabaseStartupController
+      _startupController;
+
+  bool get _requiresSupabase =>
+      widget.enableSupabase &&
+      !widget.showDesignPreview;
 
   @override
   void initState() {
     super.initState();
 
+    _startupController =
+        SupabaseStartupController();
+
+    _startupController.addListener(
+      _onStartupChanged,
+    );
+
     _loadSavedTheme();
 
-    _supabaseInitialization =
-        _initializeSupabase();
+    if (_requiresSupabase) {
+      _startupController.start();
+    }
   }
 
-  Future<bool> _initializeSupabase() async {
-    if (!widget.enableSupabase ||
-        widget.showDesignPreview) {
-      return true;
+  void _onStartupChanged() {
+    if (!mounted) {
+      return;
     }
 
-    try {
-      await SupabaseService.initialize();
+    setState(() {});
+  }
 
-      return SupabaseService.isInitialized;
-    } catch (_) {
-      return false;
+  Future<void> _retrySupabase() async {
+    if (!_requiresSupabase ||
+        !_startupController.canRetry) {
+      return;
     }
+
+    await _startupController.retry();
   }
 
   Future<void> _loadSavedTheme() async {
@@ -102,7 +118,23 @@ class _MyAppState extends State<MyApp> {
   }
 
   @override
+  void dispose() {
+    _startupController.removeListener(
+      _onStartupChanged,
+    );
+
+    _startupController.dispose();
+
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final SupabaseStartupResult startupResult =
+        _requiresSupabase
+            ? _startupController.result
+            : const SupabaseStartupResult.ready();
+
     return MaterialApp(
       title: 'UPP ONE',
       debugShowCheckedModeBanner: false,
@@ -115,27 +147,16 @@ class _MyAppState extends State<MyApp> {
               isDarkMode: _isDarkMode,
               onToggleTheme: _toggleTheme,
             )
-                    : FutureBuilder<bool>(
-              future: _supabaseInitialization,
-              builder: (context, snapshot) {
-                final bool isSupabaseReady =
-                    snapshot.connectionState ==
-                            ConnectionState.done &&
-                        snapshot.data == true;
-
-                final bool hasSupabaseError =
-                    snapshot.hasError ||
-                        (snapshot.connectionState ==
-                                ConnectionState.done &&
-                            snapshot.data != true);
-
-                return AppStartupPage(
-                  isThemeReady: _isThemeReady,
-                  isSupabaseReady: isSupabaseReady,
-                  hasSupabaseError: hasSupabaseError,
-                  onToggleTheme: _toggleTheme,
-                );
-              },
+          : AppStartupPage(
+              isThemeReady: _isThemeReady,
+              startupResult: startupResult,
+              onRetry:
+                  _startupController.canRetry
+                      ? _retrySupabase
+                      : null,
+              isRetrying:
+                  _startupController.isInitializing,
+              onToggleTheme: _toggleTheme,
             ),
     );
   }
