@@ -1,0 +1,420 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:upp_one/core/models/supabase_startup_result.dart';
+import 'package:upp_one/core/theme/app_theme.dart';
+import 'package:upp_one/pages/startup_error_page.dart';
+import 'package:upp_one/widgets/app_button.dart';
+
+const Key logoKey =
+    Key('startup_error_logo');
+
+const Key iconKey =
+    Key('startup_error_icon');
+
+const Key messageKey =
+    Key('startup_error_message');
+
+const Key retryKey =
+    Key('startup_error_retry');
+
+Widget buildTestApp({
+  SupabaseStartupError error =
+      SupabaseStartupError.timeout,
+  bool isDark = false,
+  bool isRetrying = false,
+  VoidCallback? onRetry,
+}) {
+  return MaterialApp(
+    theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
+    themeMode:
+        isDark ? ThemeMode.dark : ThemeMode.light,
+    home: StartupErrorPage(
+      result: SupabaseStartupResult.failed(
+        error: error,
+      ),
+      isRetrying: isRetrying,
+      onRetry: onRetry,
+    ),
+  );
+}
+
+void main() {
+  group('Startup error page content', () {
+    testWidgets(
+      'displays startup error title',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(),
+        );
+
+        expect(
+          find.text('Sistem Belum Bersedia'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'displays official application logo',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(),
+        );
+
+        expect(
+          find.byKey(logoKey),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'displays action guidance',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(),
+        );
+
+        expect(
+          find.text('Cadangan tindakan'),
+          findsOneWidget,
+        );
+
+        expect(
+          find.text(
+            'Semak sambungan internet anda. '
+            'Hubungi pentadbir sekiranya '
+            'masalah berterusan.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'displays application footer',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(),
+        );
+
+        expect(
+          find.text('UPP ONE | V1.0'),
+          findsOneWidget,
+        );
+
+        expect(
+          find.text(
+            'Sistem Pengurusan Dalaman UPP JAINJ',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('Startup error messages', () {
+    testWidgets(
+      'timeout displays correct message and icon',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(),
+        );
+
+        final message = tester.widget<Text>(
+          find.byKey(messageKey),
+        );
+
+        final icon = tester.widget<Icon>(
+          find.byKey(iconKey),
+        );
+
+        expect(
+          message.data,
+          'Sistem mengambil masa terlalu lama '
+          'untuk dimulakan. Sila cuba semula.',
+        );
+
+        expect(
+          icon.icon,
+          Icons.access_time_outlined,
+        );
+      },
+    );
+
+    testWidgets(
+      'invalid configuration displays correct guidance',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            error: SupabaseStartupError
+                .invalidConfiguration,
+          ),
+        );
+
+        final message = tester.widget<Text>(
+          find.byKey(messageKey),
+        );
+
+        expect(
+          message.data,
+          'Konfigurasi sistem tidak sah. '
+          'Sila hubungi pentadbir sistem.',
+        );
+
+        expect(
+          find.text(
+            'Hubungi pentadbir sistem untuk '
+            'mendapatkan bantuan.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'initialization failure displays correct message',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            error: SupabaseStartupError
+                .initializationFailed,
+          ),
+        );
+
+        final message = tester.widget<Text>(
+          find.byKey(messageKey),
+        );
+
+        expect(
+          message.data,
+          'UPP ONE tidak dapat dimulakan. '
+          'Sila cuba semula.',
+        );
+      },
+    );
+
+    testWidgets(
+      'unknown error displays safe message',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            error: SupabaseStartupError.unknown,
+          ),
+        );
+
+        final message = tester.widget<Text>(
+          find.byKey(messageKey),
+        );
+
+        expect(
+          message.data,
+          'Ralat sistem tidak dijangka berlaku. '
+          'Sila cuba semula.',
+        );
+      },
+    );
+  });
+
+  group('Startup error retry button', () {
+    testWidgets(
+      'timeout displays retry button',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(onRetry: () {}),
+        );
+
+        expect(
+          find.byKey(retryKey),
+          findsOneWidget,
+        );
+
+        expect(
+          find.text('Cuba Semula'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'invalid configuration hides retry button',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            error: SupabaseStartupError
+                .invalidConfiguration,
+            onRetry: () {},
+          ),
+        );
+
+        expect(
+          find.byKey(retryKey),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'retry button invokes callback once',
+      (tester) async {
+        int calls = 0;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            onRetry: () {
+              calls++;
+            },
+          ),
+        );
+
+        await tester.ensureVisible(
+          find.byKey(retryKey),
+        );
+
+        await tester.tap(
+          find.byKey(retryKey),
+        );
+
+        await tester.pump();
+
+        expect(calls, 1);
+      },
+    );
+
+    testWidgets(
+      'missing callback disables retry',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(),
+        );
+
+        final button = tester.widget<AppButton>(
+          find.byKey(retryKey),
+        );
+
+        expect(button.onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'retrying state disables callback',
+      (tester) async {
+        int calls = 0;
+
+        await tester.pumpWidget(
+          buildTestApp(
+            isRetrying: true,
+            onRetry: () {
+              calls++;
+            },
+          ),
+        );
+
+        final button = tester.widget<AppButton>(
+          find.byKey(retryKey),
+        );
+
+        expect(button.isLoading, isTrue);
+        expect(button.onPressed, isNull);
+
+        await tester.ensureVisible(
+          find.byKey(retryKey),
+        );
+
+        await tester.tap(
+          find.byKey(retryKey),
+        );
+
+        await tester.pump();
+
+        expect(calls, 0);
+      },
+    );
+  });
+
+  group('Startup error page theme and layout', () {
+    testWidgets(
+      'supports light mode',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(),
+        );
+
+        final context = tester.element(
+          find.byType(StartupErrorPage),
+        );
+
+        expect(
+          Theme.of(context).brightness,
+          Brightness.light,
+        );
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'supports dark mode',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestApp(isDark: true),
+        );
+
+        final context = tester.element(
+          find.byType(StartupErrorPage),
+        );
+
+        expect(
+          Theme.of(context).brightness,
+          Brightness.dark,
+        );
+
+        expect(
+          find.byKey(logoKey),
+          findsOneWidget,
+        );
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'supports scrolling on small mobile screens',
+      (tester) async {
+        await tester.binding.setSurfaceSize(
+          const Size(320, 568),
+        );
+
+        addTearDown(() async {
+          await tester.binding.setSurfaceSize(null);
+        });
+
+        await tester.pumpWidget(
+          buildTestApp(
+            onRetry: () {},
+          ),
+        );
+
+        expect(
+          find.byType(SingleChildScrollView),
+          findsOneWidget,
+        );
+
+        await tester.ensureVisible(
+          find.byKey(retryKey),
+        );
+
+        await tester.pump();
+
+        expect(
+          find.byKey(retryKey).hitTestable(),
+          findsOneWidget,
+        );
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+}
