@@ -12,7 +12,7 @@ void main() {
   testWidgets(
     'UPP ONE complete design component integration',
     (WidgetTester tester) async {
-      await tester.pumpWidget(const MyApp());
+      await tester.pumpWidget(const MyApp(showDesignPreview: true));
       await tester.pumpAndSettle();
 
       expect(
@@ -47,7 +47,7 @@ void main() {
   testWidgets(
     'UPP ONE component integration survives theme changes',
     (WidgetTester tester) async {
-      await tester.pumpWidget(const MyApp());
+      await tester.pumpWidget(const MyApp(showDesignPreview: true));
       await tester.pumpAndSettle();
 
       for (int i = 0; i < 4; i++) {
@@ -91,7 +91,7 @@ void main() {
   testWidgets(
     'UPP ONE integrated button callback works',
     (WidgetTester tester) async {
-      await tester.pumpWidget(const MyApp());
+      await tester.pumpWidget(const MyApp(showDesignPreview: true));
       await tester.pumpAndSettle();
 
       final saveButton = find.text(
@@ -136,7 +136,7 @@ void main() {
         tester.view.resetDevicePixelRatio,
       );
 
-      await tester.pumpWidget(const MyApp());
+      await tester.pumpWidget(const MyApp(showDesignPreview: true));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
