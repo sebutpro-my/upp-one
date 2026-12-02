@@ -236,7 +236,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
 
           AppTextField(
             key: const Key('login_email'),
@@ -261,7 +261,7 @@ validator: (value) {
 },
 ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           AppTextField(
             key: const Key('login_password'),
@@ -323,7 +323,7 @@ suffixIcon: IconButton(
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           AppButton(
             key: const Key('login_submit'),
