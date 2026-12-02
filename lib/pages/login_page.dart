@@ -96,7 +96,7 @@ class _LoginPageState extends State<LoginPage> {
               maxWidth: 460,
             ),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
               child: Column(
                 crossAxisAlignment:
                     CrossAxisAlignment.stretch,
