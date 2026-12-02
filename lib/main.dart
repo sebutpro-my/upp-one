@@ -27,6 +27,9 @@ class _MyAppState extends State<MyApp> {
 
 bool _hasUserChangedTheme = false;
 
+// ignore: unused_field
+bool _isThemeReady = false;
+
 @override
 void initState() {
   super.initState();
@@ -37,16 +40,16 @@ Future<void> _loadSavedTheme() async {
   final savedTheme =
       await AppThemeStorage.loadTheme();
 
-  if (!mounted || _hasUserChangedTheme) {
-    return;
-  }
-
-  if (_isDarkMode == savedTheme) {
+  if (!mounted) {
     return;
   }
 
   setState(() {
-    _isDarkMode = savedTheme;
+    if (!_hasUserChangedTheme) {
+      _isDarkMode = savedTheme;
+    }
+
+    _isThemeReady = true;
   });
 }
 
