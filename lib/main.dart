@@ -9,13 +9,23 @@ import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
 import 'widgets/status_preview.dart';
 import 'pages/design_system_page.dart';
+import 'pages/app_startup_page.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(
+    const MyApp(
+      showDesignPreview: false,
+    ),
+  );
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+  final bool showDesignPreview;
+
+  const MyApp({
+    super.key,
+    this.showDesignPreview = true,
+  });
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -26,8 +36,7 @@ class _MyAppState extends State<MyApp> {
     AppThemeStorage.defaultIsDarkMode;
 
 bool _hasUserChangedTheme = false;
-
-// ignore: unused_field
+  
 bool _isThemeReady = false;
 
 @override
@@ -74,8 +83,13 @@ Future<void> _loadSavedTheme() async {
           _isDarkMode ? ThemeMode.dark : ThemeMode.light,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      home: LogoPreviewPage(
+      home: widget.showDesignPreview
+    ? LogoPreviewPage(
         isDarkMode: _isDarkMode,
+        onToggleTheme: _toggleTheme,
+      )
+    : AppStartupPage(
+        isThemeReady: _isThemeReady,
         onToggleTheme: _toggleTheme,
       ),
     );
