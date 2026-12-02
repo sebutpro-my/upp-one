@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
+import '../core/utils/app_validators.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_text_field.dart';
@@ -28,7 +29,10 @@ class _LoginPageState extends State<LoginPage> {
       TextEditingController();
 
   bool _obscurePassword = true;
-
+  
+  final GlobalKey<FormState> _formKey =
+      GlobalKey<FormState>();
+  
   @override
   void dispose() {
     _emailController.dispose();
@@ -48,13 +52,24 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _handleLogin() {
-    FocusScope.of(context).unfocus();
+  FocusScope.of(context).unfocus();
 
+  final bool isValid =
+      _formKey.currentState?.validate() ?? false;
+
+  if (!isValid) {
     _showMessage(
-      'Fungsi autentikasi akan diaktifkan '
-      'dalam Modul 1.4.',
+      'Sila semak maklumat log masuk anda.',
     );
+    return;
   }
+
+  _showMessage(
+    'Pengesahan input berjaya. '
+    'Fungsi autentikasi akan diaktifkan '
+    'dalam Modul 1.4.',
+  );
+}
 
   void _handleForgotPassword() {
     FocusScope.of(context).unfocus();
@@ -191,11 +206,15 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _buildLoginCard(bool isDark) {
     return AppCard(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.stretch,
-        children: [
+  padding: const EdgeInsets.all(24),
+  child: Form(
+    key: _formKey,
+    autovalidateMode:
+        AutovalidateMode.onUserInteraction,
+    child: Column(
+      crossAxisAlignment:
+          CrossAxisAlignment.stretch,
+      children: [
           Text(
             'Selamat Datang',
             style: AppTypography.headingLarge(
@@ -229,8 +248,18 @@ class _LoginPageState extends State<LoginPage> {
             textInputAction:
                 TextInputAction.next,
             prefixIcon: Icons.email_outlined,
-            isRequired: true,
-          ),
+isRequired: true,
+validator: (value) {
+  if (value == null ||
+      value.trim().isEmpty) {
+    return 'Alamat E-mel wajib diisi.';
+  }
+
+  return AppValidators.email(
+    value.trim(),
+  );
+},
+),
 
           const SizedBox(height: 20),
 
@@ -243,8 +272,16 @@ class _LoginPageState extends State<LoginPage> {
                 TextInputAction.done,
             prefixIcon: Icons.lock_outline,
             obscureText: _obscurePassword,
-            isRequired: true,
-            suffixIcon: IconButton(
+isRequired: true,
+validator: (value) {
+  if (value == null ||
+      value.trim().isEmpty) {
+    return 'Kata Laluan wajib diisi.';
+  }
+
+  return null;
+},
+suffixIcon: IconButton(
               key: const Key(
                 'login_password_visibility',
               ),
@@ -296,8 +333,9 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+ }
 
   Widget _buildAccessNotice(bool isDark) {
     return Row(
