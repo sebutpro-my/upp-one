@@ -38,7 +38,7 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
 
-            - name: Build Flutter Web
+      - name: Build Flutter Web
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
