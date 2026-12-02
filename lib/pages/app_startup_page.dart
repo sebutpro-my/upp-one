@@ -2,13 +2,18 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/models/supabase_startup_result.dart';
 import 'splash_page.dart';
 import 'login_page.dart';
+import 'startup_error_page.dart';
 
 class AppStartupPage extends StatefulWidget {
   final bool isThemeReady;
   final bool isSupabaseReady;
   final bool hasSupabaseError;
+  final SupabaseStartupResult? startupResult;
+  final VoidCallback? onRetry;
+  final bool isRetrying;
   final VoidCallback onToggleTheme;
   final Duration splashDuration;
 
@@ -18,6 +23,9 @@ class AppStartupPage extends StatefulWidget {
     required this.onToggleTheme,
     this.isSupabaseReady = true,
     this.hasSupabaseError = false,
+    this.startupResult,
+    this.onRetry,
+    this.isRetrying = false,
     this.splashDuration =
         const Duration(seconds: 2),
   });
@@ -33,6 +41,14 @@ class _AppStartupPageState
 
   bool _minimumDurationElapsed = false;
   bool _showLogin = false;
+
+  bool get _isSupabaseReady =>
+      widget.startupResult?.isReady ??
+      widget.isSupabaseReady;
+
+  bool get _hasSupabaseError =>
+      widget.startupResult?.hasError ??
+      widget.hasSupabaseError;
 
   @override
   void initState() {
@@ -62,14 +78,7 @@ class _AppStartupPageState
   ) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.isThemeReady !=
-            widget.isThemeReady ||
-        oldWidget.isSupabaseReady !=
-            widget.isSupabaseReady ||
-        oldWidget.hasSupabaseError !=
-            widget.hasSupabaseError) {
-      _completeStartupIfReady();
-    }
+    _completeStartupIfReady();
   }
 
   void _completeStartupIfReady() {
@@ -79,8 +88,8 @@ class _AppStartupPageState
 
     if (!_minimumDurationElapsed ||
         !widget.isThemeReady ||
-        !widget.isSupabaseReady ||
-        widget.hasSupabaseError) {
+        !_isSupabaseReady ||
+        _hasSupabaseError) {
       return;
     }
 
@@ -97,53 +106,28 @@ class _AppStartupPageState
   }
 
   Widget _buildStartupError() {
-    return Scaffold(
+    final result = widget.startupResult ??
+        const SupabaseStartupResult.failed(
+          error:
+              SupabaseStartupError.initializationFailed,
+        );
+
+    return StartupErrorPage(
       key: const Key('startup_error_page'),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 48,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .error,
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Sistem Belum Bersedia',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'UPP ONE tidak dapat dimulakan. '
-                  'Sila muat semula aplikasi '
-                  'untuk mencuba lagi.',
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      result: result,
+      onRetry: widget.onRetry,
+      isRetrying: widget.isRetrying,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.hasSupabaseError) {
+    if (_hasSupabaseError) {
       return _buildStartupError();
     }
 
     if (!_showLogin ||
-        !widget.isSupabaseReady) {
+        !_isSupabaseReady) {
       return const SplashPage(
         key: Key('startup_splash_page'),
       );
