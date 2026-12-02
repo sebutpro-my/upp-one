@@ -38,9 +38,20 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
 
-      - name: Build Flutter Web
+            - name: Build Flutter Web
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          flutter build web --release --base-href /upp-one/
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Supabase configuration is missing."
+            exit 1
+          fi
+
+          flutter build web --release \
+            --base-href /upp-one/ \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
 
       - name: Prepare GitHub Pages
         uses: actions/configure-pages@v5
