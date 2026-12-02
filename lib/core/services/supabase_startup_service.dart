@@ -35,21 +35,19 @@ class SupabaseStartupService {
 }
 
 class SupabaseStartupRunner {
-  final bool Function() _isConfigured;
+  final bool Function() isConfigured;
 
-  final bool Function() _isInitialized;
+  final bool Function() isInitialized;
 
-  final Future<void> Function() _initializer;
+  final Future<void> Function() initializer;
 
   Future<void>? _activeInitialization;
 
   SupabaseStartupRunner({
-    required bool Function() isConfigured,
-    required bool Function() isInitialized,
-    required Future<void> Function() initializer,
-  })  : _isConfigured = isConfigured,
-        _isInitialized = isInitialized,
-        _initializer = initializer;
+    required this.isConfigured,
+    required this.isInitialized,
+    required this.initializer,
+  });
 
   bool get isInitializationInProgress =>
       _activeInitialization != null;
@@ -62,11 +60,11 @@ class SupabaseStartupRunner {
         SupabaseStartupService.defaultTimeout,
   }) async {
     try {
-      if (_isInitialized()) {
+      if (isInitialized()) {
         return const SupabaseStartupResult.ready();
       }
 
-      if (!_isConfigured()) {
+      if (!isConfigured()) {
         return const SupabaseStartupResult.failed(
           error:
               SupabaseStartupError.invalidConfiguration,
@@ -79,7 +77,7 @@ class SupabaseStartupRunner {
 
       await initialization.timeout(timeout);
 
-      if (_isInitialized()) {
+      if (isInitialized()) {
         return const SupabaseStartupResult.ready();
       }
 
@@ -105,7 +103,7 @@ class SupabaseStartupRunner {
 
   Future<void> _startInitialization() {
     final Future<void> initialization =
-        Future<void>.microtask(_initializer)
+        Future<void>.microtask(initializer)
             .whenComplete(() {
       _activeInitialization = null;
     });
