@@ -3,19 +3,28 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/supabase_startup_result.dart';
+import '../core/services/supabase_service.dart';
+
 import 'splash_page.dart';
 import 'login_page.dart';
 import 'startup_error_page.dart';
+import 'authentication_session_page.dart';
 
 class AppStartupPage extends StatefulWidget {
   final bool isThemeReady;
   final bool isSupabaseReady;
   final bool hasSupabaseError;
+
   final SupabaseStartupResult? startupResult;
+
   final VoidCallback? onRetry;
   final bool isRetrying;
+
   final VoidCallback onToggleTheme;
+
   final Duration splashDuration;
+
+  final bool enableAuthenticationFlow;
 
   const AppStartupPage({
     super.key,
@@ -28,6 +37,7 @@ class AppStartupPage extends StatefulWidget {
     this.isRetrying = false,
     this.splashDuration =
         const Duration(seconds: 2),
+    this.enableAuthenticationFlow = false,
   });
 
   @override
@@ -40,7 +50,10 @@ class _AppStartupPageState
   Timer? _splashTimer;
 
   bool _minimumDurationElapsed = false;
+
   bool _showLogin = false;
+
+  bool _showAuthenticationSession = false;
 
   bool get _isSupabaseReady =>
       widget.startupResult?.isReady ??
@@ -78,6 +91,12 @@ class _AppStartupPageState
   ) {
     super.didUpdateWidget(oldWidget);
 
+    if (!widget.enableAuthenticationFlow ||
+        _hasSupabaseError ||
+        !_isSupabaseReady) {
+      _showAuthenticationSession = false;
+    }
+
     _completeStartupIfReady();
   }
 
@@ -93,8 +112,50 @@ class _AppStartupPageState
       return;
     }
 
+    bool hasExistingSession = false;
+
+    if (widget.enableAuthenticationFlow) {
+      try {
+        hasExistingSession =
+            SupabaseService.isInitialized &&
+            SupabaseService
+                    .client.auth.currentSession !=
+                null;
+      } catch (_) {
+        hasExistingSession = true;
+      }
+    }
+
     setState(() {
       _showLogin = true;
+
+      _showAuthenticationSession =
+          hasExistingSession;
+    });
+  }
+
+  void _handleAuthenticated() {
+    if (!mounted ||
+        !widget.enableAuthenticationFlow ||
+        !_isSupabaseReady ||
+        _hasSupabaseError ||
+        _showAuthenticationSession) {
+      return;
+    }
+
+    setState(() {
+      _showAuthenticationSession = true;
+    });
+  }
+
+  void _handleSessionEnded() {
+    if (!mounted ||
+        !_showAuthenticationSession) {
+      return;
+    }
+
+    setState(() {
+      _showAuthenticationSession = false;
     });
   }
 
@@ -108,12 +169,14 @@ class _AppStartupPageState
   Widget _buildStartupError() {
     final result = widget.startupResult ??
         const SupabaseStartupResult.failed(
-          error:
-              SupabaseStartupError.initializationFailed,
+          error: SupabaseStartupError
+              .initializationFailed,
         );
 
     return StartupErrorPage(
-      key: const Key('startup_error_page'),
+      key: const Key(
+        'startup_error_page',
+      ),
       result: result,
       onRetry: widget.onRetry,
       isRetrying: widget.isRetrying,
@@ -129,13 +192,35 @@ class _AppStartupPageState
     if (!_showLogin ||
         !_isSupabaseReady) {
       return const SplashPage(
-        key: Key('startup_splash_page'),
+        key: Key(
+          'startup_splash_page',
+        ),
+      );
+    }
+
+    if (widget.enableAuthenticationFlow &&
+        _showAuthenticationSession) {
+      return AuthenticationSessionPage(
+        key: const Key(
+          'startup_authentication_session_page',
+        ),
+        onToggleTheme:
+            widget.onToggleTheme,
+        onSessionEnded:
+            _handleSessionEnded,
       );
     }
 
     return LoginPage(
-      key: const Key('startup_login_page'),
-      onToggleTheme: widget.onToggleTheme,
+      key: const Key(
+        'startup_login_page',
+      ),
+      onToggleTheme:
+          widget.onToggleTheme,
+      onAuthenticated:
+          widget.enableAuthenticationFlow
+              ? _handleAuthenticated
+              : null,
     );
   }
 }
