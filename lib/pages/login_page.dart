@@ -40,6 +40,10 @@ class _LoginPageState extends State<LoginPage> {
 
   bool _obscurePassword = true;
   
+  bool get _isInputLocked =>
+      _authController.isAuthenticating ||
+      _authController.isAuthenticated;
+  
   final GlobalKey<FormState> _formKey =
       GlobalKey<FormState>();
   
@@ -378,6 +382,9 @@ class _LoginPageState extends State<LoginPage> {
             label: 'Alamat E-mel',
             hint: 'Masukkan alamat e-mel',
             controller: _emailController,
+            enabled: !_isInputLocked,
+            onChanged: (_) =>
+                _authController.clearError(),
             keyboardType:
                 TextInputType.emailAddress,
             textInputAction:
@@ -403,6 +410,9 @@ validator: (value) {
             label: 'Kata Laluan',
             hint: 'Masukkan kata laluan',
             controller: _passwordController,
+            enabled: !_isInputLocked,
+            onChanged: (_) =>
+                _authController.clearError(),
             textInputAction:
                 TextInputAction.done,
             prefixIcon: Icons.lock_outline,
@@ -427,12 +437,14 @@ suffixIcon: IconButton(
               tooltip: _obscurePassword
                   ? 'Papar kata laluan'
                   : 'Sembunyikan kata laluan',
-              onPressed: () {
-                setState(() {
-                  _obscurePassword =
-                      !_obscurePassword;
-                });
-              },
+                  onPressed: _isInputLocked
+                  ? null
+                  : () {
+                      setState(() {
+                        _obscurePassword =
+                            !_obscurePassword;
+                      });
+                    },
               icon: Icon(
                 _obscurePassword
                     ? Icons.visibility_outlined
@@ -449,7 +461,9 @@ suffixIcon: IconButton(
               key: const Key(
                 'login_forgot_password',
               ),
-              onPressed: _handleForgotPassword,
+              onPressed: _isInputLocked
+                  ? null
+                  : _handleForgotPassword,
               child: Text(
                 'Lupa kata laluan?',
                 style: AppTypography.label(
