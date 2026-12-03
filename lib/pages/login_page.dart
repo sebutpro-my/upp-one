@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/controllers/auth_controller.dart';
+import '../core/models/auth_result.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../core/utils/app_validators.dart';
@@ -12,9 +13,15 @@ import '../widgets/app_button.dart';
 class LoginPage extends StatefulWidget {
   final VoidCallback? onToggleTheme;
 
+  final Future<AuthResult> Function({
+    required String email,
+    required String password,
+  })? authenticator;
+
   const LoginPage({
     super.key,
     this.onToggleTheme,
+    this.authenticator,
   });
 
   @override
@@ -23,8 +30,7 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final AuthController _authController =
-      AuthController();
+  late final AuthController _authController;
   
   final TextEditingController _emailController =
       TextEditingController();
@@ -37,9 +43,13 @@ class _LoginPageState extends State<LoginPage> {
   final GlobalKey<FormState> _formKey =
       GlobalKey<FormState>();
   
-   @override
+  @override
   void initState() {
     super.initState();
+
+    _authController = AuthController(
+      authenticator: widget.authenticator,
+    );
 
     _authController.addListener(
       _onAuthChanged,
