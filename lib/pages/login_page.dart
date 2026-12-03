@@ -131,12 +131,6 @@ class _LoginPageState extends State<LoginPage> {
 
       return;
     }
-
-    if (_authController.hasError) {
-      _showMessage(
-        _authController.errorMessage,
-      );
-    }
   }
 
   void _handleForgotPassword() {
@@ -271,6 +265,77 @@ class _LoginPageState extends State<LoginPage> {
       ],
     );
   }
+  
+  Widget _buildAuthError(bool isDark) {
+    final Color errorColor =
+        AppColors.statusError(isDark);
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('login_auth_error'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: errorColor.withValues(
+            alpha: 0.08,
+          ),
+          borderRadius:
+              BorderRadius.circular(8),
+          border: Border.all(
+            color: errorColor.withValues(
+              alpha: 0.35,
+            ),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment:
+              CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 20,
+              color: errorColor,
+            ),
+
+            const SizedBox(width: 10),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Log Masuk Gagal',
+                    style: AppTypography
+                        .label(isDark)
+                        .copyWith(
+                          color: errorColor,
+                          fontWeight:
+                              FontWeight.w600,
+                        ),
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    _authController.errorMessage,
+                    key: const Key(
+                      'login_auth_error_message',
+                    ),
+                    style: AppTypography
+                        .bodySmall(isDark)
+                        .copyWith(
+                          color: errorColor,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildLoginCard(bool isDark) {
     return AppCard(
@@ -398,6 +463,11 @@ suffixIcon: IconButton(
           ),
 
           const SizedBox(height: 8),
+
+          if (_authController.hasError) ...[
+            _buildAuthError(isDark),
+            const SizedBox(height: 12),
+          ],
 
           AppButton(
             key: const Key('login_submit'),
