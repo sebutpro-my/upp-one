@@ -127,28 +127,56 @@ class _AuthenticationSessionPageState
     widget.onSessionEnded();
   }
 
-  Future<void> _handleEndSession() async {
-    if (_isSessionEnded ||
+   Future<void> _handleEndSession() async {
+    if (!mounted ||
+        _isSessionEnded ||
         _signOutController.isSigningOut) {
       return;
     }
 
-    if (_signOutController.canSignOut) {
-      setState(() {
-        _sessionWarning = null;
-      });
+    final sessionBefore =
+        _readSessionExists();
 
-      await _signOutController.signOut();
-    }
+    if (sessionBefore == false) {
+      _completeSessionEnd();
 
-    if (!mounted) {
       return;
     }
 
-    final sessionExists =
+    if (_signOutController.isSignedOut) {
+      if (sessionBefore == true) {
+        _signOutController
+            .resetForSessionRecovery();
+      } else {
+        setState(() {
+          _sessionWarning =
+              'Keadaan sesi tidak dapat '
+              'disahkan. Sila semak '
+              'semula sesi anda.';
+        });
+
+        return;
+      }
+    }
+
+    if (!_signOutController.canSignOut) {
+      return;
+    }
+
+    setState(() {
+      _sessionWarning = null;
+    });
+
+    await _signOutController.signOut();
+
+    if (!mounted || _isSessionEnded) {
+      return;
+    }
+
+    final sessionAfter =
         _readSessionExists();
 
-    if (sessionExists == false) {
+    if (sessionAfter == false) {
       if (_signOutController.hasError) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
@@ -172,9 +200,13 @@ class _AuthenticationSessionPageState
     if (_signOutController.isSignedOut) {
       setState(() {
         _sessionWarning =
-            'Keadaan sesi tidak dapat '
-            'disahkan. Sila semak '
-            'semula sesi anda.';
+            sessionAfter == true
+                ? 'Sesi pengguna masih wujud. '
+                    'Sila cuba tamatkan '
+                    'sesi semula.'
+                : 'Keadaan sesi tidak dapat '
+                    'disahkan. Sila semak '
+                    'semula sesi anda.';
       });
     }
   }
