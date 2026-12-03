@@ -146,6 +146,8 @@ class _MyAppState extends State<MyApp> {
           ? LogoPreviewPage(
               isDarkMode: _isDarkMode,
               onToggleTheme: _toggleTheme,
+              enableAuthenticationFlow:
+                  _requiresSupabase,
             )
           : AppStartupPage(
               isThemeReady: _isThemeReady,
