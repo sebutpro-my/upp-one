@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:upp_one/core/models/auth_result.dart';
 import 'package:upp_one/core/theme/app_theme.dart';
 import 'package:upp_one/pages/login_page.dart';
 
@@ -27,7 +28,17 @@ Widget buildTestApp({
     themeMode: isDark
         ? ThemeMode.dark
         : ThemeMode.light,
-    home: const LoginPage(),
+    home: LoginPage(
+      authenticator: ({
+        required String email,
+        required String password,
+      }) async {
+        expect(email, 'ujian@example.com');
+        expect(password, 'Ujian123');
+
+        return const AuthResult.authenticated();
+      },
+    ),
   );
 }
 
