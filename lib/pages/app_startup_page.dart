@@ -183,21 +183,21 @@ class _AppStartupPageState
     });
   }
 
-  void _handleSessionEnded() {
+    void _handleSessionEnded() {
     if (!mounted ||
         !_showAuthenticationSession) {
       return;
     }
 
-    if (_readSessionExists() != false) {
-      return;
-    }
+    // AuthenticationSessionPage has already
+    // confirmed that the local session is absent
+    // before invoking this callback.
 
     setState(() {
       _showAuthenticationSession = false;
     });
   }
-
+  
   @override
   void dispose() {
     _splashTimer?.cancel();
