@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/controllers/auth_controller.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../core/utils/app_validators.dart';
@@ -22,6 +23,9 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final AuthController _authController =
+      AuthController();
+  
   final TextEditingController _emailController =
       TextEditingController();
 
@@ -33,10 +37,34 @@ class _LoginPageState extends State<LoginPage> {
   final GlobalKey<FormState> _formKey =
       GlobalKey<FormState>();
   
+   @override
+  void initState() {
+    super.initState();
+
+    _authController.addListener(
+      _onAuthChanged,
+    );
+  }
+
+  void _onAuthChanged() {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {});
+  }
+
   @override
   void dispose() {
+    _authController.removeListener(
+      _onAuthChanged,
+    );
+
+    _authController.dispose();
+
     _emailController.dispose();
     _passwordController.dispose();
+
     super.dispose();
   }
 
