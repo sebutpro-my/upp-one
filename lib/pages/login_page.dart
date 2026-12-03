@@ -89,25 +89,55 @@ class _LoginPageState extends State<LoginPage> {
       );
   }
 
-  void _handleLogin() {
-  FocusScope.of(context).unfocus();
+   Future<void> _handleLogin() async {
+    if (!_authController.canSubmit) {
+      return;
+    }
 
-  final bool isValid =
-      _formKey.currentState?.validate() ?? false;
+    FocusScope.of(context).unfocus();
 
-  if (!isValid) {
-    _showMessage(
-      'Sila semak maklumat log masuk anda.',
+    final bool isValid =
+        _formKey.currentState?.validate() ?? false;
+
+    if (!isValid) {
+      _showMessage(
+        'Sila semak maklumat log masuk anda.',
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context)
+        .hideCurrentSnackBar();
+
+    await _authController.signIn(
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
     );
-    return;
-  }
 
-  _showMessage(
-    'Pengesahan input berjaya. '
-    'Fungsi autentikasi akan diaktifkan '
-    'dalam Modul 1.4.',
-  );
-}
+    if (!mounted) {
+      return;
+    }
+
+    if (_authController.isAuthenticated) {
+      _passwordController.clear();
+
+      setState(() {
+        _obscurePassword = true;
+      });
+
+      _showMessage(
+        'Log Masuk berjaya.',
+      );
+
+      return;
+    }
+
+    if (_authController.hasError) {
+      _showMessage(
+        _authController.errorMessage,
+      );
+    }
+  }
 
   void _handleForgotPassword() {
     FocusScope.of(context).unfocus();
@@ -367,7 +397,11 @@ suffixIcon: IconButton(
             key: const Key('login_submit'),
             label: 'Log Masuk',
             icon: Icons.login,
-            onPressed: _handleLogin,
+            isLoading:
+                _authController.isAuthenticating,
+            onPressed: _authController.canSubmit
+                ? _handleLogin
+                : null,
           ),
         ],
       ),
