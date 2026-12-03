@@ -12,6 +12,7 @@ import 'widgets/form_preview.dart';
 import 'widgets/status_preview.dart';
 import 'pages/design_system_page.dart';
 import 'pages/app_startup_page.dart';
+import 'pages/startup_diagnostics_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,9 +50,16 @@ class _MyAppState extends State<MyApp> {
   late final SupabaseStartupController
       _startupController;
 
+  bool get _showStartupDiagnostics =>
+    widget.enableSupabase &&
+    !widget.showDesignPreview &&
+     Uri.base.queryParameters['diagnostics'] ==
+        'startup';
+
   bool get _requiresSupabase =>
       widget.enableSupabase &&
-      !widget.showDesignPreview;
+      !widget.showDesignPreview &&
+      !_showStartupDiagnostics;
 
   @override
   void initState() {
@@ -147,7 +155,11 @@ class _MyAppState extends State<MyApp> {
               isDarkMode: _isDarkMode,
               onToggleTheme: _toggleTheme,
             )
-          : AppStartupPage(
+          : _showStartupDiagnostics
+              ? StartupDiagnosticsPage(
+                  onToggleTheme: _toggleTheme,
+                )
+              : AppStartupPage(
               isThemeReady: _isThemeReady,
               startupResult: startupResult,
               onRetry:
