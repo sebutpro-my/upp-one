@@ -105,6 +105,19 @@ class SignOutController extends ChangeNotifier {
     notifyListeners();
   }
 
+    void resetForSessionRecovery() {
+    if (_isDisposed ||
+        _isRunning ||
+        !isSignedOut) {
+      return;
+    }
+
+    _result =
+        const SignOutResult.idle();
+
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _isDisposed = true;
