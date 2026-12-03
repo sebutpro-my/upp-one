@@ -12,6 +12,7 @@ import 'widgets/form_preview.dart';
 import 'widgets/status_preview.dart';
 import 'pages/design_system_page.dart';
 import 'pages/app_startup_page.dart';
+import 'pages/connectivity_diagnostics_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,7 +50,13 @@ class _MyAppState extends State<MyApp> {
   late final SupabaseStartupController
       _startupController;
 
-   bool get _requiresSupabase =>
+     bool get _showConnectivityDiagnostics =>
+      widget.enableSupabase &&
+      !widget.showDesignPreview &&
+      Uri.base.queryParameters['diagnostics'] ==
+          'connectivity';
+
+  bool get _requiresSupabase =>
       widget.enableSupabase &&
       !widget.showDesignPreview;
 
@@ -147,7 +154,11 @@ class _MyAppState extends State<MyApp> {
               isDarkMode: _isDarkMode,
               onToggleTheme: _toggleTheme,
             )
-          : AppStartupPage(
+          : _showConnectivityDiagnostics
+              ? ConnectivityDiagnosticsPage(
+                  onToggleTheme: _toggleTheme,
+                )
+              : AppStartupPage(
               isThemeReady: _isThemeReady,
               startupResult: startupResult,
               onRetry:
