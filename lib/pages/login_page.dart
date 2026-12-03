@@ -278,7 +278,9 @@ class _LoginPageState extends State<LoginPage> {
   child: Form(
     key: _formKey,
     autovalidateMode:
-        AutovalidateMode.onUserInteraction,
+        _authController.isAuthenticated
+            ? AutovalidateMode.disabled
+            : AutovalidateMode.onUserInteraction,
     child: Column(
       crossAxisAlignment:
           CrossAxisAlignment.stretch,
@@ -342,6 +344,10 @@ validator: (value) {
             obscureText: _obscurePassword,
 isRequired: true,
 validator: (value) {
+  if (_authController.isAuthenticated) {
+    return null;
+  }
+
   if (value == null ||
       value.trim().isEmpty) {
     return 'Kata Laluan wajib diisi.';
