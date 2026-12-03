@@ -15,9 +15,7 @@ const invalidLoginMessage =
     'Sila semak maklumat log masuk anda.';
 
 const validLoginMessage =
-    'Pengesahan input berjaya. '
-    'Fungsi autentikasi akan diaktifkan '
-    'dalam Modul 1.4.';
+    'Log Masuk berjaya.';
 
 Widget buildTestApp({
   bool isDark = false,
