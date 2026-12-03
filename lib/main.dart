@@ -146,8 +146,6 @@ class _MyAppState extends State<MyApp> {
           ? LogoPreviewPage(
               isDarkMode: _isDarkMode,
               onToggleTheme: _toggleTheme,
-              enableAuthenticationFlow:
-                  _requiresSupabase,
             )
           : AppStartupPage(
               isThemeReady: _isThemeReady,
@@ -159,6 +157,8 @@ class _MyAppState extends State<MyApp> {
               isRetrying:
                   _startupController.isInitializing,
               onToggleTheme: _toggleTheme,
+              enableAuthenticationFlow:
+                  _requiresSupabase,
             ),
     );
   }
