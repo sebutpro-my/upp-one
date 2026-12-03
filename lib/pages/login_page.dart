@@ -12,7 +12,8 @@ import '../widgets/app_button.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback? onToggleTheme;
-
+  final VoidCallback? onAuthenticated;
+  
   final Future<AuthResult> Function({
     required String email,
     required String password,
@@ -21,6 +22,7 @@ class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
     this.onToggleTheme,
+    this.onAuthenticated,
     this.authenticator,
   });
 
@@ -122,16 +124,23 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    if (_authController.isAuthenticated) {
+        if (_authController.isAuthenticated) {
       _passwordController.clear();
 
       setState(() {
         _obscurePassword = true;
       });
 
-      _showMessage(
-        'Log Masuk berjaya.',
-      );
+      final onAuthenticated =
+          widget.onAuthenticated;
+
+      if (onAuthenticated != null) {
+        onAuthenticated();
+      } else {
+        _showMessage(
+          'Log Masuk berjaya.',
+        );
+      }
 
       return;
     }
