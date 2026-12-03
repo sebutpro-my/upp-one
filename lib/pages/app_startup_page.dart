@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/models/auth_result.dart';
+import '../core/models/auth_session_info.dart';
+import '../core/models/sign_out_result.dart';
 import '../core/models/supabase_startup_result.dart';
 import '../core/services/supabase_service.dart';
 
@@ -26,6 +29,20 @@ class AppStartupPage extends StatefulWidget {
 
   final bool enableAuthenticationFlow;
 
+  final Future<AuthResult> Function({
+    required String email,
+    required String password,
+  })? authenticator;
+
+  final AuthSessionInfo? Function()?
+      sessionProvider;
+
+  final bool? Function()?
+      sessionExists;
+
+  final Future<SignOutResult> Function()?
+      signOutAction;
+
   const AppStartupPage({
     super.key,
     required this.isThemeReady,
@@ -38,6 +55,10 @@ class AppStartupPage extends StatefulWidget {
     this.splashDuration =
         const Duration(seconds: 2),
     this.enableAuthenticationFlow = false,
+    this.authenticator,
+    this.sessionProvider,
+    this.sessionExists,
+    this.signOutAction,
   });
 
   @override
@@ -100,6 +121,27 @@ class _AppStartupPageState
     _completeStartupIfReady();
   }
 
+  bool? _readSessionExists() {
+    try {
+      final provider =
+          widget.sessionExists;
+
+      if (provider != null) {
+        return provider();
+      }
+
+      if (!SupabaseService.isInitialized) {
+        return null;
+      }
+
+      return SupabaseService
+              .client.auth.currentSession !=
+          null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _completeStartupIfReady() {
     if (!mounted || _showLogin) {
       return;
@@ -112,25 +154,18 @@ class _AppStartupPageState
       return;
     }
 
-    bool hasExistingSession = false;
+    bool requiresSessionCheck = false;
 
     if (widget.enableAuthenticationFlow) {
-      try {
-        hasExistingSession =
-            SupabaseService.isInitialized &&
-            SupabaseService
-                    .client.auth.currentSession !=
-                null;
-      } catch (_) {
-        hasExistingSession = true;
-      }
+      requiresSessionCheck =
+          _readSessionExists() != false;
     }
 
     setState(() {
       _showLogin = true;
 
       _showAuthenticationSession =
-          hasExistingSession;
+          requiresSessionCheck;
     });
   }
 
@@ -151,6 +186,10 @@ class _AppStartupPageState
   void _handleSessionEnded() {
     if (!mounted ||
         !_showAuthenticationSession) {
+      return;
+    }
+
+    if (_readSessionExists() != false) {
       return;
     }
 
@@ -208,6 +247,12 @@ class _AppStartupPageState
             widget.onToggleTheme,
         onSessionEnded:
             _handleSessionEnded,
+        sessionProvider:
+            widget.sessionProvider,
+        sessionExists:
+            widget.sessionExists,
+        signOutAction:
+            widget.signOutAction,
       );
     }
 
@@ -217,6 +262,8 @@ class _AppStartupPageState
       ),
       onToggleTheme:
           widget.onToggleTheme,
+      authenticator:
+          widget.authenticator,
       onAuthenticated:
           widget.enableAuthenticationFlow
               ? _handleAuthenticated
