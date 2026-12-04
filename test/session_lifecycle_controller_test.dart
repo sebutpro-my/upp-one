@@ -427,4 +427,88 @@ void main() {
       }
     },
   );
+  test(
+    'Routine check preserves previous readiness',
+    () async {
+      await controller.start();
+
+      fixture.pendingCheck = Completer<void>();
+
+      final operation = controller.check();
+
+      expect(controller.isChecking, isTrue);
+      expect(controller.isReady, isTrue);
+
+      expect(
+        controller.allowsInteraction,
+        isFalse,
+      );
+
+      fixture.pendingCheck!.complete();
+
+      await operation;
+
+      expect(controller.isChecking, isFalse);
+      expect(controller.isReady, isTrue);
+
+      expect(
+        controller.allowsInteraction,
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'Failed routine check invalidates readiness',
+    () async {
+      await controller.start();
+
+      expect(controller.isReady, isTrue);
+
+      fixture.failCheck = true;
+
+      await controller.check();
+
+      expect(controller.isReady, isFalse);
+      expect(controller.errorMessage, isNotNull);
+
+      expect(
+        controller.allowsInteraction,
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'Resume still requires validation before access',
+    () async {
+      await controller.start();
+
+      controller.suspend();
+
+      fixture.pendingCheck = Completer<void>();
+
+      final operation = controller.resume();
+
+      expect(controller.isReady, isFalse);
+      expect(controller.isChecking, isTrue);
+
+      expect(
+        controller.allowsInteraction,
+        isFalse,
+      );
+
+      fixture.pendingCheck!.complete();
+
+      await operation;
+
+      expect(controller.isReady, isTrue);
+      expect(controller.isChecking, isFalse);
+
+      expect(
+        controller.allowsInteraction,
+        isTrue,
+      );
+    },
+  );
 }
