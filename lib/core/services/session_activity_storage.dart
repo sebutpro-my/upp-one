@@ -25,8 +25,7 @@ class SessionActivityStorage {
   static const String _terminationPrefix =
       'upp_one_session_termination_v1_';
 
-  static Future<void> _tail =
-      Future<void>.value();
+  static Future<void>? _tail;
 
   static String storageKey(
     String sessionId,
@@ -52,20 +51,32 @@ class SessionActivityStorage {
     return '$_terminationPrefix$sessionId';
   }
 
-  static Future<T> _serialized<T>(
+    static Future<T> _serialized<T>(
     Future<T> Function() operation,
   ) {
-    final result = _tail.then<T>(
-      (_) => operation(),
-    );
+    final previous = _tail;
 
-    _tail = result.then<void>(
+    final result = previous == null
+        ? Future<T>.sync(operation)
+        : previous.then<T>(
+            (_) => operation(),
+          );
+
+    final next = result.then<void>(
       (_) {},
       onError: (
         Object error,
         StackTrace stackTrace,
       ) {},
     );
+
+    _tail = next;
+
+    next.then<void>((_) {
+      if (identical(_tail, next)) {
+        _tail = null;
+      }
+    });
 
     return result;
   }
