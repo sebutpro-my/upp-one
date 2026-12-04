@@ -13,6 +13,7 @@ import 'login_page.dart';
 import 'startup_error_page.dart';
 import 'authentication_session_page.dart';
 import 'managed_session_page.dart';
+import 'recovery_session_page.dart';
 
 class AppStartupPage extends StatefulWidget {
   final bool isThemeReady;
@@ -34,7 +35,8 @@ class AppStartupPage extends StatefulWidget {
   final bool enableAuthenticationFlow;
 
   final bool enableManagedSessionFlow;
-
+  final bool enableRecoveryFlow;
+  
   final Future<AuthResult> Function({
     required String email,
     required String password,
@@ -68,6 +70,7 @@ class AppStartupPage extends StatefulWidget {
         const Duration(seconds: 2),
     this.enableAuthenticationFlow = false,
     this.enableManagedSessionFlow = false,
+    this.enableRecoveryFlow = false,
     this.authenticator,
     this.sessionProvider,
     this.sessionExists,
@@ -241,7 +244,37 @@ class _AppStartupPageState
       isRetrying: widget.isRetrying,
     );
   }
+  void _handleRecoveryClosed() {
+    if (!mounted) {
+      return;
+    }
 
+    setState(() {
+      _showAuthenticationSession = false;
+
+      _isNewAuthenticationSession = false;
+
+      _showLogin = true;
+    });
+  }
+
+  Widget _buildLoginOrSession() {
+    if (widget.enableAuthenticationFlow &&
+        _showAuthenticationSession) {
+      return _buildAuthenticationSession();
+    }
+
+    return LoginPage(
+      key: const Key('startup_login_page'),
+      onToggleTheme: widget.onToggleTheme,
+      authenticator: widget.authenticator,
+      onAuthenticated:
+          widget.enableAuthenticationFlow
+              ? _handleAuthenticated
+              : null,
+    );
+  }
+  
   Widget _buildAuthenticationSession() {
     if (widget.enableManagedSessionFlow) {
       return ManagedSessionPage(
@@ -279,7 +312,7 @@ class _AppStartupPageState
     );
   }
 
-  @override
+    @override
   Widget build(BuildContext context) {
     if (_hasSupabaseError) {
       return _buildStartupError();
@@ -291,19 +324,35 @@ class _AppStartupPageState
       );
     }
 
-    if (widget.enableAuthenticationFlow &&
-        _showAuthenticationSession) {
-      return _buildAuthenticationSession();
+    if (widget.enableRecoveryFlow &&
+        widget.enableAuthenticationFlow) {
+      if (!SupabaseService.isInitialized) {
+        return const SplashPage(
+          key: Key('startup_splash_page'),
+        );
+      }
+
+      final recovery =
+          SupabaseService.recoverySession;
+
+      return AnimatedBuilder(
+        animation: recovery,
+        builder: (context, child) {
+          if (recovery.blocksNormalAccess) {
+            return RecoverySessionPage(
+              key: const Key(
+                'startup_recovery_session_page',
+              ),
+              service: recovery,
+              onReturnToLogin:
+                  _handleRecoveryClosed,
+            );
+          }
+
+          return _buildLoginOrSession();
+        },
+      );
     }
 
-    return LoginPage(
-      key: const Key('startup_login_page'),
-      onToggleTheme: widget.onToggleTheme,
-      authenticator: widget.authenticator,
-      onAuthenticated:
-          widget.enableAuthenticationFlow
-              ? _handleAuthenticated
-              : null,
-    );
+    return _buildLoginOrSession();
   }
-}
