@@ -376,11 +376,36 @@ void main() {
 
         controller.dispose();
 
+         testWidgets(
+    'Periodic checks stop after disposal',
+    (tester) async {
+      try {
+        unawaited(controller.start());
+
+        await tester.pump();
+        await tester.pump();
+
+        expect(fixture.checkCalls, 1);
+        expect(controller.isReady, isTrue);
+
+        await tester.pump(
+          const Duration(seconds: 5),
+        );
+
+        await tester.pump();
+        await tester.pump();
+
+        expect(fixture.checkCalls, 2);
+
+        controller.dispose();
+        
         disposed = true;
 
         await tester.pump(
           const Duration(seconds: 10),
         );
+
+        await tester.pump();
 
         expect(fixture.checkCalls, 2);
 
@@ -396,4 +421,3 @@ void main() {
       }
     },
   );
-}
