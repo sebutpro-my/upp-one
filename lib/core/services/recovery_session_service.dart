@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../controllers/password_reset_controller.dart';
 import 'recovery_session_guard.dart';
 import 'recovery_link_parser.dart';
+import 'recovery_url_cleanup.dart';
 import 'recovery_restriction_storage.dart';
 import 'supabase_session_identity_service.dart';
 import 'supabase_sign_out_service.dart';
@@ -25,7 +26,8 @@ class RecoverySessionService extends ChangeNotifier {
   bool _isClosing = false;
 
   bool _isPersisting = false;
-
+  
+  int _restrictionWrites = 0;
   int _generation = 0;
 
   String? _errorMessage;
@@ -38,9 +40,10 @@ class RecoverySessionService extends ChangeNotifier {
       _guard.blocksNormalAccess;
 
   bool get isProcessing =>
-      _isClosing ||
-      _isPersisting ||
-      (_controller?.isProcessing ?? false);
+    _isClosing ||
+    _isPersisting ||
+    _restrictionWrites > 0 ||
+    (_controller?.isProcessing ?? false);
 
   PasswordResetController? get controller =>
       _controller;
@@ -130,8 +133,13 @@ class RecoverySessionService extends ChangeNotifier {
 
     if (_guard.blocksNormalAccess) {
       await RecoveryRestrictionStorage.restrict();
+
+      RecoveryUrlCleanup.clean(
+        startupUri: startupUri,
+        restrictionPersisted: true,
+      );
+     }
     }
-  }
 
     Future<void> attach(
     SupabaseClient client,
@@ -142,11 +150,9 @@ class RecoverySessionService extends ChangeNotifier {
         client.auth.onAuthStateChange.listen(
       _onAuthChanged,
       onError: (Object error) {
-        _generation++;
+         _generation++;
 
-        _isPersisting = false;
-
-        _guard.block();
+         _guard.block();
 
         _errorMessage =
             'Keadaan autentikasi tidak dapat '
@@ -291,15 +297,17 @@ class RecoverySessionService extends ChangeNotifier {
             'pautan pemulihan baharu.';
       }
     } finally {
-      if (generation == _generation) {
-        _isPersisting = false;
+     _isPersisting = false;
 
-        notifyListeners();
-      }
+     notifyListeners();
     }
   }
   
-  Future<void> _persistRestriction() async {
+    Future<void> _persistRestriction() async {
+    _restrictionWrites++;
+
+    notifyListeners();
+
     try {
       await RecoveryRestrictionStorage.restrict();
     } catch (_) {
@@ -308,6 +316,8 @@ class RecoverySessionService extends ChangeNotifier {
       _errorMessage =
           'Sekatan sesi tidak dapat disimpan. '
           'Sila tamatkan sesi.';
+    } finally {
+      _restrictionWrites--;
 
       notifyListeners();
     }
@@ -414,20 +424,28 @@ class RecoverySessionService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> closeRecovery() async {
-    if (isProcessing) {
+    Future<bool> closeRecovery() async {
+    if (isProcessing ||
+        !_guard.blocksNormalAccess) {
       return false;
     }
+
+    final generation = ++_generation;
 
     _isClosing = true;
 
     _errorMessage = null;
 
+    final controller = _controller;
+
+    final closingSessionId =
+        currentSessionId;
+
+    _guard.block();
+
     notifyListeners();
 
     try {
-      final controller = _controller;
-
       if (controller != null) {
         if (!await controller.closeRecovery()) {
           throw StateError(
@@ -444,11 +462,19 @@ class RecoverySessionService extends ChangeNotifier {
         }
 
         if (exists) {
+          if (closingSessionId == null ||
+              currentSessionId != closingSessionId) {
+            throw StateError(
+              'Session identity changed.',
+            );
+          }
+
           await SupabaseSignOutService.signOut();
         }
       }
 
-      if (sessionExists != false) {
+      if (generation != _generation ||
+          sessionExists != false) {
         throw StateError(
           'Session termination not confirmed.',
         );
@@ -458,10 +484,19 @@ class RecoverySessionService extends ChangeNotifier {
         sessionExists: sessionExists,
       );
 
+      if (generation != _generation ||
+          sessionExists != false) {
+        throw StateError(
+          'Session changed during cleanup.',
+        );
+      }
+
       if (!_guard.clearAfterTermination(
         sessionExists: sessionExists,
       )) {
-        return false;
+        throw StateError(
+          'Recovery restriction remains active.',
+        );
       }
 
       _controller?.removeListener(
@@ -480,6 +515,14 @@ class RecoverySessionService extends ChangeNotifier {
           'Sesi belum dapat ditamatkan. '
           'Akses kekal disekat. '
           'Sila cuba semula.';
+
+      try {
+        await RecoveryRestrictionStorage.restrict();
+      } catch (_) {
+        _errorMessage =
+            'Sekatan sesi tidak dapat disimpan. '
+            'Sila cuba tamatkan sesi semula.';
+      }
 
       return false;
     } finally {
