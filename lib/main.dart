@@ -160,10 +160,11 @@ class _MyAppState extends State<MyApp> {
               onToggleTheme: _toggleTheme,
               enableAuthenticationFlow: _requiresSupabase,
               enableManagedSessionFlow: _requiresSupabase,
+              enableRecoveryFlow: _requiresSupabase,
             ),
-    );
-  }
-}
+          );
+         }
+        }
 
 class LogoPreviewPage extends StatelessWidget {
   final bool isDarkMode;
