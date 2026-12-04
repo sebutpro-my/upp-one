@@ -22,6 +22,12 @@ class SessionActivityStorage {
   static const String _keyPrefix =
       'upp_one_session_activity_v1_';
 
+  static const String _terminationPrefix =
+      'upp_one_session_termination_v1_';
+
+  static Future<void> _tail =
+      Future<void>.value();
+
   static String storageKey(
     String sessionId,
   ) {
@@ -38,20 +44,81 @@ class SessionActivityStorage {
     return '$_keyPrefix$sessionId';
   }
 
-  static Future<SessionActivityRecord?> read({
-    required String sessionId,
-  }) async {
-    final key = storageKey(sessionId);
+  static String terminationKey(
+    String sessionId,
+  ) {
+    storageKey(sessionId);
 
+    return '$_terminationPrefix$sessionId';
+  }
+
+  static Future<T> _serialized<T>(
+    Future<T> Function() operation,
+  ) {
+    final result = _tail.then<T>(
+      (_) => operation(),
+    );
+
+    _tail = result.then<void>(
+      (_) {},
+      onError: (
+        Object error,
+        StackTrace stackTrace,
+      ) {},
+    );
+
+    return result;
+  }
+
+  static Future<SharedPreferences>
+      _preferences() async {
     final preferences =
         await SharedPreferences.getInstance();
 
     await preferences.reload();
 
-    final raw = preferences.getString(key);
+    return preferences;
+  }
+
+  static DateTime _parseTimestamp(
+    Object? value,
+  ) {
+    if (value is! String) {
+      throw const FormatException(
+        'Invalid activity timestamp.',
+      );
+    }
+
+    final timestamp =
+        DateTime.tryParse(value);
+
+    if (timestamp == null ||
+        !timestamp.isUtc) {
+      throw const FormatException(
+        'Invalid activity timestamp.',
+      );
+    }
+
+    return timestamp;
+  }
+
+  static SessionActivityRecord?
+      _readActivity(
+    SharedPreferences preferences,
+    String sessionId,
+  ) {
+    final raw = preferences.get(
+      storageKey(sessionId),
+    );
 
     if (raw == null) {
       return null;
+    }
+
+    if (raw is! String) {
+      throw const FormatException(
+        'Invalid activity record.',
+      );
     }
 
     final decoded = jsonDecode(raw);
@@ -62,158 +129,221 @@ class SessionActivityStorage {
       );
     }
 
-    final storedSessionId =
-        decoded['sessionId'];
-
-    final timestamp =
-        decoded['lastActivityAt'];
-
     final terminationPending =
         decoded['terminationPending'];
 
     if (decoded['version'] != 1 ||
-        storedSessionId != sessionId ||
-        timestamp is! String ||
+        decoded['sessionId'] != sessionId ||
         terminationPending is! bool) {
       throw const FormatException(
         'Invalid activity record.',
       );
     }
 
-    final lastActivityAt =
-        DateTime.tryParse(timestamp);
-
-    if (lastActivityAt == null ||
-        !lastActivityAt.isUtc) {
-      throw const FormatException(
-        'Invalid activity timestamp.',
-      );
-    }
-
     return SessionActivityRecord(
       sessionId: sessionId,
-      lastActivityAt: lastActivityAt,
+      lastActivityAt: _parseTimestamp(
+        decoded['lastActivityAt'],
+      ),
       terminationPending:
           terminationPending,
     );
   }
 
+  static SessionActivityRecord?
+      _readRecord(
+    SharedPreferences preferences,
+    String sessionId,
+  ) {
+    final marker = preferences.get(
+      terminationKey(sessionId),
+    );
+
+    if (marker != null) {
+      return SessionActivityRecord(
+        sessionId: sessionId,
+        lastActivityAt:
+            _parseTimestamp(marker),
+        terminationPending: true,
+      );
+    }
+
+    return _readActivity(
+      preferences,
+      sessionId,
+    );
+  }
+
+  static Future<SessionActivityRecord?> read({
+    required String sessionId,
+  }) {
+    return _serialized(() async {
+      final preferences =
+          await _preferences();
+
+      return _readRecord(
+        preferences,
+        sessionId,
+      );
+    });
+  }
+
   static Future<void> saveActivity({
     required String sessionId,
     required DateTime lastActivityAt,
-  }) async {
-    final existing = await read(
-      sessionId: sessionId,
-    );
+  }) {
+    return _serialized(() async {
+      final preferences =
+          await _preferences();
 
-    if (existing?.terminationPending ==
-        true) {
-      throw StateError(
-        'Session termination is pending.',
+      final existing = _readRecord(
+        preferences,
+        sessionId,
       );
-    }
 
-    final timestamp =
-        lastActivityAt.toUtc();
+      if (existing?.terminationPending ==
+          true) {
+        throw StateError(
+          'Session termination is pending.',
+        );
+      }
 
-    if (existing != null &&
-        timestamp.isBefore(
-          existing.lastActivityAt,
-        )) {
-      throw StateError(
-        'Activity timestamp cannot move backwards.',
+      final timestamp =
+          lastActivityAt.toUtc();
+
+      if (existing != null &&
+          timestamp.isBefore(
+            existing.lastActivityAt,
+          )) {
+        throw StateError(
+          'Activity timestamp cannot move backwards.',
+        );
+      }
+
+      final raw = jsonEncode({
+        'version': 1,
+        'sessionId': sessionId,
+        'lastActivityAt':
+            timestamp.toIso8601String(),
+        'terminationPending': false,
+      });
+
+      final saved =
+          await preferences.setString(
+        storageKey(sessionId),
+        raw,
       );
-    }
 
-    await _write(
-      SessionActivityRecord(
-        sessionId: sessionId,
-        lastActivityAt: timestamp,
-      ),
-    );
+      if (!saved) {
+        throw StateError(
+          'Unable to save session activity.',
+        );
+      }
+
+      await preferences.reload();
+
+      if (preferences.containsKey(
+        terminationKey(sessionId),
+      )) {
+        throw StateError(
+          'Session termination is pending.',
+        );
+      }
+    });
   }
 
-  static Future<void> markTerminationPending({
+  static Future<void>
+      markTerminationPending({
     required String sessionId,
     required DateTime lastActivityAt,
-  }) async {
-    final existing = await read(
-      sessionId: sessionId,
-    );
+  }) {
+    return _serialized(() async {
+      final preferences =
+          await _preferences();
 
-    if (existing?.terminationPending ==
-        true) {
-      return;
-    }
-
-    await _write(
-      SessionActivityRecord(
-        sessionId: sessionId,
-        lastActivityAt:
-            existing?.lastActivityAt ??
-                lastActivityAt.toUtc(),
-        terminationPending: true,
-      ),
-    );
-  }
-
-  static Future<void> _write(
-    SessionActivityRecord record,
-  ) async {
-    final key = storageKey(
-      record.sessionId,
-    );
-
-    final preferences =
-        await SharedPreferences.getInstance();
-
-    final raw = jsonEncode({
-      'version': 1,
-      'sessionId': record.sessionId,
-      'lastActivityAt': record
-          .lastActivityAt
-          .toUtc()
-          .toIso8601String(),
-      'terminationPending':
-          record.terminationPending,
-    });
-
-    final saved = await preferences.setString(
-      key,
-      raw,
-    );
-
-    if (!saved) {
-      throw StateError(
-        'Unable to save session activity.',
+      final key = terminationKey(
+        sessionId,
       );
-    }
+
+      final marker =
+          preferences.get(key);
+
+      if (marker != null) {
+        try {
+          _parseTimestamp(marker);
+
+          return;
+        } on FormatException {
+          // Repair an invalid termination marker.
+        }
+      }
+
+      DateTime timestamp =
+          lastActivityAt.toUtc();
+
+      try {
+        final existing = _readActivity(
+          preferences,
+          sessionId,
+        );
+
+        if (existing != null) {
+          timestamp =
+              existing.lastActivityAt;
+        }
+      } on FormatException {
+        // Corrupted activity must not prevent logout.
+      }
+
+      final saved =
+          await preferences.setString(
+        key,
+        timestamp.toIso8601String(),
+      );
+
+      if (!saved) {
+        throw StateError(
+          'Unable to persist session termination.',
+        );
+      }
+    });
   }
 
   static Future<void> clear({
     required String sessionId,
     required bool sessionTerminationConfirmed,
-  }) async {
-    if (!sessionTerminationConfirmed) {
-      throw StateError(
-        'Session termination is not confirmed.',
+  }) {
+    return _serialized(() async {
+      if (!sessionTerminationConfirmed) {
+        throw StateError(
+          'Session termination is not confirmed.',
+        );
+      }
+
+      final preferences =
+          await _preferences();
+
+      final activityRemoved =
+          await preferences.remove(
+        storageKey(sessionId),
       );
-    }
 
-    final key = storageKey(sessionId);
+      if (!activityRemoved) {
+        throw StateError(
+          'Unable to clear session activity.',
+        );
+      }
 
-    final preferences =
-        await SharedPreferences.getInstance();
-
-    await preferences.reload();
-
-    final removed =
-        await preferences.remove(key);
-
-    if (!removed) {
-      throw StateError(
-        'Unable to clear session activity.',
+      final markerRemoved =
+          await preferences.remove(
+        terminationKey(sessionId),
       );
-    }
+
+      if (!markerRemoved) {
+        throw StateError(
+          'Unable to clear session termination.',
+        );
+      }
+    });
   }
 }
