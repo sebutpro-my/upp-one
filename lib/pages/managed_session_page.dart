@@ -1,0 +1,604 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/controllers/session_controller.dart';
+import '../core/controllers/inactivity_controller.dart';
+import '../core/controllers/session_coordinator.dart';
+import '../core/controllers/session_lifecycle_controller.dart';
+import '../core/models/auth_session_info.dart';
+import '../core/models/sign_out_result.dart';
+import '../core/services/supabase_auth_state_service.dart';
+import '../core/services/supabase_session_identity_service.dart';
+import '../core/services/supabase_sign_out_service.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_typography.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_card.dart';
+import '../widgets/app_logo.dart';
+import '../widgets/session_guard.dart';
+import '../widgets/session_lifecycle_observer.dart';
+import 'authentication_success_page.dart';
+
+class ManagedSessionPage extends StatefulWidget {
+  final bool isNewSession;
+
+  final VoidCallback onSessionEnded;
+
+  final VoidCallback? onToggleTheme;
+
+  final AuthSessionInfo? Function()?
+      sessionProvider;
+
+  final bool? Function()? sessionExists;
+
+  final String? Function()? currentSessionId;
+
+  final Stream<SessionAuthSignal> Function()?
+      authEvents;
+
+  final Future<SignOutResult> Function()?
+      signOutAction;
+
+  final DateTime Function()? clock;
+
+  const ManagedSessionPage({
+    super.key,
+    required this.isNewSession,
+    required this.onSessionEnded,
+    this.onToggleTheme,
+    this.sessionProvider,
+    this.sessionExists,
+    this.currentSessionId,
+    this.authEvents,
+    this.signOutAction,
+    this.clock,
+  });
+
+  @override
+  State<ManagedSessionPage> createState() =>
+      _ManagedSessionPageState();
+}
+
+class _ManagedSessionPageState
+    extends State<ManagedSessionPage> {
+  late final SessionController
+      _sessionController;
+
+  late final InactivityController
+      _inactivityController;
+
+  SessionCoordinator? _coordinator;
+
+  SessionLifecycleController? _lifecycle;
+
+  String? _boundSessionId;
+
+  bool _initializing = true;
+
+  bool _busy = false;
+
+  bool _sessionEnded = false;
+
+  bool _endCallbackScheduled = false;
+
+  String? _localError;
+
+  bool? _readSessionExists() {
+    try {
+      final provider = widget.sessionExists;
+
+      return provider != null
+          ? provider()
+          : SupabaseSessionIdentityService
+              .sessionExists;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _readSessionId() {
+    try {
+      final provider = widget.currentSessionId;
+
+      return provider != null
+          ? provider()
+          : SupabaseSessionIdentityService
+              .currentSessionId;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get _identityMatches {
+    final sessionId = _boundSessionId;
+
+    return sessionId != null &&
+        _readSessionExists() == true &&
+        _readSessionId() == sessionId;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    _sessionController = SessionController(
+      sessionProvider: widget.sessionProvider,
+      sessionExists: _readSessionExists,
+      authEvents: widget.authEvents,
+      clock: widget.clock,
+    );
+
+    _inactivityController =
+        InactivityController(
+      clock: widget.clock,
+    );
+
+    _sessionController.addListener(
+      _onStateChanged,
+    );
+
+    _inactivityController.addListener(
+      _onStateChanged,
+    );
+
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_initialize());
+      }
+    });
+  }
+
+  Future<void> _initialize() async {
+    try {
+      _boundSessionId = _readSessionId();
+
+      _sessionController.start();
+
+      final sessionId = _boundSessionId;
+
+      if (sessionId == null) {
+        _localError =
+            'Identiti sesi tidak dapat '
+            'disahkan. Sila Log Masuk semula.';
+
+        return;
+      }
+
+      final coordinator = SessionCoordinator(
+        sessionId: sessionId,
+        sessionController: _sessionController,
+        inactivityController:
+            _inactivityController,
+        currentSessionId: _readSessionId,
+        sessionExists: _readSessionExists,
+        signOutAction: widget.signOutAction,
+        clock: widget.clock,
+      );
+
+      _coordinator = coordinator;
+
+      coordinator.addListener(
+        _onStateChanged,
+      );
+
+      await coordinator.start(
+        isNewSession: widget.isNewSession,
+      );
+
+      await coordinator.settled;
+
+      if (!mounted || coordinator.isEnded) {
+        return;
+      }
+
+      final lifecycle =
+          SessionLifecycleController(
+        recheck: coordinator.recheck,
+        recordActivity:
+            coordinator.recordActivity,
+        canInteract: () =>
+            _identityMatches &&
+            coordinator.allowsProtectedContent,
+        clock: widget.clock,
+      );
+
+      _lifecycle = lifecycle;
+
+      lifecycle.addListener(
+        _onStateChanged,
+      );
+    } catch (_) {
+      _localError =
+          'Pengurusan sesi tidak dapat '
+          'dimulakan. Sila Log Masuk semula.';
+    } finally {
+      if (mounted) {
+        _initializing = false;
+
+        _onStateChanged();
+      }
+    }
+  }
+
+  void _onStateChanged() {
+    if (!mounted || _sessionEnded) {
+      return;
+    }
+
+    setState(() {});
+
+    final coordinator = _coordinator;
+
+    final canEnd =
+        _readSessionExists() == false &&
+        !_initializing &&
+        !_busy &&
+        !(coordinator?.isProcessing ?? false);
+
+    if (canEnd) {
+      _scheduleSessionEnded();
+    }
+  }
+
+  void _scheduleSessionEnded() {
+    if (!mounted ||
+        _sessionEnded ||
+        _endCallbackScheduled) {
+      return;
+    }
+
+    _endCallbackScheduled = true;
+
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) {
+      _endCallbackScheduled = false;
+
+      if (!mounted ||
+          _sessionEnded ||
+          _readSessionExists() != false ||
+          _busy ||
+          (_coordinator?.isProcessing ??
+              false)) {
+        return;
+      }
+
+      setState(() {
+        _sessionEnded = true;
+      });
+
+      widget.onSessionEnded();
+    });
+  }
+
+  void _recordActivity() {
+    if (_busy ||
+        !_identityMatches ||
+        _sessionEnded) {
+      return;
+    }
+
+    final lifecycle = _lifecycle;
+
+    if (lifecycle != null) {
+      unawaited(lifecycle.recordActivity());
+    }
+  }
+
+  Future<void> _continueSession() async {
+    final coordinator = _coordinator;
+    final lifecycle = _lifecycle;
+
+    if (_busy ||
+        !_identityMatches ||
+        coordinator == null ||
+        lifecycle == null ||
+        !lifecycle.isReady ||
+        !coordinator.isStorageReady ||
+        !_inactivityController.isWarning) {
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+    });
+
+    try {
+      await coordinator.continueSession();
+
+      await coordinator.settled;
+
+      if (!mounted) {
+        return;
+      }
+
+      await lifecycle.check();
+    } catch (_) {
+      _localError =
+          'Sesi tidak dapat diteruskan. '
+          'Sila Log Masuk semula.';
+    } finally {
+      if (mounted) {
+        _busy = false;
+
+        _onStateChanged();
+      }
+    }
+  }
+
+  Future<void> _logout() async {
+    final coordinator = _coordinator;
+
+    if (_busy ||
+        _initializing ||
+        _sessionEnded ||
+        (coordinator?.isProcessing ?? false)) {
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+    });
+
+    try {
+      if (_readSessionExists() == false) {
+        return;
+      }
+
+      if (coordinator != null) {
+        if (coordinator.isTerminationPending) {
+          await coordinator.retryTermination();
+        } else {
+          await coordinator.logout();
+        }
+
+        await coordinator.settled;
+      } else {
+        if (_readSessionExists() != true ||
+            _readSessionId() != _boundSessionId) {
+          throw StateError(
+            'Session cannot be identified.',
+          );
+        }
+
+        final action = widget.signOutAction ??
+            SupabaseSignOutService.signOut;
+
+        await action();
+      }
+
+      if (!mounted) {
+        return;
+      }
+
+      if (_readSessionExists() != false) {
+        _localError =
+            'Sesi belum dapat ditamatkan. '
+            'Sila cuba semula.';
+      } else {
+        _localError = null;
+      }
+    } catch (_) {
+      _localError =
+          'Sesi belum dapat ditamatkan. '
+          'Akses kekal disekat.';
+    } finally {
+      if (mounted) {
+        _busy = false;
+
+        _onStateChanged();
+      }
+    }
+  }
+
+  Widget _buildBlocked(
+    BuildContext context,
+  ) {
+    final isDark =
+        Theme.of(context).brightness ==
+            Brightness.dark;
+
+    final coordinator = _coordinator;
+
+    final processing = _busy ||
+        _initializing ||
+        (coordinator?.isProcessing ?? false);
+
+    final message = _localError ??
+        coordinator?.errorMessage ??
+        _lifecycle?.errorMessage ??
+        'Sila tunggu sementara '
+            'keadaan sesi disemak.';
+
+    return Scaffold(
+      key: const Key(
+        'managed_session_blocked',
+      ),
+      backgroundColor:
+          AppColors.background(isDark),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: 460,
+            ),
+            child: SingleChildScrollView(
+              padding:
+                  const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.stretch,
+                children: [
+                  const AppLogo(
+                    type: AppLogoType.primary,
+                    height: 144,
+                  ),
+                  const SizedBox(height: 20),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment
+                              .stretch,
+                      children: [
+                        Icon(
+                          Icons.lock_outline,
+                          size: 48,
+                          color: AppColors
+                              .statusWarning(
+                            isDark,
+                          ),
+                        ),
+                        const SizedBox(
+                          height: 16,
+                        ),
+                        Text(
+                          processing
+                              ? 'Menyemak Sesi'
+                              : 'Sesi Tidak Tersedia',
+                          textAlign:
+                              TextAlign.center,
+                          style: AppTypography
+                              .headingMedium(
+                            isDark,
+                          ),
+                        ),
+                        const SizedBox(
+                          height: 12,
+                        ),
+                        Text(
+                          message,
+                          textAlign:
+                              TextAlign.center,
+                          style: AppTypography
+                              .bodyMedium(
+                            isDark,
+                          ),
+                        ),
+                        const SizedBox(
+                          height: 20,
+                        ),
+                        AppButton(
+                          key: const Key(
+                            'managed_session_logout',
+                          ),
+                          label: 'Tamatkan Sesi',
+                          icon: Icons.logout,
+                          onPressed: processing
+                              ? null
+                              : () {
+                                  unawaited(
+                                    _logout(),
+                                  );
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'UPP ONE | V1.0',
+                    textAlign: TextAlign.center,
+                    style:
+                        AppTypography.caption(
+                      isDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGuard(
+    BuildContext context,
+  ) {
+    final coordinator = _coordinator;
+    final lifecycle = _lifecycle;
+
+    if (_initializing ||
+        _sessionEnded ||
+        coordinator == null ||
+        lifecycle == null) {
+      return _buildBlocked(context);
+    }
+
+    final session =
+        _sessionController.state.session;
+
+    final ready =
+        _identityMatches &&
+        coordinator.isStorageReady &&
+        lifecycle.isReady &&
+        _localError == null;
+
+    return SessionLifecycleObserver(
+      controller: lifecycle,
+      child: SessionGuard(
+        sessionController:
+            _sessionController,
+        inactivityController:
+            _inactivityController,
+        isStorageReady: ready,
+        isTerminationPending:
+            coordinator.isTerminationPending,
+        isProcessing:
+            _busy || coordinator.isProcessing,
+        onActivity: _recordActivity,
+        onContinue: () {
+          unawaited(_continueSession());
+        },
+        onLogout: () {
+          unawaited(_logout());
+        },
+        blockedContent:
+            _buildBlocked(context),
+        child: AuthenticationSuccessPage(
+          email: session?.email ?? '',
+          onToggleTheme:
+              widget.onToggleTheme,
+          onEndSession: () {
+            unawaited(_logout());
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _buildGuard(context);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.removeListener(
+      _onStateChanged,
+    );
+
+    _lifecycle?.dispose();
+
+    _coordinator?.removeListener(
+      _onStateChanged,
+    );
+
+    _coordinator?.dispose();
+
+    _inactivityController.removeListener(
+      _onStateChanged,
+    );
+
+    _inactivityController.dispose();
+
+    _sessionController.removeListener(
+      _onStateChanged,
+    );
+
+    _sessionController.dispose();
+
+    super.dispose();
+  }
+}
