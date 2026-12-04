@@ -268,7 +268,7 @@ void main() {
   );
 
   testWidgets(
-    'LoginPage forgot password shows message',
+    'LoginPage forgot password opens recovery page',
     (WidgetTester tester) async {
       await openLogin(tester);
 
@@ -279,13 +279,35 @@ void main() {
         ),
       );
 
-      expect(
-        find.text(
-          'Fungsi pemulihan kata laluan '
-          'akan diaktifkan kemudian.',
-        ),
-        findsOneWidget,
-      );
+      await tester.pumpAndSettle();
+
+expect(
+  find.byKey(
+    const Key('forgot_password_page'),
+  ),
+  findsOneWidget,
+);
+
+expect(
+  find.byKey(
+    const Key('recovery_email'),
+  ),
+  findsOneWidget,
+);
+
+expect(
+  find.byKey(
+    const Key('recovery_submit'),
+  ),
+  findsOneWidget,
+);
+
+expect(
+  find.byKey(
+    const Key('recovery_return'),
+  ),
+  findsOneWidget,
+);
 
       await tester.pump(
         const Duration(seconds: 4),
