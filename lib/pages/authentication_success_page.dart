@@ -10,6 +10,7 @@ class AuthenticationSuccessPage extends StatelessWidget {
   final String email;
   final VoidCallback? onToggleTheme;
   final VoidCallback? onEndSession;
+  final String logoutLabel;
   final bool isEndingSession;
   final String? errorMessage;
 
@@ -18,6 +19,7 @@ class AuthenticationSuccessPage extends StatelessWidget {
     required this.email,
     this.onToggleTheme,
     this.onEndSession,
+    this.logoutLabel = 'Tamatkan Sesi Ujian',
     this.isEndingSession = false,
     this.errorMessage,
   });
@@ -77,7 +79,7 @@ class AuthenticationSuccessPage extends StatelessWidget {
                     key: const Key(
                       'auth_success_end_session',
                     ),
-                    label: 'Tamatkan Sesi Ujian',
+                    label: logoutLabel,
                     icon: Icons.logout,
                     isLoading: isEndingSession,
                     onPressed: isEndingSession
