@@ -185,7 +185,19 @@ class SessionCoordinator extends ChangeNotifier {
 
       final lastActivityAt =
           record?.lastActivityAt ??
-              _clock().toUtc();
+          _clock().toUtc();
+
+      if (lastActivityAt.isAfter(
+        _clock().toUtc(),
+      )) {
+        _failClosed(
+          'Masa aktiviti sesi tidak sah. '
+          'Sila tamatkan sesi dan '
+          'Log Masuk semula.',
+        );
+
+        return;
+      }
 
       if (record == null) {
         await SessionActivityStorage.saveActivity(
@@ -357,11 +369,14 @@ class SessionCoordinator extends ChangeNotifier {
       }
 
       if (record == null ||
-          !_matchesCurrentSession) {
+          !_matchesCurrentSession ||
+          record.lastActivityAt.isAfter(
+            _clock().toUtc(),
+          )) {
         _failClosed(
           'Rekod sesi tidak dapat disahkan.',
         );
-      }
+       }
     });
   }
 
@@ -430,13 +445,18 @@ class SessionCoordinator extends ChangeNotifier {
           );
         }
 
-        await SessionActivityStorage
-            .markTerminationPending(
-          sessionId: sessionId,
-          lastActivityAt:
-              inactivityController.lastActivityAt ??
-                  _clock().toUtc(),
-        );
+        try {
+          await SessionActivityStorage
+              .markTerminationPending(
+            sessionId: sessionId,
+            lastActivityAt:
+                inactivityController.lastActivityAt ??
+                    _clock().toUtc(),
+  );
+} catch (_) {
+  // Keep access blocked and still attempt sign out
+  // when persistent storage is unavailable.
+}
 
         if (_isDisposed) {
           return;
