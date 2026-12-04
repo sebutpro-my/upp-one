@@ -7,20 +7,24 @@ import '../core/models/auth_session_info.dart';
 import '../core/models/sign_out_result.dart';
 import '../core/models/supabase_startup_result.dart';
 import '../core/services/supabase_service.dart';
-
+import '../core/services/supabase_auth_state_service.dart';
 import 'splash_page.dart';
 import 'login_page.dart';
 import 'startup_error_page.dart';
 import 'authentication_session_page.dart';
+import 'managed_session_page.dart';
 
 class AppStartupPage extends StatefulWidget {
   final bool isThemeReady;
+
   final bool isSupabaseReady;
+
   final bool hasSupabaseError;
 
   final SupabaseStartupResult? startupResult;
 
   final VoidCallback? onRetry;
+
   final bool isRetrying;
 
   final VoidCallback onToggleTheme;
@@ -28,6 +32,8 @@ class AppStartupPage extends StatefulWidget {
   final Duration splashDuration;
 
   final bool enableAuthenticationFlow;
+
+  final bool enableManagedSessionFlow;
 
   final Future<AuthResult> Function({
     required String email,
@@ -37,11 +43,17 @@ class AppStartupPage extends StatefulWidget {
   final AuthSessionInfo? Function()?
       sessionProvider;
 
-  final bool? Function()?
-      sessionExists;
+  final bool? Function()? sessionExists;
 
   final Future<SignOutResult> Function()?
       signOutAction;
+
+  final String? Function()? currentSessionId;
+
+  final Stream<SessionAuthSignal> Function()?
+      authEvents;
+
+  final DateTime Function()? clock;
 
   const AppStartupPage({
     super.key,
@@ -55,10 +67,14 @@ class AppStartupPage extends StatefulWidget {
     this.splashDuration =
         const Duration(seconds: 2),
     this.enableAuthenticationFlow = false,
+    this.enableManagedSessionFlow = false,
     this.authenticator,
     this.sessionProvider,
     this.sessionExists,
     this.signOutAction,
+    this.currentSessionId,
+    this.authEvents,
+    this.clock,
   });
 
   @override
@@ -75,6 +91,8 @@ class _AppStartupPageState
   bool _showLogin = false;
 
   bool _showAuthenticationSession = false;
+
+  bool _isNewAuthenticationSession = false;
 
   bool get _isSupabaseReady =>
       widget.startupResult?.isReady ??
@@ -116,6 +134,8 @@ class _AppStartupPageState
         _hasSupabaseError ||
         !_isSupabaseReady) {
       _showAuthenticationSession = false;
+
+      _isNewAuthenticationSession = false;
     }
 
     _completeStartupIfReady();
@@ -123,8 +143,7 @@ class _AppStartupPageState
 
   bool? _readSessionExists() {
     try {
-      final provider =
-          widget.sessionExists;
+      final provider = widget.sessionExists;
 
       if (provider != null) {
         return provider();
@@ -166,6 +185,8 @@ class _AppStartupPageState
 
       _showAuthenticationSession =
           requiresSessionCheck;
+
+      _isNewAuthenticationSession = false;
     });
   }
 
@@ -180,24 +201,24 @@ class _AppStartupPageState
 
     setState(() {
       _showAuthenticationSession = true;
+
+      _isNewAuthenticationSession = true;
     });
   }
 
-    void _handleSessionEnded() {
+  void _handleSessionEnded() {
     if (!mounted ||
         !_showAuthenticationSession) {
       return;
     }
 
-    // AuthenticationSessionPage has already
-    // confirmed that the local session is absent
-    // before invoking this callback.
-
     setState(() {
       _showAuthenticationSession = false;
+
+      _isNewAuthenticationSession = false;
     });
   }
-  
+
   @override
   void dispose() {
     _splashTimer?.cancel();
@@ -206,19 +227,55 @@ class _AppStartupPageState
   }
 
   Widget _buildStartupError() {
-    final result = widget.startupResult ??
-        const SupabaseStartupResult.failed(
+    final result =
+        widget.startupResult ??
+            const SupabaseStartupResult.failed(
           error: SupabaseStartupError
               .initializationFailed,
         );
 
     return StartupErrorPage(
-      key: const Key(
-        'startup_error_page',
-      ),
+      key: const Key('startup_error_page'),
       result: result,
       onRetry: widget.onRetry,
       isRetrying: widget.isRetrying,
+    );
+  }
+
+  Widget _buildAuthenticationSession() {
+    if (widget.enableManagedSessionFlow) {
+      return ManagedSessionPage(
+        key: const Key(
+          'startup_managed_session_page',
+        ),
+        isNewSession:
+            _isNewAuthenticationSession,
+        onSessionEnded:
+            _handleSessionEnded,
+        onToggleTheme:
+            widget.onToggleTheme,
+        sessionProvider:
+            widget.sessionProvider,
+        sessionExists:
+            widget.sessionExists,
+        signOutAction:
+            widget.signOutAction,
+        currentSessionId:
+            widget.currentSessionId,
+        authEvents: widget.authEvents,
+        clock: widget.clock,
+      );
+    }
+
+    return AuthenticationSessionPage(
+      key: const Key(
+        'startup_authentication_session_page',
+      ),
+      onToggleTheme: widget.onToggleTheme,
+      onSessionEnded: _handleSessionEnded,
+      sessionProvider: widget.sessionProvider,
+      sessionExists: widget.sessionExists,
+      signOutAction: widget.signOutAction,
     );
   }
 
@@ -228,42 +285,21 @@ class _AppStartupPageState
       return _buildStartupError();
     }
 
-    if (!_showLogin ||
-        !_isSupabaseReady) {
+    if (!_showLogin || !_isSupabaseReady) {
       return const SplashPage(
-        key: Key(
-          'startup_splash_page',
-        ),
+        key: Key('startup_splash_page'),
       );
     }
 
     if (widget.enableAuthenticationFlow &&
         _showAuthenticationSession) {
-      return AuthenticationSessionPage(
-        key: const Key(
-          'startup_authentication_session_page',
-        ),
-        onToggleTheme:
-            widget.onToggleTheme,
-        onSessionEnded:
-            _handleSessionEnded,
-        sessionProvider:
-            widget.sessionProvider,
-        sessionExists:
-            widget.sessionExists,
-        signOutAction:
-            widget.signOutAction,
-      );
+      return _buildAuthenticationSession();
     }
 
     return LoginPage(
-      key: const Key(
-        'startup_login_page',
-      ),
-      onToggleTheme:
-          widget.onToggleTheme,
-      authenticator:
-          widget.authenticator,
+      key: const Key('startup_login_page'),
+      onToggleTheme: widget.onToggleTheme,
+      authenticator: widget.authenticator,
       onAuthenticated:
           widget.enableAuthenticationFlow
               ? _handleAuthenticated
