@@ -67,8 +67,8 @@ class SupabaseService {
 
     _isInitialized = true;
 
-    recoverySession.attach(
+    await recoverySession.attach(
       Supabase.instance.client,
-    );
+   );
   }
 }
