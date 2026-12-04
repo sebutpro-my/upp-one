@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import 'recovery_session_service.dart';
 
 class SupabaseService {
   SupabaseService._();
@@ -9,7 +10,11 @@ class SupabaseService {
 
   static Future<void>? _initializationFuture;
 
-  static bool get isInitialized => _isInitialized;
+  static final RecoverySessionService
+      recoverySession = RecoverySessionService();
+
+  static bool get isInitialized =>
+      _isInitialized;
 
   static SupabaseClient get client {
     if (!_isInitialized) {
@@ -38,18 +43,32 @@ class SupabaseService {
     try {
       await future;
     } finally {
-      if (identical(_initializationFuture, future)) {
+      if (identical(
+        _initializationFuture,
+        future,
+      )) {
         _initializationFuture = null;
       }
     }
   }
 
   static Future<void> _initializeSdk() async {
+    final startupUri = Uri.base;
+
+    await recoverySession.prepare(
+      startupUri,
+    );
+
     await Supabase.initialize(
       url: SupabaseConfig.url,
-      publishableKey: SupabaseConfig.publishableKey,
+      publishableKey:
+          SupabaseConfig.publishableKey,
     );
 
     _isInitialized = true;
+
+    recoverySession.attach(
+      Supabase.instance.client,
+    );
   }
 }
