@@ -17,6 +17,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/session_guard.dart';
+import '../widgets/logout_confirmation_dialog.dart';
 import '../widgets/session_lifecycle_observer.dart';
 import 'authentication_success_page.dart';
 
@@ -81,7 +82,9 @@ class _ManagedSessionPageState
   bool _sessionEnded = false;
 
   bool _endCallbackScheduled = false;
+  DialogRoute<bool>? _logoutDialogRoute;
 
+  bool _logoutDialogOpen = false;
   String? _localError;
 
   bool? _readSessionExists() {
@@ -224,10 +227,15 @@ class _ManagedSessionPageState
 
   void _onStateChanged() {
     if (!mounted || _sessionEnded) {
-      return;
-    }
+  return;
+}
 
-    setState(() {});
+if (_logoutDialogOpen &&
+    !_canConfirmLogout) {
+  _dismissLogoutDialog();
+}
+
+setState(() {});
 
     final coordinator = _coordinator;
 
@@ -326,7 +334,91 @@ class _ManagedSessionPageState
       }
     }
   }
+  
+  bool get _canConfirmLogout {
+    final coordinator = _coordinator;
+    final lifecycle = _lifecycle;
 
+    return mounted &&
+        !_busy &&
+        !_initializing &&
+        !_sessionEnded &&
+        _localError == null &&
+        _identityMatches &&
+        coordinator != null &&
+        coordinator.allowsProtectedContent &&
+        lifecycle != null &&
+        lifecycle.isReady;
+  }
+
+  Future<void> _confirmLogout() async {
+    if (_logoutDialogOpen ||
+        !_canConfirmLogout) {
+      return;
+    }
+
+    final navigator = Navigator.of(
+      context,
+      rootNavigator: true,
+    );
+
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          const LogoutConfirmationDialog(),
+    );
+
+    _logoutDialogOpen = true;
+    _logoutDialogRoute = route;
+
+    bool? confirmed;
+
+    try {
+      confirmed = await navigator.push<bool>(
+        route,
+      );
+    } finally {
+      if (identical(
+        _logoutDialogRoute,
+        route,
+      )) {
+        _logoutDialogRoute = null;
+      }
+
+      _logoutDialogOpen = false;
+    }
+
+    if (!mounted ||
+        confirmed != true ||
+        !_canConfirmLogout) {
+      return;
+    }
+
+    await _logout();
+  }
+
+  void _dismissLogoutDialog() {
+    final route = _logoutDialogRoute;
+
+    if (route == null) {
+      return;
+    }
+
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) {
+      final navigator = route.navigator;
+
+      if (navigator != null &&
+          navigator.mounted &&
+          route.isActive) {
+        navigator.removeRoute(route);
+      }
+    });
+
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+  
   Future<void> _logout() async {
     final coordinator = _coordinator;
 
@@ -578,10 +670,11 @@ final processing = _busy ||
             excluding: lifecycle.isChecking,
             child: AuthenticationSuccessPage(
               email: session?.email ?? '',
+              logoutLabel: 'Log Keluar',
               onToggleTheme:
                   widget.onToggleTheme,
               onEndSession: () {
-                unawaited(_logout());
+                unawaited(_confirmLogout());
               },
             ),
           ),
@@ -597,6 +690,8 @@ final processing = _busy ||
 
   @override
   void dispose() {
+    _dismissLogoutDialog();
+    
     _lifecycle?.removeListener(
       _onStateChanged,
     );
