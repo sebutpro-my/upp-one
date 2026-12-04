@@ -52,7 +52,7 @@ void main() {
 
       guard.inspectStartupUri(
         Uri.parse(
-          '${baseUrl}?type=recovery',
+          '$baseUrl?type=recovery',
         ),
       );
 
@@ -90,7 +90,7 @@ void main() {
 
       guard.inspectStartupUri(
         Uri.parse(
-          '${baseUrl}?code=example-code',
+          '$baseUrl?code=example-code',
         ),
       );
 
