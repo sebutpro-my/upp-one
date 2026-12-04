@@ -401,15 +401,31 @@ class _ManagedSessionPageState
 
     final coordinator = _coordinator;
 
-    final processing = _busy ||
-        _initializing ||
-        (coordinator?.isProcessing ?? false);
+    final lifecycle = _lifecycle;
+
+final isTemporaryCheck =
+    coordinator?.isStorageReady == true &&
+    coordinator?.isTerminationPending != true &&
+    _identityMatches &&
+    _localError == null &&
+    lifecycle?.errorMessage == null &&
+    lifecycle != null &&
+    (!lifecycle.isForeground ||
+        lifecycle.isChecking ||
+        !lifecycle.isStarted);
+
+final processing = _busy ||
+    _initializing ||
+    isTemporaryCheck ||
+    (coordinator?.isProcessing ?? false);
 
     final message = _localError ??
-        coordinator?.errorMessage ??
-        _lifecycle?.errorMessage ??
-        'Sila tunggu sementara '
-            'keadaan sesi disemak.';
+    coordinator?.errorMessage ??
+    _lifecycle?.errorMessage ??
+    (isTemporaryCheck
+        ? 'Sesi anda sedang disahkan semula.'
+        : 'Sila tunggu sementara '
+            'keadaan sesi disemak.');
 
     return Scaffold(
       key: const Key(
@@ -556,13 +572,19 @@ class _ManagedSessionPageState
         },
         blockedContent:
             _buildBlocked(context),
-        child: AuthenticationSuccessPage(
-          email: session?.email ?? '',
-          onToggleTheme:
-              widget.onToggleTheme,
-          onEndSession: () {
-            unawaited(_logout());
-          },
+        child: AbsorbPointer(
+          absorbing: lifecycle.isChecking,
+          child: ExcludeFocus(
+            excluding: lifecycle.isChecking,
+            child: AuthenticationSuccessPage(
+              email: session?.email ?? '',
+              onToggleTheme:
+                  widget.onToggleTheme,
+              onEndSession: () {
+                unawaited(_logout());
+              },
+            ),
+          ),
         ),
       ),
     );
