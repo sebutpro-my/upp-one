@@ -66,6 +66,7 @@ class RecoverySessionGuard {
         recovery == '1' ||
         parameters.containsKey('code') ||
         parameters.containsKey('token_hash') ||
+        parameters.containsKey('recovery_token') ||
         parameters.containsKey('access_token') ||
         parameters.containsKey('refresh_token') ||
         parameters.containsKey('error') ||
