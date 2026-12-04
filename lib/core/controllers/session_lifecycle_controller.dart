@@ -180,7 +180,6 @@ class SessionLifecycleController
     final generation = _generation;
 
     _isChecking = true;
-    _isReady = false;
 
     _pending = _pending.then<void>((_) async {
       if (_isDisposed) {
