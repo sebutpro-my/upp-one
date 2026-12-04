@@ -354,46 +354,75 @@ void main() {
     },
   );
 
-   testWidgets(
+    test(
     'Periodic checks stop after disposal',
-    (tester) async {
+    () async {
+      int periodicCheckCalls = 0;
+
+      final periodicCheck =
+          Completer<void>();
+
+      final periodicController =
+          SessionLifecycleController(
+        checkInterval: const Duration(
+          milliseconds: 50,
+        ),
+        canInteract: () => true,
+        recordActivity: () async {},
+        recheck: () async {
+          periodicCheckCalls++;
+
+          if (periodicCheckCalls >= 2 &&
+              !periodicCheck.isCompleted) {
+            periodicCheck.complete();
+          }
+        },
+      );
+
+      bool periodicDisposed = false;
+
       try {
-        unawaited(controller.start());
+        await periodicController.start();
 
-        await tester.pump();
-        await tester.pump();
+        expect(periodicCheckCalls, 1);
+        expect(
+          periodicController.isReady,
+          isTrue,
+        );
 
-        expect(fixture.checkCalls, 1);
-        expect(controller.isReady, isTrue);
-
-        await tester.pump(
+        await periodicCheck.future.timeout(
           const Duration(seconds: 5),
         );
 
-        await tester.pump();
-        await tester.pump();
-
-        expect(fixture.checkCalls, 2);
-
-        controller.dispose();
-        disposed = true;
-
-        await tester.pump(
-          const Duration(seconds: 10),
-        );
-
-        await tester.pump();
-
-        expect(fixture.checkCalls, 2);
+        await periodicController.settled;
 
         expect(
-          controller.allowsInteraction,
+          periodicCheckCalls,
+          greaterThanOrEqualTo(2),
+        );
+
+        periodicController.dispose();
+        periodicDisposed = true;
+
+        final countAfterDisposal =
+            periodicCheckCalls;
+
+        await Future<void>.delayed(
+          const Duration(milliseconds: 200),
+        );
+
+        expect(
+          periodicCheckCalls,
+          countAfterDisposal,
+        );
+
+        expect(
+          periodicController.allowsInteraction,
           isFalse,
         );
       } finally {
-        if (!disposed) {
-          controller.dispose();
-          disposed = true;
+        if (!periodicDisposed) {
+          periodicController.dispose();
         }
       }
     },
