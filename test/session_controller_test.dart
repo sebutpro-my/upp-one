@@ -88,12 +88,12 @@ class SessionFixture {
   }
 
   Future<void> dispose() async {
-    disposeController();
+   disposeController();
 
-    if (!events.isClosed) {
-      await events.close();
-    }
-  }
+   if (!events.isClosed) {
+     unawaited(events.close());
+   }
+ }
 }
 
 void main() {
