@@ -9,6 +9,8 @@ import '../widgets/app_logo.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_button.dart';
+import '../core/models/password_recovery_result.dart';
+import 'forgot_password_page.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback? onToggleTheme;
@@ -146,12 +148,26 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void _handleForgotPassword() {
-    FocusScope.of(context).unfocus();
-
-    _showMessage(
-      'Fungsi pemulihan kata laluan '
-      'akan diaktifkan kemudian.',
+    void _handleForgotPassword() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (pageContext) {
+          return ForgotPasswordPage(
+            onReturnToLogin: () {
+              Navigator.of(pageContext).pop();
+            },
+            requestAction: ({
+              required String email,
+            }) async {
+              return const PasswordRecoveryResult
+                  .failed(
+                error: PasswordRecoveryError
+                    .serviceUnavailable,
+              );
+            },
+          );
+        },
+      ),
     );
   }
 
