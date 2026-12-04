@@ -25,10 +25,10 @@ class SessionLifecycleController
         const Duration(seconds: 1),
     this.checkInterval =
         const Duration(seconds: 5),
-  })  : _recheck = recheck,
-        _recordActivity = recordActivity,
-        _canInteract = canInteract,
-        _clock = clock ?? DateTime.now {
+  })  : _recheck = (() => recheck()),
+      _recordActivity = (() => recordActivity()),
+      _canInteract = (() => canInteract()),
+      _clock = clock ?? DateTime.now {
     if (activityInterval <= Duration.zero ||
         checkInterval <= Duration.zero) {
       throw ArgumentError(
