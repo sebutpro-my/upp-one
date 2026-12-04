@@ -356,3 +356,4 @@ class _AppStartupPageState
 
     return _buildLoginOrSession();
   }
+}
