@@ -1,3 +1,4 @@
+
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_colors.dart';
@@ -157,8 +158,8 @@ class _MyAppState extends State<MyApp> {
               isRetrying:
                   _startupController.isInitializing,
               onToggleTheme: _toggleTheme,
-              enableAuthenticationFlow:
-                  _requiresSupabase,
+              enableAuthenticationFlow: _requiresSupabase,
+              enableManagedSessionFlow: _requiresSupabase,
             ),
     );
   }
