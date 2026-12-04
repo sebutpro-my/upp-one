@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../controllers/password_reset_controller.dart';
 import 'recovery_session_guard.dart';
+import 'recovery_link_parser.dart';
 import 'recovery_restriction_storage.dart';
 import 'supabase_session_identity_service.dart';
 import 'supabase_sign_out_service.dart';
@@ -28,7 +29,8 @@ class RecoverySessionService extends ChangeNotifier {
   int _generation = 0;
 
   String? _errorMessage;
-
+  String? _pendingRecoveryToken;
+  
   bool get blocksNormalAccess =>
       !_isReady ||
       _isClosing ||
@@ -99,8 +101,14 @@ class RecoverySessionService extends ChangeNotifier {
         sessionIsValid: sessionIsValid,
       );
 
-  Future<void> prepare(Uri startupUri) async {
+    Future<void> prepare(Uri startupUri) async {
     _isReady = false;
+
+    _pendingRecoveryToken = null;
+
+    final link = RecoveryLinkParser.parse(
+      startupUri,
+    );
 
     _guard.inspectStartupUri(startupUri);
 
@@ -109,12 +117,25 @@ class RecoverySessionService extends ChangeNotifier {
       _guard.restoreRestriction();
     }
 
+    if (link.requiresRestriction) {
+      _guard.requireRecoveryVerification();
+
+      if (link.canVerify) {
+        _pendingRecoveryToken =
+            link.tokenHash;
+      } else {
+        _guard.block();
+      }
+    }
+
     if (_guard.blocksNormalAccess) {
       await RecoveryRestrictionStorage.restrict();
     }
   }
 
-  void attach(SupabaseClient client) {
+    Future<void> attach(
+    SupabaseClient client,
+  ) async {
     _client = client;
 
     _subscription ??=
@@ -122,6 +143,8 @@ class RecoverySessionService extends ChangeNotifier {
       _onAuthChanged,
       onError: (Object error) {
         _generation++;
+
+        _isPersisting = false;
 
         _guard.block();
 
@@ -135,6 +158,14 @@ class RecoverySessionService extends ChangeNotifier {
       },
     );
 
+    final token = _pendingRecoveryToken;
+
+    _pendingRecoveryToken = null;
+
+    if (token != null) {
+      await _verifyRecoveryToken(token);
+    }
+
     _isReady = true;
 
     notifyListeners();
@@ -143,22 +174,31 @@ class RecoverySessionService extends ChangeNotifier {
   void _onAuthChanged(AuthState state) {
     if (state.event ==
         AuthChangeEvent.passwordRecovery) {
-      final generation = ++_generation;
+      if (_isPersisting) {
+        return;
+      }
 
-      _guard.requireRecoveryVerification();
+      final sessionId = currentSessionId;
 
-      _isPersisting = true;
+      if (_guard.allowsPasswordUpdate(
+        currentSessionId: sessionId,
+        sessionIsValid: sessionIsValid,
+      )) {
+        return;
+      }
 
-      _errorMessage = null;
+      _generation++;
+
+      _guard.block();
+
+      _errorMessage =
+          'Pautan pemulihan tidak dapat '
+          'disahkan melalui aliran rasmi. '
+          'Sila dapatkan pautan baharu.';
 
       notifyListeners();
 
-      unawaited(
-        _acceptRecoveryEvent(
-          generation: generation,
-          sessionId: currentSessionId,
-        ),
-      );
+      unawaited(_persistRestriction());
 
       return;
     }
@@ -175,7 +215,90 @@ class RecoverySessionService extends ChangeNotifier {
       notifyListeners();
     }
   }
+  
+  Future<void> _verifyRecoveryToken(
+    String tokenHash,
+  ) async {
+    final generation = ++_generation;
 
+    _guard.requireRecoveryVerification();
+
+    _isPersisting = true;
+
+    _errorMessage = null;
+
+    notifyListeners();
+
+    try {
+      await RecoveryRestrictionStorage.restrict();
+
+      if (generation != _generation) {
+        return;
+      }
+
+      final client = _client;
+
+      if (client == null ||
+          _controller != null ||
+          _isClosing) {
+        throw StateError(
+          'Recovery verification unavailable.',
+        );
+      }
+
+      final response =
+          await client.auth.verifyOTP(
+        tokenHash: tokenHash,
+        type: OtpType.recovery,
+      );
+
+      if (generation != _generation) {
+        return;
+      }
+
+      final verifiedSession = response.session;
+
+      final currentSession =
+          client.auth.currentSession;
+
+      final sessionId = currentSessionId;
+
+      if (verifiedSession == null ||
+          currentSession == null ||
+          sessionId == null ||
+          verifiedSession.accessToken !=
+              currentSession.accessToken ||
+          verifiedSession.user.id !=
+              currentSession.user.id ||
+          !sessionIsValid) {
+        throw StateError(
+          'Recovery session could not be verified.',
+        );
+      }
+
+      await _acceptRecoveryEvent(
+        generation: generation,
+        sessionId: sessionId,
+      );
+    } catch (_) {
+      if (generation == _generation) {
+        _guard.block();
+
+        _errorMessage =
+            'Pautan pemulihan tidak sah, '
+            'telah digunakan atau tidak '
+            'dapat disahkan. Sila dapatkan '
+            'pautan pemulihan baharu.';
+      }
+    } finally {
+      if (generation == _generation) {
+        _isPersisting = false;
+
+        notifyListeners();
+      }
+    }
+  }
+  
   Future<void> _persistRestriction() async {
     try {
       await RecoveryRestrictionStorage.restrict();
