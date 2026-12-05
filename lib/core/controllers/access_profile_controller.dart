@@ -6,17 +6,26 @@ import '../security/access_policy.dart';
 import '../services/supabase_access_profile_service.dart';
 
 class AccessProfileController extends ChangeNotifier {
-  AccessProfileController({
+  factory AccessProfileController({
     required AccessSessionIdentity? Function()
         identityProvider,
     required bool Function()
         isRecoveryRestricted,
     required Future<AccessProfileResult> Function()
         fetchProfile,
-  })  : _identityProvider = identityProvider,
-        _isRecoveryRestricted =
-            isRecoveryRestricted,
-        _fetchProfile = fetchProfile;
+  }) {
+    return AccessProfileController._(
+      identityProvider,
+      isRecoveryRestricted,
+      fetchProfile,
+    );
+  }
+
+  AccessProfileController._(
+    this._identityProvider,
+    this._isRecoveryRestricted,
+    this._fetchProfile,
+  );
 
   final AccessSessionIdentity? Function()
       _identityProvider;
