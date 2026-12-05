@@ -3,7 +3,14 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    as supabase;
 
+import 'package:upp_one/core/models/access_profile_result.dart';
+import 'package:upp_one/core/models/user_access_profile.dart';
+import 'package:upp_one/core/models/user_role.dart';
+import 'package:upp_one/core/services/supabase_access_profile_runtime.dart';
+import 'package:upp_one/core/services/supabase_access_profile_service.dart';
 import 'package:upp_one/core/models/auth_session_info.dart';
 import 'package:upp_one/core/models/sign_out_result.dart';
 import 'package:upp_one/core/services/session_activity_storage.dart';
@@ -26,7 +33,72 @@ class ManagedSessionFixture {
   int logoutCalls = 0;
 
   int endedCalls = 0;
+  int profileFetchCalls = 0;
 
+final recoveryChanges = ChangeNotifier();
+
+SupabaseAccessProfileRuntime? runtime;
+
+Future<AccessProfileResult> Function()?
+    customProfileFetch;
+
+AccessProfileResult readyProfile() {
+  return AccessProfileResult.ready(
+    UserAccessProfile(
+      userId: session.userId,
+      roles: const {
+        UserRole.systemAdmin,
+        UserRole.technicalOfficer,
+      },
+      status: UserAccessStatus.active,
+    ),
+  );
+}
+
+Future<AccessProfileResult> fetchProfile() async {
+  profileFetchCalls++;
+
+  final customFetch = customProfileFetch;
+
+  if (customFetch != null) {
+    return await customFetch();
+  }
+
+  return readyProfile();
+}
+
+SupabaseAccessProfileRuntime createRuntime() {
+  final created =
+      SupabaseAccessProfileRuntime.withDependencies(
+    authEvents: events.stream
+        .where(
+          (event) =>
+              event ==
+              SessionAuthSignal.signedOut,
+        )
+        .map(
+          (_) =>
+              supabase.AuthChangeEvent.signedOut,
+        ),
+    recoveryChanges: recoveryChanges,
+    identityProvider: () {
+      if (!exists) {
+        return null;
+      }
+
+      return AccessSessionIdentity(
+        userId: session.userId,
+        sessionId: sessionId,
+      );
+    },
+    isRecoveryRestricted: () => false,
+    fetchProfile: fetchProfile,
+  );
+
+  runtime = created;
+
+  return created;
+}
   final events =
       StreamController<SessionAuthSignal>
           .broadcast(sync: true);
@@ -66,6 +138,7 @@ class ManagedSessionFixture {
         theme: AppTheme.light,
         home: ManagedSessionPage(
           isNewSession: isNewSession,
+          accessProfileRuntimeFactory: createRuntime,
           sessionProvider: () =>
               exists ? session : null,
           sessionExists: () => exists,
@@ -120,11 +193,15 @@ class ManagedSessionFixture {
       const SizedBox.shrink(),
     );
 
+    await flush(tester);
+
     unawaited(events.close());
 
     await tester.pump();
+
+    recoveryChanges.dispose();
+   }
   }
-}
 
 void main() {
   testWidgets(
@@ -154,6 +231,20 @@ void main() {
           fixture.endedCalls,
           0,
         );
+          expect(
+  fixture.runtime,
+  isNotNull,
+);
+
+expect(
+  fixture.runtime!.allowsProtectedContent,
+  isTrue,
+);
+
+expect(
+  fixture.profileFetchCalls,
+  greaterThanOrEqualTo(1),
+);
       } finally {
         await fixture.close(tester);
       }
@@ -352,4 +443,293 @@ void main() {
       }
     },
   );
+    
+testWidgets(
+  'Pending access profile hides protected page',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    final pending =
+        Completer<AccessProfileResult>();
+
+    fixture.customProfileFetch =
+        () => pending.future;
+
+    try {
+      await fixture.open(tester);
+
+      expect(
+        find.text('Menyemak Akses'),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+
+      expect(
+        find.byKey(
+          const Key('access_status_logout'),
+        ),
+        findsOneWidget,
+      );
+
+      pending.complete(
+        fixture.readyProfile(),
+      );
+
+      await fixture.flush(tester);
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsOneWidget,
+      );
+    } finally {
+      if (!pending.isCompleted) {
+        pending.complete(
+          fixture.readyProfile(),
+        );
+      }
+
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Inactive access profile blocks managed session',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    fixture.customProfileFetch = () async {
+      return const AccessProfileResult.denied(
+        error:
+            AccessProfileError.inactiveAccount,
+      );
+    };
+
+    try {
+      await fixture.open(tester);
+
+      expect(
+        find.text('Akses Tidak Dibenarkan'),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+
+      expect(
+        fixture.runtime!.allowsProtectedContent,
+        isFalse,
+      );
+
+      expect(
+        find.byKey(
+          const Key('access_status_retry'),
+        ),
+        findsOneWidget,
+      );
+
+      expect(fixture.logoutCalls, 0);
+    } finally {
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Retry restores verified managed session',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    fixture.customProfileFetch = () async {
+      return const AccessProfileResult.failed(
+        error:
+            AccessProfileError.requestFailed,
+      );
+    };
+
+    try {
+      await fixture.open(tester);
+
+      expect(
+        find.text(
+          'Akses Tidak Dapat Disahkan',
+        ),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+
+      final previousCalls =
+          fixture.profileFetchCalls;
+
+      fixture.customProfileFetch = null;
+
+      final retry = find.byKey(
+        const Key('access_status_retry'),
+      );
+
+      await tester.ensureVisible(retry);
+
+      await tester.tap(retry);
+
+      await fixture.flush(tester);
+
+      expect(
+        fixture.profileFetchCalls,
+        greaterThan(previousCalls),
+      );
+
+      expect(
+        fixture.runtime!.allowsProtectedContent,
+        isTrue,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsOneWidget,
+      );
+    } finally {
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Failed retry keeps protected page blocked',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    fixture.customProfileFetch = () async {
+      return const AccessProfileResult.failed(
+        error:
+            AccessProfileError.requestFailed,
+      );
+    };
+
+    try {
+      await fixture.open(tester);
+
+      final previousCalls =
+          fixture.profileFetchCalls;
+
+      final retry = find.byKey(
+        const Key('access_status_retry'),
+      );
+
+      await tester.ensureVisible(retry);
+
+      await tester.tap(retry);
+
+      await fixture.flush(tester);
+
+      expect(
+        fixture.profileFetchCalls,
+        greaterThan(previousCalls),
+      );
+
+      expect(
+        fixture.runtime!.allowsProtectedContent,
+        isFalse,
+      );
+
+      expect(
+        find.text(
+          'Akses Tidak Dapat Disahkan',
+        ),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+    } finally {
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Automatic logout rejects pending access profile',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    final pending =
+        Completer<AccessProfileResult>();
+
+    fixture.customProfileFetch =
+        () => pending.future;
+
+    try {
+      await fixture.open(tester);
+
+      expect(
+        find.text('Menyemak Akses'),
+        findsOneWidget,
+      );
+
+      await fixture.advance(
+        tester,
+        const Duration(minutes: 30),
+      );
+
+      expect(fixture.logoutCalls, 1);
+      expect(fixture.endedCalls, 1);
+      expect(fixture.exists, isFalse);
+
+      pending.complete(
+        fixture.readyProfile(),
+      );
+
+      await fixture.flush(tester);
+
+      expect(
+        fixture.runtime!.allowsProtectedContent,
+        isFalse,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+    } finally {
+      if (!pending.isCompleted) {
+        pending.complete(
+          fixture.readyProfile(),
+        );
+      }
+
+      await fixture.close(tester);
+    }
+  },
+);
 }
