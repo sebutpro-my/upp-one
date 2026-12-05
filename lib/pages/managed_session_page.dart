@@ -290,6 +290,25 @@ void _startAccessProfileRuntime() {
   }
 }
 
+Future<void> _initializeAccessProfileRuntime(
+  SupabaseAccessProfileRuntime runtime,
+) async {
+  try {
+    await runtime.start();
+  } catch (_) {
+    if (identical(
+      _accessProfileRuntime,
+      runtime,
+    )) {
+      _stopAccessProfileRuntime();
+    }
+  } finally {
+    if (mounted && !_sessionEnded) {
+      setState(() {});
+    }
+  }
+}
+
 void _stopAccessProfileRuntime() {
   final runtime = _accessProfileRuntime;
 
