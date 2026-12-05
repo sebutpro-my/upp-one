@@ -16,7 +16,10 @@ import '../core/services/supabase_service.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../widgets/app_button.dart';
-import '../widgets/access_profile_diagnostics.dart';
+import '../core/models/access_profile_result.dart';
+import '../core/models/user_permission.dart';
+import '../widgets/access_guard.dart';
+import 'access_status_page.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/session_guard.dart';
@@ -82,6 +85,20 @@ class _ManagedSessionPageState
 
   SupabaseAccessProfileRuntime?
     _accessProfileRuntime;
+
+  bool _accessRetrying = false;
+
+bool get _usesCustomSession =>
+    widget.sessionProvider != null ||
+    widget.sessionExists != null ||
+    widget.currentSessionId != null ||
+    widget.authEvents != null ||
+    widget.signOutAction != null ||
+    widget.clock != null;
+
+bool get _requiresAccessGuard =>
+    widget.accessProfileRuntimeFactory != null ||
+    !_usesCustomSession;
   
   String? _boundSessionId;
 
@@ -241,7 +258,8 @@ void _startAccessProfileRuntime() {
   if (!mounted ||
       _sessionEnded ||
       !_identityMatches ||
-      _accessProfileRuntime != null) {
+      _accessProfileRuntime != null ||
+      !_requiresAccessGuard) {
     return;
   }
 
@@ -249,17 +267,8 @@ void _startAccessProfileRuntime() {
     final factory =
         widget.accessProfileRuntimeFactory;
 
-    final usesCustomSession =
-        widget.sessionProvider != null ||
-        widget.sessionExists != null ||
-        widget.currentSessionId != null ||
-        widget.authEvents != null ||
-        widget.signOutAction != null ||
-        widget.clock != null;
-
     if (factory == null &&
-        (usesCustomSession ||
-            !SupabaseService.isInitialized)) {
+        !SupabaseService.isInitialized) {
       return;
     }
 
@@ -269,11 +278,30 @@ void _startAccessProfileRuntime() {
 
     _accessProfileRuntime = runtime;
 
-    unawaited(runtime.start());
+    unawaited(
+      _initializeAccessProfileRuntime(runtime),
+    );
   } catch (_) {
-    // Profile runtime failure must not interrupt
-    // the existing session termination flow.
     _stopAccessProfileRuntime();
+  }
+}
+
+Future<void> _initializeAccessProfileRuntime(
+  SupabaseAccessProfileRuntime runtime,
+) async {
+  try {
+    await runtime.start();
+  } catch (_) {
+    if (identical(
+      _accessProfileRuntime,
+      runtime,
+    )) {
+      _stopAccessProfileRuntime();
+    }
+  } finally {
+    if (mounted && !_sessionEnded) {
+      setState(() {});
+    }
   }
 }
 
@@ -299,6 +327,68 @@ Future<void> _disposeAccessProfileRuntime(
   }
 }
 
+Future<void> _retryAccessProfile() async {
+  if (!mounted ||
+      _sessionEnded ||
+      _initializing ||
+      _busy ||
+      _accessRetrying ||
+      !_identityMatches ||
+      _localError != null) {
+    return;
+  }
+
+  final coordinator = _coordinator;
+  final lifecycle = _lifecycle;
+
+  if (coordinator == null ||
+      lifecycle == null ||
+      !coordinator.allowsProtectedContent ||
+      !lifecycle.isReady) {
+    return;
+  }
+
+  setState(() {
+    _accessRetrying = true;
+  });
+
+  try {
+    final runtime = _accessProfileRuntime;
+
+    if (runtime != null &&
+        runtime.isHealthy) {
+      await runtime.refresh();
+    } else {
+      _accessProfileRuntime = null;
+
+      if (runtime != null) {
+        await _disposeAccessProfileRuntime(
+          runtime,
+        );
+      }
+
+      if (!mounted ||
+          _sessionEnded ||
+          _busy ||
+          !_identityMatches ||
+          !coordinator.allowsProtectedContent ||
+          !lifecycle.isReady) {
+        return;
+      }
+
+      _startAccessProfileRuntime();
+    }
+  } catch (_) {
+    _stopAccessProfileRuntime();
+  } finally {
+    if (mounted) {
+      setState(() {
+        _accessRetrying = false;
+      });
+    }
+  }
+}
+  
   void _onStateChanged() {
     if (!mounted || _sessionEnded) {
   return;
@@ -697,18 +787,85 @@ final processing = _busy ||
     );
   }
 
-  Widget _buildAccessDiagnostics(
+  Widget _buildAccessGuard(
   Widget child,
 ) {
-  final runtime = _accessProfileRuntime;
-
-  if (runtime == null) {
+  if (!_requiresAccessGuard) {
     return child;
   }
 
-  return AccessProfileDiagnostics(
-    runtime: runtime,
-    child: child,
+  final runtime = _accessProfileRuntime;
+
+  if (runtime == null) {
+    return AccessStatusPage(
+      result:
+          const AccessProfileResult.failed(
+        error:
+            AccessProfileError.serviceUnavailable,
+      ),
+      runtimeAvailable: false,
+      isProcessing: _busy,
+      onRetry: _accessRetrying
+          ? null
+          : () {
+              unawaited(
+                _retryAccessProfile(),
+              );
+            },
+      onLogout: () {
+        unawaited(_confirmLogout());
+      },
+    );
+  }
+
+  final controller = runtime.controller;
+
+  return AnimatedBuilder(
+    animation: controller,
+    builder: (context, _) {
+      final runtimeAvailable =
+          runtime.isHealthy;
+
+      final result = runtimeAvailable
+          ? controller.result
+          : const AccessProfileResult.failed(
+              error: AccessProfileError
+                  .serviceUnavailable,
+            );
+
+      final statusPage = AccessStatusPage(
+        result: result,
+        runtimeAvailable: runtimeAvailable,
+        isProcessing: _busy,
+        onRetry: _accessRetrying
+            ? null
+            : () {
+                unawaited(
+                  _retryAccessProfile(),
+                );
+              },
+        onLogout: () {
+          unawaited(_confirmLogout());
+        },
+      );
+
+      return AccessGuard(
+        result: result,
+        policy: controller.policy,
+        runtimeAllowsAccess:
+            runtime.allowsProtectedContent &&
+            !_busy &&
+            _identityMatches,
+        requiredPermission:
+            const UserPermission(
+          module: AccessModule.dashboard,
+          action: AccessAction.view,
+        ),
+        loadingContent: statusPage,
+        blockedContent: statusPage,
+        child: child,
+      );
+    },
   );
 }
   
@@ -759,7 +916,7 @@ final processing = _busy ||
           absorbing: lifecycle.isChecking,
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
-            child: _buildAccessDiagnostics(
+            child: _buildAccessGuard(
               AuthenticationSuccessPage(
                 email: session?.email ?? '',
                 logoutLabel: 'Log Keluar',
