@@ -87,8 +87,10 @@ class _ManagedSessionPageState
     _accessProfileRuntime;
 
   bool _accessRetrying = false;
+  
+  bool _accessTerminationStarted = false;
 
-bool get _usesCustomSession =>
+  bool get _usesCustomSession =>
     widget.sessionProvider != null ||
     widget.sessionExists != null ||
     widget.currentSessionId != null ||
@@ -257,6 +259,8 @@ bool get _requiresAccessGuard =>
 void _startAccessProfileRuntime() {
   if (!mounted ||
       _sessionEnded ||
+      _accessTerminationStarted ||
+      _busy ||
       !_identityMatches ||
       _accessProfileRuntime != null ||
       !_requiresAccessGuard) {
@@ -286,25 +290,6 @@ void _startAccessProfileRuntime() {
   }
 }
 
-Future<void> _initializeAccessProfileRuntime(
-  SupabaseAccessProfileRuntime runtime,
-) async {
-  try {
-    await runtime.start();
-  } catch (_) {
-    if (identical(
-      _accessProfileRuntime,
-      runtime,
-    )) {
-      _stopAccessProfileRuntime();
-    }
-  } finally {
-    if (mounted && !_sessionEnded) {
-      setState(() {});
-    }
-  }
-}
-
 void _stopAccessProfileRuntime() {
   final runtime = _accessProfileRuntime;
 
@@ -330,6 +315,7 @@ Future<void> _disposeAccessProfileRuntime(
 Future<void> _retryAccessProfile() async {
   if (!mounted ||
       _sessionEnded ||
+      _accessTerminationStarted ||
       _initializing ||
       _busy ||
       _accessRetrying ||
@@ -343,6 +329,7 @@ Future<void> _retryAccessProfile() async {
 
   if (coordinator == null ||
       lifecycle == null ||
+      coordinator.isTerminationPending ||
       !coordinator.allowsProtectedContent ||
       !lifecycle.isReady) {
     return;
@@ -352,9 +339,9 @@ Future<void> _retryAccessProfile() async {
     _accessRetrying = true;
   });
 
-  try {
-    final runtime = _accessProfileRuntime;
+  final runtime = _accessProfileRuntime;
 
+  try {
     if (runtime != null &&
         runtime.isHealthy) {
       await runtime.refresh();
@@ -369,8 +356,11 @@ Future<void> _retryAccessProfile() async {
 
       if (!mounted ||
           _sessionEnded ||
+          _accessTerminationStarted ||
           _busy ||
           !_identityMatches ||
+          _localError != null ||
+          coordinator.isTerminationPending ||
           !coordinator.allowsProtectedContent ||
           !lifecycle.isReady) {
         return;
@@ -379,40 +369,64 @@ Future<void> _retryAccessProfile() async {
       _startAccessProfileRuntime();
     }
   } catch (_) {
-    _stopAccessProfileRuntime();
+    if (mounted &&
+        !_accessTerminationStarted &&
+        identical(
+          _accessProfileRuntime,
+          runtime,
+        )) {
+      _stopAccessProfileRuntime();
+    }
   } finally {
-    if (mounted) {
+    if (mounted && !_sessionEnded) {
       setState(() {
         _accessRetrying = false;
       });
     }
   }
 }
+
+void _beginAccessTermination() {
+  if (_accessTerminationStarted) {
+    return;
+  }
+
+  _accessTerminationStarted = true;
+
+  _stopAccessProfileRuntime();
+}
   
   void _onStateChanged() {
-    if (!mounted || _sessionEnded) {
-  return;
-}
-
-if (_logoutDialogOpen &&
-    !_canConfirmLogout) {
-  _dismissLogoutDialog();
-}
-
-setState(() {});
-
-    final coordinator = _coordinator;
-
-    final canEnd =
-        _readSessionExists() == false &&
-        !_initializing &&
-        !_busy &&
-        !(coordinator?.isProcessing ?? false);
-
-    if (canEnd) {
-      _scheduleSessionEnded();
-    }
+  if (!mounted || _sessionEnded) {
+    return;
   }
+
+  final coordinator = _coordinator;
+
+  if (coordinator?.isTerminationPending == true ||
+      coordinator?.isEnded == true ||
+      (!_initializing &&
+          _readSessionExists() == false)) {
+    _beginAccessTermination();
+  }
+
+  if (_logoutDialogOpen &&
+      !_canConfirmLogout) {
+    _dismissLogoutDialog();
+  }
+
+  setState(() {});
+
+  final canEnd =
+      _readSessionExists() == false &&
+      !_initializing &&
+      !_busy &&
+      !(coordinator?.isProcessing ?? false);
+
+  if (canEnd) {
+    _scheduleSessionEnded();
+  }
+}
 
   void _scheduleSessionEnded() {
     if (!mounted ||
@@ -597,7 +611,7 @@ setState(() {});
       _busy = true;
     });
    
-    _stopAccessProfileRuntime();
+    _beginAccessTermination();
 
     try {
       if (_readSessionExists() == false) {
@@ -837,7 +851,8 @@ final processing = _busy ||
         result: result,
         runtimeAvailable: runtimeAvailable,
         isProcessing: _busy,
-        onRetry: _accessRetrying
+        onRetry: (_accessRetrying ||
+                _accessTerminationStarted)
             ? null
             : () {
                 unawaited(
@@ -854,6 +869,7 @@ final processing = _busy ||
         policy: controller.policy,
         runtimeAllowsAccess:
             runtime.allowsProtectedContent &&
+            !_accessTerminationStarted &&
             !_busy &&
             _identityMatches,
         requiredPermission:
