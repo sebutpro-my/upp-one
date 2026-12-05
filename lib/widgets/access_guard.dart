@@ -43,6 +43,16 @@ class AccessGuard extends StatelessWidget {
       return blockedContent;
     }
 
+    final verifiedProfile = result.profile;
+
+    if (verifiedProfile == null ||
+        !identical(
+          verifiedProfile,
+          policy.profile,
+        )) {
+      return blockedContent;
+    }
+
     final decision = policy.evaluate(
       requiredPermission,
     );
