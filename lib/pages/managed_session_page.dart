@@ -11,6 +11,8 @@ import '../core/models/sign_out_result.dart';
 import '../core/services/supabase_auth_state_service.dart';
 import '../core/services/supabase_session_identity_service.dart';
 import '../core/services/supabase_sign_out_service.dart';
+import '../core/services/supabase_access_profile_runtime.dart';
+import '../core/services/supabase_service.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../widgets/app_button.dart';
@@ -43,6 +45,9 @@ class ManagedSessionPage extends StatefulWidget {
 
   final DateTime Function()? clock;
 
+  final SupabaseAccessProfileRuntime Function()?
+    accessProfileRuntimeFactory;
+  
   const ManagedSessionPage({
     super.key,
     required this.isNewSession,
@@ -54,6 +59,7 @@ class ManagedSessionPage extends StatefulWidget {
     this.authEvents,
     this.signOutAction,
     this.clock,
+    this.accessProfileRuntimeFactory,
   });
 
   @override
@@ -73,6 +79,9 @@ class _ManagedSessionPageState
 
   SessionLifecycleController? _lifecycle;
 
+  SupabaseAccessProfileRuntime?
+    _accessProfileRuntime;
+  
   String? _boundSessionId;
 
   bool _initializing = true;
@@ -212,6 +221,8 @@ class _ManagedSessionPageState
       lifecycle.addListener(
         _onStateChanged,
       );
+      
+      _startAccessProfileRuntime();
     } catch (_) {
       _localError =
           'Pengurusan sesi tidak dapat '
@@ -224,6 +235,68 @@ class _ManagedSessionPageState
       }
     }
   }
+
+void _startAccessProfileRuntime() {
+  if (!mounted ||
+      _sessionEnded ||
+      !_identityMatches ||
+      _accessProfileRuntime != null) {
+    return;
+  }
+
+  try {
+    final factory =
+        widget.accessProfileRuntimeFactory;
+
+    final usesCustomSession =
+        widget.sessionProvider != null ||
+        widget.sessionExists != null ||
+        widget.currentSessionId != null ||
+        widget.authEvents != null ||
+        widget.signOutAction != null ||
+        widget.clock != null;
+
+    if (factory == null &&
+        (usesCustomSession ||
+            !SupabaseService.isInitialized)) {
+      return;
+    }
+
+    final runtime = factory != null
+        ? factory()
+        : SupabaseAccessProfileRuntime.create();
+
+    _accessProfileRuntime = runtime;
+
+    unawaited(runtime.start());
+  } catch (_) {
+    // Profile runtime failure must not interrupt
+    // the existing session termination flow.
+    _stopAccessProfileRuntime();
+  }
+}
+
+void _stopAccessProfileRuntime() {
+  final runtime = _accessProfileRuntime;
+
+  _accessProfileRuntime = null;
+
+  if (runtime != null) {
+    unawaited(
+      _disposeAccessProfileRuntime(runtime),
+    );
+  }
+}
+
+Future<void> _disposeAccessProfileRuntime(
+  SupabaseAccessProfileRuntime runtime,
+) async {
+  try {
+    await runtime.dispose();
+  } catch (_) {
+    // Session management must remain available.
+  }
+}
 
   void _onStateChanged() {
     if (!mounted || _sessionEnded) {
@@ -432,6 +505,8 @@ setState(() {});
     setState(() {
       _busy = true;
     });
+   
+    _stopAccessProfileRuntime();
 
     try {
       if (_readSessionExists() == false) {
@@ -692,6 +767,8 @@ final processing = _busy ||
   void dispose() {
     _dismissLogoutDialog();
     
+    _stopAccessProfileRuntime();
+   
     _lifecycle?.removeListener(
       _onStateChanged,
     );
