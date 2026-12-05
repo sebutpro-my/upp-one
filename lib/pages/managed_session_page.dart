@@ -16,6 +16,7 @@ import '../core/services/supabase_service.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../widgets/app_button.dart';
+import '../widgets/access_profile_diagnostics.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/session_guard.dart';
@@ -696,6 +697,21 @@ final processing = _busy ||
     );
   }
 
+  Widget _buildAccessDiagnostics(
+  Widget child,
+) {
+  final runtime = _accessProfileRuntime;
+
+  if (runtime == null) {
+    return child;
+  }
+
+  return AccessProfileDiagnostics(
+    runtime: runtime,
+    child: child,
+  );
+}
+  
   Widget _buildGuard(
     BuildContext context,
   ) {
@@ -743,14 +759,16 @@ final processing = _busy ||
           absorbing: lifecycle.isChecking,
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
-            child: AuthenticationSuccessPage(
-              email: session?.email ?? '',
-              logoutLabel: 'Log Keluar',
-              onToggleTheme:
-                  widget.onToggleTheme,
-              onEndSession: () {
-                unawaited(_confirmLogout());
-              },
+            child: _buildAccessDiagnostics(
+              AuthenticationSuccessPage(
+                email: session?.email ?? '',
+                logoutLabel: 'Log Keluar',
+                onToggleTheme:
+                    widget.onToggleTheme,
+                onEndSession: () {
+                  unawaited(_confirmLogout());
+                },
+              ),
             ),
           ),
         ),
