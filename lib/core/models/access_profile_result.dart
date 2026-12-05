@@ -46,17 +46,19 @@ class AccessProfileResult {
           status: AccessProfileStatus.loading,
         );
 
-  AccessProfileResult.ready(
+  factory AccessProfileResult.ready(
     UserAccessProfile profile,
-  ) : this._(
-          status: AccessProfileStatus.ready,
-          profile: profile,
-        ) {
+  ) {
     if (!profile.isEligibleForAccess) {
       throw ArgumentError(
         'Access profile is not eligible.',
       );
     }
+
+    return AccessProfileResult._(
+      status: AccessProfileStatus.ready,
+      profile: profile,
+    );
   }
 
   const AccessProfileResult.denied({
