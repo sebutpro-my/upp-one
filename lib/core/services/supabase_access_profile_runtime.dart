@@ -95,6 +95,10 @@ class SupabaseAccessProfileRuntime
 
   bool _recoveryEventBlocked = false;
 
+  bool _observerAttached = false;
+
+  bool _recoveryListenerAttached = false;
+
   late bool _lastRecoveryRestricted;
 
   late final AccessProfileController controller =
@@ -121,11 +125,14 @@ class SupabaseAccessProfileRuntime
   bool get isForeground => _foreground;
 
   bool get allowsProtectedContent =>
+      _canRefresh &&
+      controller.allowsProtectedContent;
+
+  bool get _canRefresh =>
       isHealthy &&
       _foreground &&
       !_signedOut &&
-      !_recoveryBlocked() &&
-      controller.allowsProtectedContent;
+      !_recoveryBlocked();
 
   AccessSessionIdentity? _readIdentity() {
     if (!_started ||
@@ -136,7 +143,11 @@ class SupabaseAccessProfileRuntime
       return null;
     }
 
-    return _identityProvider();
+    try {
+      return _identityProvider();
+    } catch (_) {
+      return null;
+    }
   }
 
   bool _recoveryBlocked() {
@@ -164,29 +175,38 @@ class SupabaseAccessProfileRuntime
     try {
       WidgetsBinding.instance.addObserver(this);
 
+      _observerAttached = true;
+
       _recoveryChanges.addListener(
         _handleRecoveryChanged,
       );
 
-      final initialLoad = _binding.start();
+      _recoveryListenerAttached = true;
 
-      try {
-        _authSubscription =
-            _authEvents.listen(
-          _handleAuthEvent,
-          onError: (
-            Object error,
-            StackTrace stackTrace,
-          ) {
-            _handleAuthFailure();
-          },
-          onDone: _handleAuthFailure,
-        );
-      } catch (_) {
-        _handleAuthFailure();
+      final subscription = _authEvents.listen(
+        _handleAuthEvent,
+        onError: (
+          Object error,
+          StackTrace stackTrace,
+        ) {
+          _handleAuthFailure();
+        },
+        onDone: _handleAuthFailure,
+      );
+
+      if (_disposed) {
+        await subscription.cancel();
+
+        return;
       }
 
-      await initialLoad;
+      _authSubscription = subscription;
+
+      if (!_healthy) {
+        return;
+      }
+
+      await _binding.start();
     } catch (_) {
       _handleAuthFailure();
     }
@@ -229,33 +249,11 @@ class SupabaseAccessProfileRuntime
       _signedOut = false;
     }
 
-    if (!_foreground ||
-        _signedOut ||
-        _recoveryBlocked()) {
+    if (!_canRefresh) {
       return;
     }
 
-    controller.invalidate();
-
-    switch (event) {
-      case AuthChangeEvent.signedIn:
-        _emit(
-          AccessSessionSignal.signedIn,
-        );
-        return;
-
-      case AuthChangeEvent.tokenRefreshed:
-        _emit(
-          AccessSessionSignal.tokenRefreshed,
-        );
-        return;
-
-      default:
-        _emit(
-          AccessSessionSignal.identityChanged,
-        );
-        return;
-    }
+    unawaited(refresh());
   }
 
   void _handleRecoveryChanged() {
@@ -281,23 +279,9 @@ class SupabaseAccessProfileRuntime
       return;
     }
 
-    if (_foreground && !_signedOut) {
-      controller.clear();
-
-      _emit(
-        AccessSessionSignal.recoveryChanged,
-      );
+    if (_canRefresh) {
+      unawaited(refresh());
     }
-  }
-
-  void _emit(AccessSessionSignal signal) {
-    if (!isStarted ||
-        !_healthy ||
-        _signals.isClosed) {
-      return;
-    }
-
-    _signals.add(signal);
   }
 
   void _handleAuthFailure() {
@@ -314,10 +298,7 @@ class SupabaseAccessProfileRuntime
   }
 
   Future<void> refresh() async {
-    if (!isHealthy ||
-        !_foreground ||
-        _signedOut ||
-        _recoveryBlocked()) {
+    if (!_canRefresh) {
       return;
     }
 
@@ -358,15 +339,21 @@ class SupabaseAccessProfileRuntime
 
     _healthy = false;
 
-    if (_started) {
+    _started = false;
+
+    if (_observerAttached) {
       WidgetsBinding.instance.removeObserver(this);
 
+      _observerAttached = false;
+    }
+
+    if (_recoveryListenerAttached) {
       _recoveryChanges.removeListener(
         _handleRecoveryChanged,
       );
-    }
 
-    _started = false;
+      _recoveryListenerAttached = false;
+    }
 
     controller.clear();
 
