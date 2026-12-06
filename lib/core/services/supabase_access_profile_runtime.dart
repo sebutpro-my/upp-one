@@ -264,7 +264,11 @@ class SupabaseAccessProfileRuntime
         return;
       }
 
-      await _binding.start();
+      final starting = _binding.start();
+
+      _syncPeriodicTimer();
+
+      await starting;
 
       _syncPeriodicTimer();
     } catch (_) {
