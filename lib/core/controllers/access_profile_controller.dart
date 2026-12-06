@@ -9,90 +9,46 @@ import '../services/supabase_access_profile_service.dart';
 
 class AccessProfileController extends ChangeNotifier {
   factory AccessProfileController({
-  required AccessSessionIdentity? Function()
+    required AccessSessionIdentity? Function()
+        identityProvider,
+    required bool Function()
+        isRecoveryRestricted,
+    required Future<AccessProfileResult> Function()
+        fetchProfile,
+    Duration? maxProfileAge,
+    DateTime Function()? clock,
+  }) {
+    if (maxProfileAge != null &&
+        maxProfileAge.inMicroseconds <= 0) {
+      throw ArgumentError.value(
+        maxProfileAge,
+        'maxProfileAge',
+        'Profile age must be positive.',
+      );
+    }
+
+    return AccessProfileController._(
       identityProvider,
-  required bool Function()
       isRecoveryRestricted,
-  required Future<AccessProfileResult> Function()
       fetchProfile,
-  Duration? maxProfileAge,
-  DateTime Function()? clock,
-}) {
-  if (maxProfileAge != null &&
-      maxProfileAge.inMicroseconds <= 0) {
-    throw ArgumentError.value(
       maxProfileAge,
-      'maxProfileAge',
-      'Profile age must be positive.',
+      clock ?? DateTime.now,
     );
-  }
-
-  return AccessProfileController._(
-    identityProvider,
-    isRecoveryRestricted,
-    fetchProfile,
-    maxProfileAge,
-    clock ?? DateTime.now,
-  );
-}
-
-AccessProfileController._(
-  this._identityProvider,
-  this._isRecoveryRestricted,
-  this._fetchProfile,
-  this._maxProfileAge,
-  this._clock,
-);
   }
 
   AccessProfileController._(
     this._identityProvider,
     this._isRecoveryRestricted,
     this._fetchProfile,
+    this._maxProfileAge,
+    this._clock,
   );
 
   static const revalidationTimeout =
       Duration(seconds: 15);
+
   static const defaultMaxProfileAge =
-    Duration(seconds: 90);
-
-final Duration? _maxProfileAge;
-
-final DateTime Function() _clock;
-
-DateTime? _lastVerifiedAt;
-
-DateTime? get lastVerifiedAt =>
-    _disposed ? null : _lastVerifiedAt;
-
-bool get isProfileFresh {
-  if (_disposed || !_result.isReady) {
-    return false;
-  }
-
-  final verifiedAt = _lastVerifiedAt;
-
-  if (verifiedAt == null) {
-    return false;
-  }
-
-  final maxAge = _maxProfileAge;
-
-  if (maxAge == null) {
-    return true;
-  }
-
-  try {
-    final age = _clock()
-        .toUtc()
-        .difference(verifiedAt);
-
-    return !age.isNegative &&
-        age.compareTo(maxAge) < 0;
-  } catch (_) {
-    return false;
-  }
-}
+      Duration(seconds: 90);
 
   final AccessSessionIdentity? Function()
       _identityProvider;
@@ -103,10 +59,16 @@ bool get isProfileFresh {
   final Future<AccessProfileResult> Function()
       _fetchProfile;
 
+  final Duration? _maxProfileAge;
+
+  final DateTime Function() _clock;
+
   AccessProfileResult _result =
       const AccessProfileResult.idle();
 
   AccessSessionIdentity? _verifiedIdentity;
+
+  DateTime? _lastVerifiedAt;
 
   int _generation = 0;
 
@@ -116,6 +78,9 @@ bool get isProfileFresh {
 
   bool _disposed = false;
 
+  DateTime? get lastVerifiedAt =>
+      _disposed ? null : _lastVerifiedAt;
+
   bool get isRequestInProgress =>
       !_disposed &&
       _requestGeneration != null;
@@ -123,6 +88,35 @@ bool get isProfileFresh {
   bool get isRevalidating =>
       !_disposed &&
       _revalidationGeneration != null;
+
+  bool get isProfileFresh {
+    if (_disposed || !_result.isReady) {
+      return false;
+    }
+
+    final verifiedAt = _lastVerifiedAt;
+
+    if (verifiedAt == null) {
+      return false;
+    }
+
+    final maxAge = _maxProfileAge;
+
+    if (maxAge == null) {
+      return true;
+    }
+
+    try {
+      final age = _clock()
+          .toUtc()
+          .difference(verifiedAt);
+
+      return !age.isNegative &&
+          age.compareTo(maxAge) < 0;
+    } catch (_) {
+      return false;
+    }
+  }
 
   AccessSessionIdentity? _readIdentity() {
     try {
@@ -148,40 +142,40 @@ bool get isProfileFresh {
   }
 
   AccessProfileResult get result {
-  if (_disposed) {
-    return const AccessProfileResult.idle();
-  }
+    if (_disposed) {
+      return const AccessProfileResult.idle();
+    }
 
-  if (_recoveryBlocked()) {
-    return const AccessProfileResult.denied(
-      error:
-          AccessProfileError.recoveryRestricted,
-    );
-  }
-
-  if (_result.isReady) {
-    final currentIdentity = _readIdentity();
-
-    if (currentIdentity == null ||
-        !(_verifiedIdentity?.matches(
-              currentIdentity,
-            ) ??
-            false)) {
+    if (_recoveryBlocked()) {
       return const AccessProfileResult.denied(
         error:
-            AccessProfileError.sessionChanged,
+            AccessProfileError.recoveryRestricted,
       );
     }
 
-    if (!isProfileFresh) {
-      return const AccessProfileResult.failed(
-        error: AccessProfileError.timeout,
-      );
+    if (_result.isReady) {
+      final currentIdentity = _readIdentity();
+
+      if (currentIdentity == null ||
+          !(_verifiedIdentity?.matches(
+                currentIdentity,
+              ) ??
+              false)) {
+        return const AccessProfileResult.denied(
+          error:
+              AccessProfileError.sessionChanged,
+        );
+      }
+
+      if (!isProfileFresh) {
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.timeout,
+        );
+      }
     }
+
+    return _result;
   }
-
-  return _result;
-}
 
   bool get isLoading => result.isLoading;
 
@@ -279,9 +273,10 @@ bool get isProfileFresh {
         silent ? generation : null;
 
     if (!silent) {
-  _verifiedIdentity = null;
-  _lastVerifiedAt = null;
-}
+      _verifiedIdentity = null;
+
+      _lastVerifiedAt = null;
+    }
 
     try {
       if (_recoveryBlocked()) {
@@ -448,55 +443,56 @@ bool get isProfileFresh {
   }
 
   void _finishRequest(
-  int generation,
-  AccessProfileResult value,
-) {
-  if (!_isCurrent(generation)) {
-    return;
+    int generation,
+    AccessProfileResult value,
+  ) {
+    if (!_isCurrent(generation)) {
+      return;
+    }
+
+    var finalResult = value;
+
+    if (finalResult.isReady) {
+      try {
+        _lastVerifiedAt = _clock().toUtc();
+      } catch (_) {
+        finalResult =
+            const AccessProfileResult.failed(
+          error:
+              AccessProfileError.serviceUnavailable,
+        );
+      }
+    }
+
+    if (!finalResult.isReady) {
+      _verifiedIdentity = null;
+
+      _lastVerifiedAt = null;
+    }
+
+    _requestGeneration = null;
+
+    _revalidationGeneration = null;
+
+    _publish(finalResult);
   }
 
-  var finalResult = value;
+  void enforceProfileFreshness() {
+    if (_disposed) {
+      return;
+    }
 
-  if (finalResult.isReady) {
-    try {
-      _lastVerifiedAt = _clock().toUtc();
-    } catch (_) {
-      finalResult =
-          const AccessProfileResult.failed(
-        error:
-            AccessProfileError.serviceUnavailable,
+    recheckIdentity();
+
+    if (_result.isReady &&
+        !isProfileFresh) {
+      invalidate(
+        error: AccessProfileError.timeout,
       );
     }
   }
 
-  if (!finalResult.isReady) {
-    _verifiedIdentity = null;
-    _lastVerifiedAt = null;
-  }
-
-  _requestGeneration = null;
-
-  _revalidationGeneration = null;
-
-  _publish(finalResult);
-}
-
- void enforceProfileFreshness() {
-  if (_disposed) {
-    return;
-  }
-
-  recheckIdentity();
-
-  if (_result.isReady &&
-      !isProfileFresh) {
-    invalidate(
-      error: AccessProfileError.timeout,
-    );
-  }
-}
-
-void recheckIdentity() {
+  void recheckIdentity() {
     if (_disposed) {
       return;
     }
@@ -547,7 +543,7 @@ void recheckIdentity() {
     _revalidationGeneration = null;
 
     _verifiedIdentity = null;
-    
+
     _lastVerifiedAt = null;
 
     _publish(
@@ -569,7 +565,7 @@ void recheckIdentity() {
     _revalidationGeneration = null;
 
     _verifiedIdentity = null;
-   
+
     _lastVerifiedAt = null;
 
     _publish(
