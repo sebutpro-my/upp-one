@@ -1,3 +1,6 @@
+@Timeout(Duration(seconds: 30))
+library;
+
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -620,11 +623,7 @@ void main() {
         } finally {
           await fixture.dispose(tester);
         }
-      }, 
+      },
     );
-  },
-    timeout: const Timeout(
-      Duration(seconds: 30),
-    ),
-  );
+  });
 }
