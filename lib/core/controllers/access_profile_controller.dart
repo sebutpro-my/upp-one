@@ -68,6 +68,8 @@ class AccessProfileController extends ChangeNotifier {
 
   AccessSessionIdentity? _verifiedIdentity;
 
+  AccessSessionIdentity? _pendingIdentity;
+
   DateTime? _lastVerifiedAt;
 
   int _generation = 0;
@@ -272,6 +274,8 @@ class AccessProfileController extends ChangeNotifier {
     _revalidationGeneration =
         silent ? generation : null;
 
+    _pendingIdentity = null;
+
     if (!silent) {
       _verifiedIdentity = null;
 
@@ -304,6 +308,8 @@ class AccessProfileController extends ChangeNotifier {
 
         return;
       }
+
+      _pendingIdentity = originalIdentity;
 
       if (silent) {
         if (!(_verifiedIdentity?.matches(
@@ -385,17 +391,17 @@ class AccessProfileController extends ChangeNotifier {
 
         return;
       }
-      
-if (silent && !isProfileFresh) {
-  _finishRequest(
-    generation,
-    const AccessProfileResult.failed(
-      error: AccessProfileError.timeout,
-    ),
-  );
 
-  return;
-}
+      if (silent && !isProfileFresh) {
+        _finishRequest(
+          generation,
+          const AccessProfileResult.failed(
+            error: AccessProfileError.timeout,
+          ),
+        );
+
+        return;
+      }
 
       if (response.isReady) {
         final loadedProfile = response.profile;
@@ -445,6 +451,8 @@ if (silent && !isProfileFresh) {
     } finally {
       if (_requestGeneration == generation) {
         _requestGeneration = null;
+
+        _pendingIdentity = null;
       }
 
       if (_revalidationGeneration == generation) {
@@ -480,6 +488,8 @@ if (silent && !isProfileFresh) {
 
       _lastVerifiedAt = null;
     }
+
+    _pendingIdentity = null;
 
     _requestGeneration = null;
 
@@ -528,6 +538,21 @@ if (silent && !isProfileFresh) {
       return;
     }
 
+    final pendingIdentity =
+        _pendingIdentity;
+
+    if (pendingIdentity != null &&
+        !pendingIdentity.matches(
+          currentIdentity,
+        )) {
+      invalidate(
+        error:
+            AccessProfileError.sessionChanged,
+      );
+
+      return;
+    }
+
     if (_verifiedIdentity != null &&
         !_verifiedIdentity!.matches(
           currentIdentity,
@@ -555,6 +580,8 @@ if (silent && !isProfileFresh) {
 
     _verifiedIdentity = null;
 
+    _pendingIdentity = null;
+
     _lastVerifiedAt = null;
 
     _publish(
@@ -576,6 +603,8 @@ if (silent && !isProfileFresh) {
     _revalidationGeneration = null;
 
     _verifiedIdentity = null;
+
+    _pendingIdentity = null;
 
     _lastVerifiedAt = null;
 
@@ -610,6 +639,8 @@ if (silent && !isProfileFresh) {
     _revalidationGeneration = null;
 
     _verifiedIdentity = null;
+
+    _pendingIdentity = null;
 
     _lastVerifiedAt = null;
 
