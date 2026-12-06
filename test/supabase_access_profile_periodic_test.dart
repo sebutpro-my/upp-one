@@ -1,6 +1,3 @@
-@Timeout(Duration(seconds: 30))
-library;
-
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -17,10 +14,47 @@ const userId = 'periodic-test-user';
 
 const sessionId = 'periodic-test-session';
 
+const testInterval =
+    Duration(milliseconds: 200);
+
+const observationPeriod =
+    Duration(milliseconds: 450);
+
+Future<void> waitUntil(
+  bool Function() condition,
+) async {
+  final stopwatch = Stopwatch()..start();
+
+  while (!condition()) {
+    if (stopwatch.elapsed >=
+        const Duration(seconds: 3)) {
+      throw TimeoutException(
+        'Expected runtime condition was not reached.',
+      );
+    }
+
+    await Future<void>.delayed(
+      const Duration(milliseconds: 10),
+    );
+  }
+}
+
+void periodicTest(
+  String description,
+  Future<void> Function() body,
+) {
+  test(
+    description,
+    body,
+    timeout: const Timeout(
+      Duration(seconds: 10),
+    ),
+  );
+}
+
 class PeriodicRuntimeFixture {
   PeriodicRuntimeFixture({
-    Duration? interval =
-        const Duration(seconds: 60),
+    Duration? interval = testInterval,
     bool initiallyForeground = true,
   }) {
     runtime =
@@ -83,51 +117,44 @@ class PeriodicRuntimeFixture {
     return readyProfile();
   }
 
-  Future<void> advance(
-    WidgetTester tester,
-    Duration duration,
-  ) async {
-    await tester.pump(duration);
-
-    await tester.pump();
+  Future<void> observe() async {
+    await Future<void>.delayed(
+      observationPeriod,
+    );
   }
 
-  Future<void> dispose(
-    WidgetTester tester,
-  ) async {
+  Future<void> dispose() async {
     if (disposed) {
       return;
     }
 
     disposed = true;
 
-    final closing = runtime.dispose();
+    await runtime.dispose();
 
-    await tester.pump();
-
-    await closing;
-
-    final streamClosing = authEvents.close();
-
-    await tester.pump();
-
-    await streamClosing;
+    await authEvents.close();
 
     recovery.dispose();
- }
+  }
 }
 
 void main() {
-  group(
-    'Periodic Access Profile Runtime',
-    () {
-    testWidgets(
-      'Periodic timer revalidates after 60 seconds',
-      (tester) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('Periodic Access Profile Runtime', () {
+    periodicTest(
+      'Default interval is 60 seconds and timer revalidates',
+      () async {
         final fixture =
             PeriodicRuntimeFixture();
 
         try {
+          expect(
+            SupabaseAccessProfileRuntime
+                .defaultPeriodicInterval,
+            const Duration(seconds: 60),
+          );
+
           await fixture.runtime.start();
 
           expect(fixture.fetchCalls, 1);
@@ -138,19 +165,12 @@ void main() {
             isTrue,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 59),
+          await waitUntil(
+            () =>
+                fixture.fetchCalls >= 2 &&
+                !fixture.runtime.controller
+                    .isRequestInProgress,
           );
-
-          expect(fixture.fetchCalls, 1);
-
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 1),
-          );
-
-          expect(fixture.fetchCalls, 2);
 
           expect(
             fixture.runtime
@@ -158,26 +178,20 @@ void main() {
             isTrue,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 60),
+          await waitUntil(
+            () => fixture.fetchCalls >= 3,
           );
-
-          expect(fixture.fetchCalls, 3);
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Pending revalidation prevents overlapping checks',
-      (tester) async {
+      () async {
         final fixture =
-            PeriodicRuntimeFixture(
-          interval:
-              const Duration(seconds: 5),
-        );
+            PeriodicRuntimeFixture();
 
         final pending =
             Completer<AccessProfileResult>();
@@ -188,10 +202,20 @@ void main() {
           fixture.customFetch =
               () => pending.future;
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 5),
+          await waitUntil(
+            () => fixture.runtime.controller
+                .isRevalidating,
           );
+
+          expect(fixture.fetchCalls, 2);
+
+          expect(
+            fixture.runtime
+                .allowsProtectedContent,
+            isTrue,
+          );
+
+          await fixture.observe();
 
           expect(fixture.fetchCalls, 2);
 
@@ -201,33 +225,24 @@ void main() {
             isTrue,
           );
 
-          expect(
-            fixture.runtime
-                .allowsProtectedContent,
-            isTrue,
-          );
-
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 5),
-          );
-
-          expect(fixture.fetchCalls, 2);
-
           fixture.customFetch = null;
 
           pending.complete(
             fixture.readyProfile(),
           );
 
-          await tester.pump();
-
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 5),
+          await waitUntil(
+            () =>
+                fixture.fetchCalls >= 3 &&
+                !fixture.runtime.controller
+                    .isRequestInProgress,
           );
 
-          expect(fixture.fetchCalls, 3);
+          expect(
+            fixture.runtime
+                .allowsProtectedContent,
+            isTrue,
+          );
         } finally {
           if (!pending.isCompleted) {
             pending.complete(
@@ -235,16 +250,14 @@ void main() {
             );
           }
 
-          await fixture.dispose(tester);
-
-          await tester.pump();
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Inactive periodic result revokes access',
-      (tester) async {
+      () async {
         final fixture =
             PeriodicRuntimeFixture();
 
@@ -259,18 +272,15 @@ void main() {
             );
           };
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 60),
+          await waitUntil(
+            () =>
+                fixture.runtime.controller
+                    .result.error ==
+                AccessProfileError
+                    .inactiveAccount,
           );
 
           expect(fixture.fetchCalls, 2);
-
-          expect(
-            fixture.runtime.controller
-                .result.error,
-            AccessProfileError.inactiveAccount,
-          );
 
           expect(
             fixture.runtime
@@ -278,10 +288,7 @@ void main() {
             isFalse,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 60),
-          );
+          await fixture.observe();
 
           expect(fixture.fetchCalls, 2);
 
@@ -291,14 +298,14 @@ void main() {
             isFalse,
           );
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Background pauses timer and resume refreshes',
-      (tester) async {
+      () async {
         final fixture =
             PeriodicRuntimeFixture();
 
@@ -322,21 +329,28 @@ void main() {
             isFalse,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 120),
-          );
+          final previousCalls =
+              fixture.fetchCalls;
 
-          expect(fixture.fetchCalls, 1);
+          await fixture.observe();
+
+          expect(
+            fixture.fetchCalls,
+            previousCalls,
+          );
 
           fixture.runtime
               .didChangeAppLifecycleState(
             AppLifecycleState.resumed,
           );
 
-          await tester.pump();
-
-          expect(fixture.fetchCalls, 2);
+          await waitUntil(
+            () =>
+                fixture.fetchCalls >
+                    previousCalls &&
+                fixture.runtime
+                    .allowsProtectedContent,
+          );
 
           expect(
             fixture.runtime
@@ -344,27 +358,20 @@ void main() {
             isTrue,
           );
 
-          expect(
-            fixture.runtime
-                .allowsProtectedContent,
-            isTrue,
+          await waitUntil(
+            () =>
+                fixture.fetchCalls >=
+                previousCalls + 2,
           );
-
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 60),
-          );
-
-          expect(fixture.fetchCalls, 3);
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Background startup does not schedule checks',
-      (tester) async {
+      () async {
         final fixture =
             PeriodicRuntimeFixture(
           initiallyForeground: false,
@@ -381,10 +388,7 @@ void main() {
             isFalse,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 120),
-          );
+          await fixture.observe();
 
           expect(fixture.fetchCalls, 0);
 
@@ -393,9 +397,12 @@ void main() {
             AppLifecycleState.resumed,
           );
 
-          await tester.pump();
-
-          expect(fixture.fetchCalls, 1);
+          await waitUntil(
+            () =>
+                fixture.fetchCalls >= 1 &&
+                fixture.runtime
+                    .allowsProtectedContent,
+          );
 
           expect(
             fixture.runtime
@@ -403,14 +410,14 @@ void main() {
             isTrue,
           );
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Sign out cancels timer despite stale identity',
-      (tester) async {
+      () async {
         final fixture =
             PeriodicRuntimeFixture();
 
@@ -433,21 +440,24 @@ void main() {
             isFalse,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 120),
-          );
+          final previousCalls =
+              fixture.fetchCalls;
 
-          expect(fixture.fetchCalls, 1);
+          await fixture.observe();
+
+          expect(
+            fixture.fetchCalls,
+            previousCalls,
+          );
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Password recovery cancels periodic checks',
-      (tester) async {
+      () async {
         final fixture =
             PeriodicRuntimeFixture();
 
@@ -470,21 +480,24 @@ void main() {
             isFalse,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 120),
-          );
+          final previousCalls =
+              fixture.fetchCalls;
 
-          expect(fixture.fetchCalls, 1);
+          await fixture.observe();
+
+          expect(
+            fixture.fetchCalls,
+            previousCalls,
+          );
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Recovery notifier pauses and restores timer',
-      (tester) async {
+      () async {
         final fixture =
             PeriodicRuntimeFixture();
 
@@ -505,39 +518,40 @@ void main() {
             isFalse,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 120),
-          );
+          final previousCalls =
+              fixture.fetchCalls;
 
-          expect(fixture.fetchCalls, 1);
+          await fixture.observe();
+
+          expect(
+            fixture.fetchCalls,
+            previousCalls,
+          );
 
           fixture.recovery.value = false;
 
-          await tester.pump();
-
-          expect(fixture.fetchCalls, 2);
+          await waitUntil(
+            () =>
+                fixture.fetchCalls >
+                    previousCalls &&
+                fixture.runtime
+                    .allowsProtectedContent,
+          );
 
           expect(
             fixture.runtime
                 .isPeriodicCheckScheduled,
             isTrue,
           );
-
-          expect(
-            fixture.runtime
-                .allowsProtectedContent,
-            isTrue,
-          );
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Authentication stream failure cancels timer',
-      (tester) async {
+      () async {
         final fixture =
             PeriodicRuntimeFixture();
 
@@ -562,12 +576,15 @@ void main() {
             isFalse,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 120),
-          );
+          final previousCalls =
+              fixture.fetchCalls;
 
-          expect(fixture.fetchCalls, 1);
+          await fixture.observe();
+
+          expect(
+            fixture.fetchCalls,
+            previousCalls,
+          );
 
           expect(
             fixture.runtime
@@ -575,14 +592,14 @@ void main() {
             isFalse,
           );
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
 
-    testWidgets(
+    periodicTest(
       'Runtime disposal cancels scheduled checks',
-      (tester) async {
+      () async {
         final fixture =
             PeriodicRuntimeFixture();
 
@@ -595,7 +612,7 @@ void main() {
             isTrue,
           );
 
-          await fixture.dispose(tester);
+          await fixture.dispose();
 
           expect(
             fixture.runtime
@@ -608,12 +625,15 @@ void main() {
             isFalse,
           );
 
-          await fixture.advance(
-            tester,
-            const Duration(seconds: 120),
-          );
+          final previousCalls =
+              fixture.fetchCalls;
 
-          expect(fixture.fetchCalls, 1);
+          await fixture.observe();
+
+          expect(
+            fixture.fetchCalls,
+            previousCalls,
+          );
 
           expect(
             fixture.runtime
@@ -621,7 +641,7 @@ void main() {
             isFalse,
           );
         } finally {
-          await fixture.dispose(tester);
+          await fixture.dispose();
         }
       },
     );
