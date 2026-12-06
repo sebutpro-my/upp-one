@@ -97,10 +97,6 @@ class _ManagedSessionPageState
     widget.authEvents != null ||
     widget.signOutAction != null ||
     widget.clock != null;
-
-bool get _requiresAccessGuard =>
-    widget.accessProfileRuntimeFactory != null ||
-    !_usesCustomSession;
   
   String? _boundSessionId;
 
@@ -262,8 +258,7 @@ void _startAccessProfileRuntime() {
       _accessTerminationStarted ||
       _busy ||
       !_identityMatches ||
-      _accessProfileRuntime != null ||
-      !_requiresAccessGuard) {
+      _accessProfileRuntime != null) {
     return;
   }
 
@@ -272,7 +267,8 @@ void _startAccessProfileRuntime() {
         widget.accessProfileRuntimeFactory;
 
     if (factory == null &&
-        !SupabaseService.isInitialized) {
+        (_usesCustomSession ||
+            !SupabaseService.isInitialized)) {
       return;
     }
 
@@ -823,10 +819,6 @@ final processing = _busy ||
   Widget _buildAccessGuard(
   Widget child,
 ) {
-  if (!_requiresAccessGuard) {
-    return child;
-  }
-
   final runtime = _accessProfileRuntime;
 
   if (runtime == null) {
