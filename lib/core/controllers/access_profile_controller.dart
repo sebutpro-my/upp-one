@@ -385,6 +385,17 @@ class AccessProfileController extends ChangeNotifier {
 
         return;
       }
+      
+if (silent && !isProfileFresh) {
+  _finishRequest(
+    generation,
+    const AccessProfileResult.failed(
+      error: AccessProfileError.timeout,
+    ),
+  );
+
+  return;
+}
 
       if (response.isReady) {
         final loadedProfile = response.profile;
