@@ -34,7 +34,10 @@ class ManagedSessionFixture {
 
   int endedCalls = 0;
   int profileFetchCalls = 0;
+Duration? profilePeriodicInterval;
 
+Duration? profileMaxAge;
+    
 final recoveryChanges = ChangeNotifier();
 
 SupabaseAccessProfileRuntime? runtime;
@@ -93,6 +96,9 @@ SupabaseAccessProfileRuntime createRuntime() {
     },
     isRecoveryRestricted: () => false,
     fetchProfile: fetchProfile,
+    periodicInterval: profilePeriodicInterval,
+    maxProfileAge: profileMaxAge,
+    clock: () => now,
   );
 
   runtime = created;
