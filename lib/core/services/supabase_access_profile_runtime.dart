@@ -351,7 +351,8 @@ class SupabaseAccessProfileRuntime
       return;
     }
 
-    if (controller.lastVerifiedAt == null) {
+    if (controller.lastVerifiedAt == null &&
+        !controller.isRequestInProgress) {
       return;
     }
 
