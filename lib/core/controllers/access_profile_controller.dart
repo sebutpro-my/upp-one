@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/access_profile_result.dart';
@@ -27,6 +29,9 @@ class AccessProfileController extends ChangeNotifier {
     this._fetchProfile,
   );
 
+  static const revalidationTimeout =
+      Duration(seconds: 15);
+
   final AccessSessionIdentity? Function()
       _identityProvider;
 
@@ -43,7 +48,19 @@ class AccessProfileController extends ChangeNotifier {
 
   int _generation = 0;
 
+  int? _requestGeneration;
+
+  int? _revalidationGeneration;
+
   bool _disposed = false;
+
+  bool get isRequestInProgress =>
+      !_disposed &&
+      _requestGeneration != null;
+
+  bool get isRevalidating =>
+      !_disposed &&
+      _revalidationGeneration != null;
 
   AccessSessionIdentity? _readIdentity() {
     try {
@@ -144,129 +161,241 @@ class AccessProfileController extends ChangeNotifier {
   bool get allowsProtectedContent =>
       policy.isEligibleForAccess;
 
-  Future<void> load() async {
+  Future<void> load() =>
+      _requestProfile(silent: false);
+
+  Future<void> refresh() => load();
+
+  Future<void> revalidate() async {
+    if (_disposed ||
+        isRequestInProgress) {
+      return;
+    }
+
+    if (_recoveryBlocked()) {
+      invalidate(
+        error:
+            AccessProfileError.recoveryRestricted,
+      );
+
+      return;
+    }
+
+    recheckIdentity();
+
+    if (!allowsProtectedContent) {
+      return;
+    }
+
+    await _requestProfile(silent: true);
+  }
+
+  Future<void> _requestProfile({
+    required bool silent,
+  }) async {
     if (_disposed) {
+      return;
+    }
+
+    if (silent &&
+        (isRequestInProgress ||
+            !allowsProtectedContent)) {
       return;
     }
 
     final generation = ++_generation;
 
-    _verifiedIdentity = null;
+    _requestGeneration = generation;
 
-    if (_recoveryBlocked()) {
-      _publish(
-        const AccessProfileResult.denied(
-          error:
-              AccessProfileError.recoveryRestricted,
-        ),
-      );
+    _revalidationGeneration =
+        silent ? generation : null;
 
-      return;
+    if (!silent) {
+      _verifiedIdentity = null;
     }
-
-    final originalIdentity = _readIdentity();
-
-    if (originalIdentity == null) {
-      _publish(
-        const AccessProfileResult.denied(
-          error:
-              AccessProfileError.unauthenticated,
-        ),
-      );
-
-      return;
-    }
-
-    _publish(
-      const AccessProfileResult.loading(),
-    );
-
-    if (!_isCurrent(generation)) {
-      return;
-    }
-
-    AccessProfileResult response;
 
     try {
-      response = await _fetchProfile();
-    } catch (_) {
-      response =
-          const AccessProfileResult.failed(
-        error:
-            AccessProfileError.requestFailed,
-      );
-    }
-
-    if (!_isCurrent(generation)) {
-      return;
-    }
-
-    if (_recoveryBlocked()) {
-      _publish(
-        const AccessProfileResult.denied(
-          error:
-              AccessProfileError.recoveryRestricted,
-        ),
-      );
-
-      return;
-    }
-
-    final currentIdentity = _readIdentity();
-
-    if (!originalIdentity.matches(
-      currentIdentity,
-    )) {
-      _publish(
-        const AccessProfileResult.denied(
-          error:
-              AccessProfileError.sessionChanged,
-        ),
-      );
-
-      return;
-    }
-
-    if (response.isReady) {
-      final loadedProfile = response.profile;
-
-      if (loadedProfile == null ||
-          !loadedProfile.matchesIdentity(
-            originalIdentity.userId,
-          )) {
-        _publish(
+      if (_recoveryBlocked()) {
+        _finishRequest(
+          generation,
           const AccessProfileResult.denied(
-            error:
-                AccessProfileError.identityMismatch,
+            error: AccessProfileError
+                .recoveryRestricted,
           ),
         );
 
         return;
       }
 
-      _verifiedIdentity = originalIdentity;
+      final originalIdentity = _readIdentity();
 
-      _publish(response);
+      if (originalIdentity == null) {
+        _finishRequest(
+          generation,
+          const AccessProfileResult.denied(
+            error:
+                AccessProfileError.unauthenticated,
+          ),
+        );
 
-      return;
-    }
+        return;
+      }
 
-    if (response.isIdle ||
-        response.isLoading) {
-      _publish(
-        const AccessProfileResult.failed(
+      if (silent) {
+        if (!(_verifiedIdentity?.matches(
+                  originalIdentity,
+                ) ??
+                false)) {
+          _finishRequest(
+            generation,
+            const AccessProfileResult.denied(
+              error:
+                  AccessProfileError.sessionChanged,
+            ),
+          );
+
+          return;
+        }
+
+        notifyListeners();
+      } else {
+        _publish(
+          const AccessProfileResult.loading(),
+        );
+      }
+
+      if (!_isCurrent(generation)) {
+        return;
+      }
+
+      AccessProfileResult response;
+
+      try {
+        if (silent) {
+          response = await _fetchProfile()
+              .timeout(revalidationTimeout);
+        } else {
+          response = await _fetchProfile();
+        }
+      } on TimeoutException {
+        response =
+            const AccessProfileResult.failed(
+          error: AccessProfileError.timeout,
+        );
+      } catch (_) {
+        response =
+            const AccessProfileResult.failed(
           error:
-              AccessProfileError.invalidData,
-        ),
+              AccessProfileError.requestFailed,
+        );
+      }
+
+      if (!_isCurrent(generation)) {
+        return;
+      }
+
+      if (_recoveryBlocked()) {
+        _finishRequest(
+          generation,
+          const AccessProfileResult.denied(
+            error: AccessProfileError
+                .recoveryRestricted,
+          ),
+        );
+
+        return;
+      }
+
+      final currentIdentity = _readIdentity();
+
+      if (!originalIdentity.matches(
+        currentIdentity,
+      )) {
+        _finishRequest(
+          generation,
+          const AccessProfileResult.denied(
+            error:
+                AccessProfileError.sessionChanged,
+          ),
+        );
+
+        return;
+      }
+
+      if (response.isReady) {
+        final loadedProfile = response.profile;
+
+        if (loadedProfile == null ||
+            !loadedProfile.matchesIdentity(
+              originalIdentity.userId,
+            )) {
+          _finishRequest(
+            generation,
+            const AccessProfileResult.denied(
+              error: AccessProfileError
+                  .identityMismatch,
+            ),
+          );
+
+          return;
+        }
+
+        _verifiedIdentity = originalIdentity;
+
+        _finishRequest(
+          generation,
+          response,
+        );
+
+        return;
+      }
+
+      if (response.isIdle ||
+          response.isLoading) {
+        _finishRequest(
+          generation,
+          const AccessProfileResult.failed(
+            error:
+                AccessProfileError.invalidData,
+          ),
+        );
+
+        return;
+      }
+
+      _finishRequest(
+        generation,
+        response,
       );
+    } finally {
+      if (_requestGeneration == generation) {
+        _requestGeneration = null;
+      }
 
-      return;
+      if (_revalidationGeneration == generation) {
+        _revalidationGeneration = null;
+      }
     }
-
-    _publish(response);
   }
 
-  Future<void> refresh() => load();
+  void _finishRequest(
+    int generation,
+    AccessProfileResult value,
+  ) {
+    if (!_isCurrent(generation)) {
+      return;
+    }
+
+    if (!value.isReady) {
+      _verifiedIdentity = null;
+    }
+
+    _requestGeneration = null;
+
+    _revalidationGeneration = null;
+
+    _publish(value);
+  }
 
   void recheckIdentity() {
     if (_disposed) {
@@ -314,6 +443,10 @@ class AccessProfileController extends ChangeNotifier {
 
     _generation++;
 
+    _requestGeneration = null;
+
+    _revalidationGeneration = null;
+
     _verifiedIdentity = null;
 
     _publish(
@@ -329,6 +462,10 @@ class AccessProfileController extends ChangeNotifier {
     }
 
     _generation++;
+
+    _requestGeneration = null;
+
+    _revalidationGeneration = null;
 
     _verifiedIdentity = null;
 
@@ -357,6 +494,10 @@ class AccessProfileController extends ChangeNotifier {
     _disposed = true;
 
     _generation++;
+
+    _requestGeneration = null;
+
+    _revalidationGeneration = null;
 
     _verifiedIdentity = null;
 
