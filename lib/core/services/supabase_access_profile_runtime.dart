@@ -11,15 +11,20 @@ import 'supabase_service.dart';
 
 class SupabaseAccessProfileRuntime
     with WidgetsBindingObserver {
+  static const defaultPeriodicInterval =
+      Duration(seconds: 60);
+
   factory SupabaseAccessProfileRuntime.create() {
-    return SupabaseAccessProfileRuntime.withDependencies(
-      authEvents: SupabaseService.client.auth
-          .onAuthStateChange
+    return SupabaseAccessProfileRuntime
+        .withDependencies(
+      authEvents: SupabaseService
+          .client.auth.onAuthStateChange
           .map((state) => state.event),
       recoveryChanges:
           SupabaseService.recoverySession,
       identityProvider:
-          SupabaseAccessProfileService.currentIdentity,
+          SupabaseAccessProfileService
+              .currentIdentity,
       isRecoveryRestricted: () =>
           SupabaseService.recoverySession
               .blocksNormalAccess,
@@ -27,13 +32,15 @@ class SupabaseAccessProfileRuntime
           SupabaseAccessProfileService.fetch,
       initiallyForeground:
           WidgetsBinding.instance.lifecycleState ==
-              null ||
-          WidgetsBinding.instance.lifecycleState ==
-              AppLifecycleState.resumed,
+                  null ||
+              WidgetsBinding.instance.lifecycleState ==
+                  AppLifecycleState.resumed,
+      periodicInterval: defaultPeriodicInterval,
     );
   }
 
-  factory SupabaseAccessProfileRuntime.withDependencies({
+  factory SupabaseAccessProfileRuntime
+      .withDependencies({
     required Stream<AuthChangeEvent> authEvents,
     required Listenable recoveryChanges,
     required AccessSessionIdentity? Function()
@@ -43,7 +50,17 @@ class SupabaseAccessProfileRuntime
     required Future<AccessProfileResult> Function()
         fetchProfile,
     bool initiallyForeground = true,
+    Duration? periodicInterval,
   }) {
+    if (periodicInterval != null &&
+        periodicInterval.inMicroseconds <= 0) {
+      throw ArgumentError.value(
+        periodicInterval,
+        'periodicInterval',
+        'Interval must be positive.',
+      );
+    }
+
     return SupabaseAccessProfileRuntime._(
       authEvents,
       recoveryChanges,
@@ -51,6 +68,7 @@ class SupabaseAccessProfileRuntime
       isRecoveryRestricted,
       fetchProfile,
       initiallyForeground,
+      periodicInterval,
     );
   }
 
@@ -61,6 +79,7 @@ class SupabaseAccessProfileRuntime
     this._isRecoveryRestricted,
     this._fetchProfile,
     this._foreground,
+    this._periodicInterval,
   );
 
   final Stream<AuthChangeEvent> _authEvents;
@@ -76,12 +95,16 @@ class SupabaseAccessProfileRuntime
   final Future<AccessProfileResult> Function()
       _fetchProfile;
 
+  final Duration? _periodicInterval;
+
   final _signals =
       StreamController<AccessSessionSignal>
           .broadcast();
 
   StreamSubscription<AuthChangeEvent>?
       _authSubscription;
+
+  Timer? _periodicTimer;
 
   bool _foreground;
 
@@ -108,8 +131,8 @@ class SupabaseAccessProfileRuntime
     fetchProfile: _fetchProfile,
   );
 
-  late final AccessProfileSessionBinding _binding =
-      AccessProfileSessionBinding(
+  late final AccessProfileSessionBinding
+      _binding = AccessProfileSessionBinding(
     controller: controller,
     signals: _signals.stream,
   );
@@ -123,6 +146,9 @@ class SupabaseAccessProfileRuntime
       _binding.isHealthy;
 
   bool get isForeground => _foreground;
+
+  bool get isPeriodicCheckScheduled =>
+      _periodicTimer?.isActive ?? false;
 
   bool get allowsProtectedContent =>
       _canRefresh &&
@@ -207,9 +233,55 @@ class SupabaseAccessProfileRuntime
       }
 
       await _binding.start();
+
+      _syncPeriodicTimer();
     } catch (_) {
       _handleAuthFailure();
     }
+  }
+
+  void _syncPeriodicTimer() {
+    final interval = _periodicInterval;
+
+    if (interval == null ||
+        !_canRefresh) {
+      _stopPeriodicTimer();
+
+      return;
+    }
+
+    if (isPeriodicCheckScheduled) {
+      return;
+    }
+
+    _periodicTimer = Timer.periodic(
+      interval,
+      (_) {
+        _runPeriodicCheck();
+      },
+    );
+  }
+
+  void _stopPeriodicTimer() {
+    _periodicTimer?.cancel();
+
+    _periodicTimer = null;
+  }
+
+  void _runPeriodicCheck() {
+    if (!_canRefresh) {
+      _stopPeriodicTimer();
+
+      return;
+    }
+
+    if (controller.isRequestInProgress) {
+      return;
+    }
+
+    unawaited(
+      controller.revalidate(),
+    );
   }
 
   void _handleAuthEvent(
@@ -227,15 +299,20 @@ class SupabaseAccessProfileRuntime
       _lastRecoveryRestricted =
           _recoveryBlocked();
 
+      _stopPeriodicTimer();
+
       controller.clear();
 
       return;
     }
 
-    if (event == AuthChangeEvent.passwordRecovery) {
+    if (event ==
+        AuthChangeEvent.passwordRecovery) {
       _recoveryEventBlocked = true;
 
       _lastRecoveryRestricted = true;
+
+      _stopPeriodicTimer();
 
       controller.invalidate(
         error:
@@ -250,10 +327,14 @@ class SupabaseAccessProfileRuntime
     }
 
     if (!_canRefresh) {
+      _stopPeriodicTimer();
+
       return;
     }
 
     unawaited(refresh());
+
+    _syncPeriodicTimer();
   }
 
   void _handleRecoveryChanged() {
@@ -271,6 +352,8 @@ class SupabaseAccessProfileRuntime
     _lastRecoveryRestricted = restricted;
 
     if (restricted) {
+      _stopPeriodicTimer();
+
       controller.invalidate(
         error:
             AccessProfileError.recoveryRestricted,
@@ -281,6 +364,8 @@ class SupabaseAccessProfileRuntime
 
     if (_canRefresh) {
       unawaited(refresh());
+
+      _syncPeriodicTimer();
     }
   }
 
@@ -290,6 +375,8 @@ class SupabaseAccessProfileRuntime
     }
 
     _healthy = false;
+
+    _stopPeriodicTimer();
 
     controller.invalidate(
       error:
@@ -301,6 +388,8 @@ class SupabaseAccessProfileRuntime
     if (!_canRefresh) {
       return;
     }
+
+    _syncPeriodicTimer();
 
     await _binding.refresh();
   }
@@ -316,6 +405,8 @@ class SupabaseAccessProfileRuntime
     if (state != AppLifecycleState.resumed) {
       _foreground = false;
 
+      _stopPeriodicTimer();
+
       controller.clear();
 
       return;
@@ -328,6 +419,8 @@ class SupabaseAccessProfileRuntime
     if (!wasForeground) {
       unawaited(refresh());
     }
+
+    _syncPeriodicTimer();
   }
 
   Future<void> dispose() async {
@@ -341,8 +434,11 @@ class SupabaseAccessProfileRuntime
 
     _started = false;
 
+    _stopPeriodicTimer();
+
     if (_observerAttached) {
-      WidgetsBinding.instance.removeObserver(this);
+      WidgetsBinding.instance
+          .removeObserver(this);
 
       _observerAttached = false;
     }
