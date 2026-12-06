@@ -14,6 +14,9 @@ class SupabaseAccessProfileRuntime
   static const defaultPeriodicInterval =
       Duration(seconds: 60);
 
+  static const freshnessWatchdogInterval =
+      Duration(seconds: 1);
+
   factory SupabaseAccessProfileRuntime.create() {
     return SupabaseAccessProfileRuntime
         .withDependencies(
@@ -36,6 +39,9 @@ class SupabaseAccessProfileRuntime
               WidgetsBinding.instance.lifecycleState ==
                   AppLifecycleState.resumed,
       periodicInterval: defaultPeriodicInterval,
+      maxProfileAge:
+          AccessProfileController
+              .defaultMaxProfileAge,
     );
   }
 
@@ -51,6 +57,8 @@ class SupabaseAccessProfileRuntime
         fetchProfile,
     bool initiallyForeground = true,
     Duration? periodicInterval,
+    Duration? maxProfileAge,
+    DateTime Function()? clock,
   }) {
     if (periodicInterval != null &&
         periodicInterval.inMicroseconds <= 0) {
@@ -58,6 +66,15 @@ class SupabaseAccessProfileRuntime
         periodicInterval,
         'periodicInterval',
         'Interval must be positive.',
+      );
+    }
+
+    if (maxProfileAge != null &&
+        maxProfileAge.inMicroseconds <= 0) {
+      throw ArgumentError.value(
+        maxProfileAge,
+        'maxProfileAge',
+        'Profile age must be positive.',
       );
     }
 
@@ -69,6 +86,8 @@ class SupabaseAccessProfileRuntime
       fetchProfile,
       initiallyForeground,
       periodicInterval,
+      maxProfileAge,
+      clock ?? DateTime.now,
     );
   }
 
@@ -80,6 +99,8 @@ class SupabaseAccessProfileRuntime
     this._fetchProfile,
     this._foreground,
     this._periodicInterval,
+    this._maxProfileAge,
+    this._clock,
   );
 
   final Stream<AuthChangeEvent> _authEvents;
@@ -97,6 +118,10 @@ class SupabaseAccessProfileRuntime
 
   final Duration? _periodicInterval;
 
+  final Duration? _maxProfileAge;
+
+  final DateTime Function() _clock;
+
   final _signals =
       StreamController<AccessSessionSignal>
           .broadcast();
@@ -105,6 +130,8 @@ class SupabaseAccessProfileRuntime
       _authSubscription;
 
   Timer? _periodicTimer;
+
+  Timer? _freshnessWatchdog;
 
   bool _foreground;
 
@@ -129,6 +156,8 @@ class SupabaseAccessProfileRuntime
     identityProvider: _readIdentity,
     isRecoveryRestricted: _recoveryBlocked,
     fetchProfile: _fetchProfile,
+    maxProfileAge: _maxProfileAge,
+    clock: _clock,
   );
 
   late final AccessProfileSessionBinding
@@ -149,6 +178,9 @@ class SupabaseAccessProfileRuntime
 
   bool get isPeriodicCheckScheduled =>
       _periodicTimer?.isActive ?? false;
+
+  bool get isFreshnessWatchdogScheduled =>
+      _freshnessWatchdog?.isActive ?? false;
 
   bool get allowsProtectedContent =>
       _canRefresh &&
@@ -241,11 +273,20 @@ class SupabaseAccessProfileRuntime
   }
 
   void _syncPeriodicTimer() {
+    if (!_canRefresh) {
+      _stopPeriodicTimer();
+
+      return;
+    }
+
+    _syncFreshnessWatchdog();
+
     final interval = _periodicInterval;
 
-    if (interval == null ||
-        !_canRefresh) {
-      _stopPeriodicTimer();
+    if (interval == null) {
+      _periodicTimer?.cancel();
+
+      _periodicTimer = null;
 
       return;
     }
@@ -262,10 +303,59 @@ class SupabaseAccessProfileRuntime
     );
   }
 
+  void _syncFreshnessWatchdog() {
+    if (_maxProfileAge == null ||
+        !_canRefresh) {
+      _stopFreshnessWatchdog();
+
+      return;
+    }
+
+    if (isFreshnessWatchdogScheduled) {
+      return;
+    }
+
+    _freshnessWatchdog = Timer.periodic(
+      freshnessWatchdogInterval,
+      (_) {
+        _runFreshnessCheck();
+      },
+    );
+  }
+
+  void _stopFreshnessWatchdog() {
+    _freshnessWatchdog?.cancel();
+
+    _freshnessWatchdog = null;
+  }
+
   void _stopPeriodicTimer() {
     _periodicTimer?.cancel();
 
     _periodicTimer = null;
+
+    _stopFreshnessWatchdog();
+  }
+
+  void _runFreshnessCheck() {
+    if (!_canRefresh) {
+      _stopPeriodicTimer();
+
+      if (isStarted && _recoveryBlocked()) {
+        controller.invalidate(
+          error: AccessProfileError
+              .recoveryRestricted,
+        );
+      }
+
+      return;
+    }
+
+    if (controller.lastVerifiedAt == null) {
+      return;
+    }
+
+    controller.enforceProfileFreshness();
   }
 
   void _runPeriodicCheck() {
@@ -275,7 +365,13 @@ class SupabaseAccessProfileRuntime
       return;
     }
 
-    if (controller.isRequestInProgress) {
+    if (_maxProfileAge != null) {
+      _runFreshnessCheck();
+    }
+
+    if (!_canRefresh ||
+        controller.isRequestInProgress ||
+        !controller.allowsProtectedContent) {
       return;
     }
 
