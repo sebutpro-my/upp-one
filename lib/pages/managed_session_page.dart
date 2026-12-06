@@ -361,13 +361,7 @@ Future<void> _retryAccessProfile() async {
         runtime.isHealthy) {
       await runtime.refresh();
     } else {
-      _accessProfileRuntime = null;
-
-      if (runtime != null) {
-        await _disposeAccessProfileRuntime(
-          runtime,
-        );
-      }
+      _stopAccessProfileRuntime();
 
       if (!mounted ||
           _sessionEnded ||
