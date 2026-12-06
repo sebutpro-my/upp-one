@@ -125,9 +125,10 @@ SupabaseAccessProfileRuntime createRuntime() {
   }
 
   Future<void> open(
-    WidgetTester tester, {
-    bool isNewSession = true,
-  }) async {
+  WidgetTester tester, {
+  bool isNewSession = true,
+  bool withRuntime = true,
+}) async {
     tester.binding
         .handleAppLifecycleStateChanged(
       AppLifecycleState.resumed,
@@ -138,7 +139,8 @@ SupabaseAccessProfileRuntime createRuntime() {
         theme: AppTheme.light,
         home: ManagedSessionPage(
           isNewSession: isNewSession,
-          accessProfileRuntimeFactory: createRuntime,
+          accessProfileRuntimeFactory:
+              withRuntime ? createRuntime : null,
           sessionProvider: () =>
               exists ? session : null,
           sessionExists: () => exists,
@@ -728,6 +730,374 @@ testWidgets(
         );
       }
 
+      await fixture.close(tester);
+    }
+  },
+);
+testWidgets(
+  'Custom session without runtime cannot bypass access guard',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    try {
+      await fixture.open(
+        tester,
+        withRuntime: false,
+      );
+
+      expect(fixture.runtime, isNull);
+
+      expect(
+        fixture.profileFetchCalls,
+        0,
+      );
+
+      expect(
+        find.text(
+          'Akses Tidak Dapat Disahkan',
+        ),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+
+      expect(
+        find.byKey(
+          const Key('access_status_logout'),
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Retry without runtime remains fail closed',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    try {
+      await fixture.open(
+        tester,
+        withRuntime: false,
+      );
+
+      final retry = find.byKey(
+        const Key('access_status_retry'),
+      );
+
+      await tester.ensureVisible(retry);
+
+      await tester.tap(retry);
+
+      await fixture.flush(tester);
+
+      expect(fixture.runtime, isNull);
+
+      expect(
+        fixture.profileFetchCalls,
+        0,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+
+      expect(
+        find.text(
+          'Akses Tidak Dapat Disahkan',
+        ),
+        findsOneWidget,
+      );
+    } finally {
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Denied session can cancel logout safely',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    fixture.customProfileFetch = () async {
+      return const AccessProfileResult.denied(
+        error:
+            AccessProfileError.inactiveAccount,
+      );
+    };
+
+    try {
+      await fixture.open(tester);
+
+      final logout = find.byKey(
+        const Key('access_status_logout'),
+      );
+
+      await tester.ensureVisible(logout);
+
+      await tester.tap(logout);
+
+      await fixture.flush(tester);
+
+      final navigator = Navigator.of(
+        tester.element(
+          find.byType(ManagedSessionPage),
+        ),
+        rootNavigator: true,
+      );
+
+      expect(navigator.canPop(), isTrue);
+
+      navigator.pop(false);
+
+      await fixture.flush(tester);
+
+      expect(fixture.logoutCalls, 0);
+      expect(fixture.endedCalls, 0);
+      expect(fixture.exists, isTrue);
+
+      expect(
+        find.text('Akses Tidak Dibenarkan'),
+        findsOneWidget,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+    } finally {
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Manual logout overrides pending profile retry',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    final pending =
+        Completer<AccessProfileResult>();
+
+    fixture.customProfileFetch = () async {
+      return const AccessProfileResult.denied(
+        error:
+            AccessProfileError.inactiveAccount,
+      );
+    };
+
+    try {
+      await fixture.open(tester);
+
+      fixture.customProfileFetch =
+          () => pending.future;
+
+      final retry = find.byKey(
+        const Key('access_status_retry'),
+      );
+
+      await tester.ensureVisible(retry);
+
+      await tester.tap(retry);
+
+      await fixture.flush(tester);
+
+      expect(
+        find.text('Menyemak Akses'),
+        findsOneWidget,
+      );
+
+      final logout = find.byKey(
+        const Key('access_status_logout'),
+      );
+
+      await tester.ensureVisible(logout);
+
+      await tester.tap(logout);
+
+      await fixture.flush(tester);
+
+      final navigator = Navigator.of(
+        tester.element(
+          find.byType(ManagedSessionPage),
+        ),
+        rootNavigator: true,
+      );
+
+      expect(navigator.canPop(), isTrue);
+
+      navigator.pop(true);
+
+      await fixture.flush(tester);
+
+      expect(fixture.logoutCalls, 1);
+      expect(fixture.endedCalls, 1);
+      expect(fixture.exists, isFalse);
+
+      pending.complete(
+        fixture.readyProfile(),
+      );
+
+      await fixture.flush(tester);
+
+      expect(
+        fixture.runtime!.allowsProtectedContent,
+        isFalse,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+    } finally {
+      if (!pending.isCompleted) {
+        pending.complete(
+          fixture.readyProfile(),
+        );
+      }
+
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Failed manual logout cannot restore access',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    fixture.failLogout = true;
+
+    fixture.customProfileFetch = () async {
+      return const AccessProfileResult.denied(
+        error:
+            AccessProfileError.inactiveAccount,
+      );
+    };
+
+    try {
+      await fixture.open(tester);
+
+      final logout = find.byKey(
+        const Key('access_status_logout'),
+      );
+
+      await tester.ensureVisible(logout);
+
+      await tester.tap(logout);
+
+      await fixture.flush(tester);
+
+      final navigator = Navigator.of(
+        tester.element(
+          find.byType(ManagedSessionPage),
+        ),
+        rootNavigator: true,
+      );
+
+      expect(navigator.canPop(), isTrue);
+
+      navigator.pop(true);
+
+      await fixture.flush(tester);
+
+      expect(fixture.logoutCalls, 1);
+      expect(fixture.endedCalls, 0);
+      expect(fixture.exists, isTrue);
+
+      expect(
+        fixture.runtime!.allowsProtectedContent,
+        isFalse,
+      );
+
+      fixture.customProfileFetch = null;
+
+      await fixture.flush(tester);
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+
+      final record =
+          await SessionActivityStorage.read(
+        sessionId: sessionId,
+      );
+
+      expect(
+        record?.terminationPending,
+        isTrue,
+      );
+    } finally {
+      await fixture.close(tester);
+    }
+  },
+);
+
+testWidgets(
+  'Disposing managed page revokes runtime access',
+  (tester) async {
+    SharedPreferences.setMockInitialValues(
+      <String, Object>{},
+    );
+
+    final fixture = ManagedSessionFixture();
+
+    try {
+      await fixture.open(tester);
+
+      final runtime = fixture.runtime!;
+
+      expect(
+        runtime.allowsProtectedContent,
+        isTrue,
+      );
+
+      await tester.pumpWidget(
+        const SizedBox.shrink(),
+      );
+
+      await fixture.flush(tester);
+
+      expect(runtime.isStarted, isFalse);
+
+      expect(
+        runtime.allowsProtectedContent,
+        isFalse,
+      );
+
+      expect(
+        find.text('Log Masuk Berjaya'),
+        findsNothing,
+      );
+    } finally {
       await fixture.close(tester);
     }
   },
