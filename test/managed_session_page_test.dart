@@ -37,7 +37,9 @@ class ManagedSessionFixture {
 Duration? profilePeriodicInterval;
 
 Duration? profileMaxAge;
-    
+
+Stream<supabase.AuthChangeEvent>? profileAuthEvents; 
+
 final recoveryChanges = ChangeNotifier();
 
 SupabaseAccessProfileRuntime? runtime;
@@ -73,16 +75,17 @@ Future<AccessProfileResult> fetchProfile() async {
 SupabaseAccessProfileRuntime createRuntime() {
   final created =
       SupabaseAccessProfileRuntime.withDependencies(
-    authEvents: events.stream
-        .where(
-          (event) =>
-              event ==
-              SessionAuthSignal.signedOut,
-        )
-        .map(
-          (_) =>
-              supabase.AuthChangeEvent.signedOut,
-        ),
+    authEvents: profileAuthEvents ??
+        events.stream
+            .where(
+              (event) =>
+                  event ==
+                  SessionAuthSignal.signedOut,
+            )
+            .map(
+              (_) =>
+                  supabase.AuthChangeEvent.signedOut,
+            ),
     recoveryChanges: recoveryChanges,
     identityProvider: () {
       if (!exists) {
