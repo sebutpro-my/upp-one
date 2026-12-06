@@ -89,23 +89,35 @@ class PeriodicRuntimeFixture {
     await tester.pump();
   }
 
-  Future<void> dispose() async {
+  Future<void> dispose(
+    WidgetTester tester,
+  ) async {
     if (disposed) {
       return;
     }
 
     disposed = true;
 
-    await runtime.dispose();
+    final closing = runtime.dispose();
 
-    await authEvents.close();
+    await tester.pump();
+
+    await closing;
+
+    final streamClosing = authEvents.close();
+
+    await tester.pump();
+
+    await streamClosing;
 
     recovery.dispose();
-  }
+ }
 }
 
 void main() {
-  group('Periodic Access Profile Runtime', () {
+  group(
+    'Periodic Access Profile Runtime',
+    () {
     testWidgets(
       'Periodic timer revalidates after 60 seconds',
       (tester) async {
@@ -150,7 +162,7 @@ void main() {
 
           expect(fixture.fetchCalls, 3);
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
       },
     );
@@ -220,7 +232,7 @@ void main() {
             );
           }
 
-          await fixture.dispose();
+          await fixture.dispose(tester);
 
           await tester.pump();
         }
@@ -276,7 +288,7 @@ void main() {
             isFalse,
           );
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
       },
     );
@@ -342,7 +354,7 @@ void main() {
 
           expect(fixture.fetchCalls, 3);
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
       },
     );
@@ -388,7 +400,7 @@ void main() {
             isTrue,
           );
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
       },
     );
@@ -425,7 +437,7 @@ void main() {
 
           expect(fixture.fetchCalls, 1);
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
       },
     );
@@ -462,7 +474,7 @@ void main() {
 
           expect(fixture.fetchCalls, 1);
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
       },
     );
@@ -515,7 +527,7 @@ void main() {
             isTrue,
           );
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
       },
     );
@@ -560,7 +572,7 @@ void main() {
             isFalse,
           );
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
       },
     );
@@ -580,7 +592,7 @@ void main() {
             isTrue,
           );
 
-          await fixture.dispose();
+          await fixture.dispose(tester);
 
           expect(
             fixture.runtime
@@ -606,9 +618,13 @@ void main() {
             isFalse,
           );
         } finally {
-          await fixture.dispose();
+          await fixture.dispose(tester);
         }
-      },
+      }, 
     );
-  });
+  },
+    timeout: const Timeout(
+      Duration(seconds: 30),
+    ),
+  );
 }
