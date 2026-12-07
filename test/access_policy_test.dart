@@ -201,20 +201,52 @@ void main() {
       );
     });
 
-    test('Unassigned approval and restore actions are denied',
-        () {
+        test('Approval and restore follow approved matrix', () {
       for (final role in UserRole.values) {
-        final permissions =
-            RolePermissionMatrix.permissionsFor(role);
+        for (final module in AccessModule.values) {
+          final approvalAllowed =
+              (role == UserRole.unitHead &&
+                  {
+                    AccessModule.correspondence,
+                    AccessModule.documents,
+                    AccessModule.tasks,
+                    AccessModule.projects,
+                    AccessModule.finance,
+                    AccessModule.activities,
+                    AccessModule.reports,
+                  }.contains(module)) ||
+              (role == UserRole.management &&
+                  {
+                    AccessModule.correspondence,
+                    AccessModule.documents,
+                    AccessModule.projects,
+                    AccessModule.finance,
+                    AccessModule.activities,
+                    AccessModule.reports,
+                  }.contains(module));
 
-        expect(
-          permissions.any(
-            (p) =>
-                p.action == AccessAction.approve ||
-                p.action == AccessAction.restore,
-          ),
-          isFalse,
-        );
+          expect(
+            RolePermissionMatrix.allows(
+              role: role,
+              permission: UserPermission(
+                module: module,
+                action: AccessAction.approve,
+              ),
+            ),
+            approvalAllowed,
+          );
+
+          expect(
+            RolePermissionMatrix.allows(
+              role: role,
+              permission: UserPermission(
+                module: module,
+                action: AccessAction.restore,
+              ),
+            ),
+            isFalse,
+          );
+        }
       }
     });
 
@@ -398,7 +430,7 @@ void main() {
       );
     });
 
-    test('Unassigned permissions are denied', () {
+        test('Unassigned permissions are denied', () {
       final policy = createPolicy();
 
       final decision =
@@ -416,11 +448,19 @@ void main() {
           module: AccessModule.finance,
           action: AccessAction.update,
         ),
+        isTrue,
+      );
+
+      expect(
+        policy.allows(
+          module: AccessModule.finance,
+          action: AccessAction.approve,
+        ),
         isFalse,
       );
     });
 
-    test('Any permission succeeds when one is granted', () {
+       test('Any permission succeeds when one is granted', () {
       final policy = createPolicy();
 
       expect(
@@ -434,6 +474,17 @@ void main() {
       expect(
         policy.evaluateAny({
           financeUpdate,
+          accountManage,
+        }).isAllowed,
+        isTrue,
+      );
+
+      expect(
+        policy.evaluateAny({
+          const UserPermission(
+            module: AccessModule.finance,
+            action: AccessAction.approve,
+          ),
           accountManage,
         }).isDenied,
         isTrue,
@@ -478,7 +529,7 @@ void main() {
       );
     });
 
-    test('Assigned multiple roles combine permissions', () {
+        test('Assigned multiple roles combine permissions', () {
       final policy = createPolicy(
         roles: {
           UserRole.technicalOfficer,
@@ -490,13 +541,17 @@ void main() {
         policy.evaluateAll({
           projectUpdate,
           accountManage,
+          financeUpdate,
         }).isAllowed,
         isTrue,
       );
 
       expect(
-        policy.evaluate(financeUpdate).isDenied,
-        isTrue,
+        policy.allows(
+          module: AccessModule.finance,
+          action: AccessAction.approve,
+        ),
+        isFalse,
       );
     });
 
