@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import '../models/access_profile_result.dart';
+import '../models/permission_verification_result.dart';
+import '../models/user_access_profile.dart';
 import '../security/access_profile_parser.dart';
+import 'permission_verification_service.dart';
 import 'supabase_service.dart';
 import 'supabase_session_identity_service.dart';
 
@@ -33,6 +36,10 @@ class SupabaseAccessProfileService {
 
   static const Duration requestTimeout =
       Duration(seconds: 15);
+
+  // ==========================================
+  // CURRENT SESSION IDENTITY
+  // ==========================================
 
   static AccessSessionIdentity? currentIdentity() {
     if (!SupabaseService.isInitialized) {
@@ -72,6 +79,32 @@ class SupabaseAccessProfileService {
     );
   }
 
+  // ==========================================
+  // SHARED PROFILE DATA READER
+  // ==========================================
+
+  static Future<Object?> _readProfile({
+    required String userId,
+  }) async {
+    final data =
+        await SupabaseService.client
+            .from('user_access_profiles')
+            .select(
+              'user_id, status, '
+              'user_role_assignments(role_code)',
+            )
+            .eq('user_id', userId)
+            .maybeSingle();
+
+    return data;
+  }
+
+  // ==========================================
+  // EXISTING PRODUCTION PROFILE FETCH
+  //
+  // Preserved during staged integration.
+  // ==========================================
+
   static Future<AccessProfileResult> fetch() {
     return fetchWith(
       isServiceReady: () =>
@@ -83,33 +116,499 @@ class SupabaseAccessProfileService {
 
       identityProvider: currentIdentity,
 
-      readProfile: ({
-        required String userId,
-      }) async {
-        final data =
-            await SupabaseService.client
-                .from('user_access_profiles')
-                .select(
-                  'user_id, status, '
-                  'user_role_assignments(role_code)',
-                )
-                .eq('user_id', userId)
-                .maybeSingle();
-
-        return data;
-      },
+      readProfile: _readProfile,
     );
   }
 
-  static Future<AccessProfileResult> fetchWith({
-    required bool Function() isServiceReady,
+  // ==========================================
+  // VERIFIED PRODUCTION PROFILE FETCH
+  //
+  // Activation will be performed after
+  // integration tests have passed.
+  // ==========================================
+
+  static Future<AccessProfileResult>
+      fetchVerified({
+    Duration timeout = requestTimeout,
+  }) {
+    return fetchVerifiedWith(
+      isServiceReady: () =>
+          SupabaseService.isInitialized,
+
+      isRecoveryRestricted: () =>
+          SupabaseService.recoverySession
+              .blocksNormalAccess,
+
+      identityProvider: currentIdentity,
+
+      readProfile: _readProfile,
+
+      verifyPermissions: ({
+        required UserAccessProfile profile,
+
+        required AccessSessionIdentity
+            expectedIdentity,
+
+        required Duration timeout,
+      }) {
+        return PermissionVerificationService.verify(
+          profile: profile,
+
+          expectedIdentity: expectedIdentity,
+
+          timeout: timeout,
+        );
+      },
+
+      timeout: timeout,
+    );
+  }
+
+  // ==========================================
+  // VERIFIED PROFILE ORCHESTRATION
+  // ==========================================
+
+  static Future<AccessProfileResult>
+      fetchVerifiedWith({
+
+    required bool Function()
+        isServiceReady,
+
     required bool Function()
         isRecoveryRestricted,
+
     required AccessSessionIdentity? Function()
         identityProvider,
+
     required Future<Object?> Function({
       required String userId,
     }) readProfile,
+
+    required Future<PermissionVerificationResult>
+        Function({
+      required UserAccessProfile profile,
+
+      required AccessSessionIdentity
+          expectedIdentity,
+
+      required Duration timeout,
+    }) verifyPermissions,
+
+    Duration timeout = requestTimeout,
+
+  }) async {
+    final stopwatch = Stopwatch()..start();
+
+    try {
+      // ======================================
+      // STEP 1
+      // Validate total timeout.
+      // ======================================
+
+      if (timeout.inMicroseconds <= 0) {
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.timeout,
+        );
+      }
+
+      if (!isServiceReady()) {
+        return const AccessProfileResult.failed(
+          error:
+              AccessProfileError.serviceUnavailable,
+        );
+      }
+
+      if (isRecoveryRestricted()) {
+        return const AccessProfileResult.denied(
+          error:
+              AccessProfileError.recoveryRestricted,
+        );
+      }
+
+      // ======================================
+      // STEP 2
+      // Capture the original session identity.
+      // ======================================
+
+      final originalIdentity =
+          identityProvider();
+
+      if (originalIdentity == null ||
+          !originalIdentity.isValid) {
+        return const AccessProfileResult.denied(
+          error:
+              AccessProfileError.unauthenticated,
+        );
+      }
+
+      Duration remainingBudget() {
+        return timeout - stopwatch.elapsed;
+      }
+
+      AccessProfileResult? checkSession() {
+        if (!isServiceReady()) {
+          return const AccessProfileResult.failed(
+            error:
+                AccessProfileError.serviceUnavailable,
+          );
+        }
+
+        if (isRecoveryRestricted()) {
+          return const AccessProfileResult.denied(
+            error:
+                AccessProfileError.recoveryRestricted,
+          );
+        }
+
+        final currentIdentity =
+            identityProvider();
+
+        if (!originalIdentity.matches(
+          currentIdentity,
+        )) {
+          return const AccessProfileResult.denied(
+            error:
+                AccessProfileError.sessionChanged,
+          );
+        }
+
+        if (remainingBudget().inMicroseconds <= 0) {
+          return const AccessProfileResult.failed(
+            error: AccessProfileError.timeout,
+          );
+        }
+
+        return null;
+      }
+
+      AccessSessionIdentity?
+          restrictedIdentityProvider() {
+        final currentIdentity =
+            identityProvider();
+
+        if (!originalIdentity.matches(
+          currentIdentity,
+        )) {
+          return null;
+        }
+
+        return currentIdentity;
+      }
+
+      // ======================================
+      // STEP 3
+      // Read and parse the initial profile.
+      // ======================================
+
+      final beforeFirstRead = checkSession();
+
+      if (beforeFirstRead != null) {
+        return beforeFirstRead;
+      }
+
+      final firstBudget = remainingBudget();
+
+      if (firstBudget.inMicroseconds <= 0) {
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.timeout,
+        );
+      }
+
+      final initialResult = await fetchWith(
+        isServiceReady: isServiceReady,
+
+        isRecoveryRestricted:
+            isRecoveryRestricted,
+
+        identityProvider:
+            restrictedIdentityProvider,
+
+        readProfile: readProfile,
+
+        timeout: firstBudget,
+      ).timeout(firstBudget);
+
+      final afterFirstRead = checkSession();
+
+      if (afterFirstRead != null) {
+        return afterFirstRead;
+      }
+
+      if (!initialResult.isReady) {
+        return _validatedNonReadyResult(
+          initialResult,
+        );
+      }
+
+      final initialProfile =
+          initialResult.profile;
+
+      if (initialProfile == null ||
+          !initialProfile.matchesIdentity(
+            originalIdentity.userId,
+          )) {
+        return const AccessProfileResult.denied(
+          error:
+              AccessProfileError.identityMismatch,
+        );
+      }
+
+      if (!initialProfile.isEligibleForAccess) {
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.invalidData,
+        );
+      }
+
+      // ======================================
+      // STEP 4
+      // Verify server permission parity.
+      // ======================================
+
+      final verificationBudget =
+          remainingBudget();
+
+      if (verificationBudget.inMicroseconds <= 0) {
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.timeout,
+        );
+      }
+
+      final verification =
+          await verifyPermissions(
+        profile: initialProfile,
+
+        expectedIdentity: originalIdentity,
+
+        timeout: verificationBudget,
+      ).timeout(verificationBudget);
+
+      final afterVerification = checkSession();
+
+      if (afterVerification != null) {
+        return afterVerification;
+      }
+
+      if (!verification.isVerified) {
+        return _mapVerificationFailure(
+          verification,
+        );
+      }
+
+      // ======================================
+      // STEP 5
+      // Read the profile again to detect
+      // account or role changes.
+      // ======================================
+
+      final finalBudget = remainingBudget();
+
+      if (finalBudget.inMicroseconds <= 0) {
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.timeout,
+        );
+      }
+
+      final finalResult = await fetchWith(
+        isServiceReady: isServiceReady,
+
+        isRecoveryRestricted:
+            isRecoveryRestricted,
+
+        identityProvider:
+            restrictedIdentityProvider,
+
+        readProfile: readProfile,
+
+        timeout: finalBudget,
+      ).timeout(finalBudget);
+
+      final afterFinalRead = checkSession();
+
+      if (afterFinalRead != null) {
+        return afterFinalRead;
+      }
+
+      if (!finalResult.isReady) {
+        return _validatedNonReadyResult(
+          finalResult,
+        );
+      }
+
+      final finalProfile =
+          finalResult.profile;
+
+      if (finalProfile == null ||
+          !finalProfile.matchesIdentity(
+            originalIdentity.userId,
+          )) {
+        return const AccessProfileResult.denied(
+          error:
+              AccessProfileError.identityMismatch,
+        );
+      }
+
+      // ======================================
+      // STEP 6
+      // Require the same eligible profile.
+      // ======================================
+
+      if (!finalProfile.isEligibleForAccess ||
+          !_profilesMatch(
+            initialProfile,
+            finalProfile,
+          )) {
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.invalidData,
+        );
+      }
+
+      // ======================================
+      // STEP 7
+      // Final session and deadline check.
+      // ======================================
+
+      final finalFailure = checkSession();
+
+      if (finalFailure != null) {
+        return finalFailure;
+      }
+
+      // Only the fully verified profile
+      // may leave this orchestration as ready.
+
+      return finalResult;
+
+    } on TimeoutException {
+      return const AccessProfileResult.failed(
+        error: AccessProfileError.timeout,
+      );
+
+    } catch (_) {
+      return const AccessProfileResult.failed(
+        error: AccessProfileError.requestFailed,
+      );
+
+    } finally {
+      stopwatch.stop();
+    }
+  }
+
+  // ==========================================
+  // EXACT PROFILE COMPARISON
+  // ==========================================
+
+  static bool _profilesMatch(
+    UserAccessProfile first,
+    UserAccessProfile second,
+  ) {
+    return first.userId == second.userId &&
+        first.status == second.status &&
+        first.roles.length ==
+            second.roles.length &&
+        first.roles.containsAll(
+          second.roles,
+        );
+  }
+
+  // ==========================================
+  // NON-READY RESULT VALIDATION
+  // ==========================================
+
+  static AccessProfileResult
+      _validatedNonReadyResult(
+    AccessProfileResult result,
+  ) {
+    if (result.isDenied ||
+        result.hasError) {
+      return result;
+    }
+
+    return const AccessProfileResult.failed(
+      error: AccessProfileError.invalidData,
+    );
+  }
+
+  // ==========================================
+  // PERMISSION VERIFICATION FAILURE MAPPING
+  // ==========================================
+
+  static AccessProfileResult
+      _mapVerificationFailure(
+    PermissionVerificationResult result,
+  ) {
+    switch (result.error) {
+      case PermissionVerificationError
+            .recoveryRestricted:
+        return const AccessProfileResult.denied(
+          error:
+              AccessProfileError.recoveryRestricted,
+        );
+
+      case PermissionVerificationError
+            .unauthenticated:
+        return const AccessProfileResult.denied(
+          error:
+              AccessProfileError.unauthenticated,
+        );
+
+      case PermissionVerificationError
+            .sessionChanged:
+        return const AccessProfileResult.denied(
+          error:
+              AccessProfileError.sessionChanged,
+        );
+
+      case PermissionVerificationError
+            .serviceUnavailable:
+        return const AccessProfileResult.failed(
+          error:
+              AccessProfileError.serviceUnavailable,
+        );
+
+      case PermissionVerificationError.timeout:
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.timeout,
+        );
+
+      case PermissionVerificationError
+            .requestFailed:
+        return const AccessProfileResult.failed(
+          error:
+              AccessProfileError.requestFailed,
+        );
+
+      case PermissionVerificationError
+            .accountNotEligible:
+      case PermissionVerificationError
+            .parityMismatch:
+      case PermissionVerificationError
+            .invalidResponse:
+      case null:
+        return const AccessProfileResult.failed(
+          error: AccessProfileError.invalidData,
+        );
+    }
+  }
+
+  // ==========================================
+  // EXISTING DEPENDENCY-INJECTED PROFILE FETCH
+  //
+  // Original behavior preserved.
+  // ==========================================
+
+  static Future<AccessProfileResult> fetchWith({
+    required bool Function() isServiceReady,
+
+    required bool Function()
+        isRecoveryRestricted,
+
+    required AccessSessionIdentity? Function()
+        identityProvider,
+
+    required Future<Object?> Function({
+      required String userId,
+    }) readProfile,
+
     Duration timeout = requestTimeout,
   }) async {
     try {
@@ -171,6 +670,7 @@ class SupabaseAccessProfileService {
       return AccessProfileParser.parse(
         expectedUserId:
             originalIdentity.userId,
+
         data: data,
       );
     } on TimeoutException {
