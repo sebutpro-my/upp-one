@@ -51,7 +51,8 @@ jobs:
           flutter build web --release \
             --base-href /upp-one/ \
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
-            --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define="UPP_SESSION_DIAGNOSTICS=true"
 
       - name: Prepare GitHub Pages
         uses: actions/configure-pages@v5
