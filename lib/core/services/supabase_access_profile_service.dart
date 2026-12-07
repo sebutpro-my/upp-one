@@ -99,34 +99,23 @@ class SupabaseAccessProfileService {
     return data;
   }
 
-  // ==========================================
-  // EXISTING PRODUCTION PROFILE FETCH
+    // ==========================================
+  // PRODUCTION VERIFIED PROFILE FETCH
   //
-  // Preserved during staged integration.
+  // Permission parity is mandatory.
+  // No fallback to unverified profile fetch.
   // ==========================================
 
   static Future<AccessProfileResult> fetch() {
-    return fetchWith(
-      isServiceReady: () =>
-          SupabaseService.isInitialized,
-
-      isRecoveryRestricted: () =>
-          SupabaseService.recoverySession
-              .blocksNormalAccess,
-
-      identityProvider: currentIdentity,
-
-      readProfile: _readProfile,
-    );
+    return fetchVerified();
   }
-
+  
   // ==========================================
   // VERIFIED PRODUCTION PROFILE FETCH
   //
-  // Activation will be performed after
-  // integration tests have passed.
+  // Active production verification path.
   // ==========================================
-
+  
   static Future<AccessProfileResult>
       fetchVerified({
     Duration timeout = requestTimeout,
