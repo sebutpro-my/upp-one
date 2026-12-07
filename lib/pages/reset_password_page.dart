@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../core/utils/password_policy.dart';
+import '../core/services/supabase_session_diagnostic_service.dart';
 
 class ResetPasswordPage extends StatefulWidget {
   final Future<bool> Function({
@@ -40,7 +43,26 @@ class _ResetPasswordPageState
 
   bool _isCompleted = false;
 
-  String? _errorMessage;
+    String? _errorMessage;
+
+  static const bool _diagnosticEnabled =
+      bool.fromEnvironment(
+    'UPP_SESSION_DIAGNOSTICS',
+    defaultValue: false,
+  );
+
+  String? _diagnosticOutput;
+
+  void _captureDiagnostics() {
+    final result =
+        SupabaseSessionDiagnosticService.capture();
+
+    setState(() {
+      _diagnosticOutput =
+          const JsonEncoder.withIndent('  ')
+              .convert(result);
+    });
+  }
 
   void _onInputChanged(String value) {
     setState(() {
@@ -140,6 +162,83 @@ class _ResetPasswordPageState
     );
   }
 
+  Widget _buildSessionDiagnostics() {
+    return Card(
+      key: const Key('session_diagnostic_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment:
+              CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'H-E5B Session Diagnostics',
+              style: Theme.of(context)
+                  .textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Diagnostik sementara pembangunan. '
+              'Tiada token atau ID sebenar '
+              'dipaparkan.',
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key(
+                'capture_session_diagnostics',
+              ),
+              onPressed: _isSubmitting
+                  ? null
+                  : _captureDiagnostics,
+              icon: const Icon(
+                Icons.security_outlined,
+              ),
+              label: const Text(
+                'Semak Sesi Recovery',
+              ),
+            ),
+            if (_diagnosticOutput != null) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                _diagnosticOutput!,
+                key: const Key(
+                  'session_diagnostic_output',
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(
+                      text: _diagnosticOutput!,
+                    ),
+                  );
+
+                  if (!mounted) {
+                    return;
+                  }
+
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Diagnostik disalin.',
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.copy),
+                label: const Text(
+                  'Salin Keputusan',
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+  
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -452,6 +551,12 @@ class _ResetPasswordPageState
                       ),
                     ),
                   ),
+                  if (_diagnosticEnabled &&
+                      !_isCompleted) ...[
+                    const SizedBox(height: 24),
+                    _buildSessionDiagnostics(),
+                  ],
+
                   const SizedBox(height: 24),
                   const Text('UPP ONE | V1.0'),
                 ],
