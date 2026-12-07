@@ -2,11 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/services/'
-    'supabase_access_profile_service.dart';
-
-import '../lib/core/services/'
-    'supabase_permission_service.dart';
+import 'package:upp_one/core/services/supabase_access_profile_service.dart';
+import 'package:upp_one/core/services/supabase_permission_service.dart';
 
 const originalIdentity = AccessSessionIdentity(
   userId: 'user-001',
