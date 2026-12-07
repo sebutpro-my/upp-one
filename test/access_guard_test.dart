@@ -249,7 +249,10 @@ void main() {
               profile: profile,
             ),
             requiredPermission:
-                financePermission,
+                const UserPermission(
+              module: AccessModule.finance,
+              action: AccessAction.approve,
+            ),
           ),
         );
 
