@@ -310,6 +310,14 @@ void main() {
           module: AccessModule.finance,
           action: AccessAction.update,
         ),
+        isTrue,
+      );
+
+      expect(
+        policy.allows(
+          module: AccessModule.finance,
+          action: AccessAction.approve,
+        ),
         isFalse,
       );
     });
