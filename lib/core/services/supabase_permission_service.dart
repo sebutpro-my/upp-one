@@ -29,6 +29,7 @@ class SupabasePermissionService {
 
   static Future<List<Map<String, Object?>>> fetch({
     required AccessSessionIdentity expectedIdentity,
+    Duration timeout = requestTimeout,
   }) {
     return fetchWith(
       expectedIdentity: expectedIdentity,
@@ -53,6 +54,7 @@ class SupabasePermissionService {
 
         return data;
       },
+      timeout: timeout,
     );
   }
 
