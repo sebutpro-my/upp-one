@@ -13,6 +13,7 @@ class AuthenticationSuccessPage extends StatelessWidget {
   final String logoutLabel;
   final bool isEndingSession;
   final String? errorMessage;
+  final VoidCallback? onOpenStaff;
 
   const AuthenticationSuccessPage({
     super.key,
@@ -22,6 +23,7 @@ class AuthenticationSuccessPage extends StatelessWidget {
     this.logoutLabel = 'Tamatkan Sesi Ujian',
     this.isEndingSession = false,
     this.errorMessage,
+    this.onOpenStaff,
   });
 
   @override
@@ -63,6 +65,15 @@ class AuthenticationSuccessPage extends StatelessWidget {
 
                   const SizedBox(height: 12),
 
+                  if (onOpenStaff != null) ...[
+                    AppButton(
+                      key: const Key('open_staff_directory'),
+                      label: 'Pengurusan Kakitangan',
+                      icon: Icons.people_outline,
+                      onPressed: onOpenStaff,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   _buildDevelopmentNotice(
                     isDark,
                   ),

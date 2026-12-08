@@ -26,6 +26,7 @@ import '../widgets/session_guard.dart';
 import '../widgets/logout_confirmation_dialog.dart';
 import '../widgets/session_lifecycle_observer.dart';
 import 'authentication_success_page.dart';
+import 'staff_management_page.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -87,6 +88,7 @@ class _ManagedSessionPageState
     _accessProfileRuntime;
 
   bool _accessRetrying = false;
+  bool _staffOpen = false;
   
   bool _accessTerminationStarted = false;
 
@@ -811,7 +813,7 @@ final processing = _busy ||
   }
 
   Widget _buildAccessGuard(
-  Widget child,
+  Widget Function(bool canView, bool canManage, bool canUpdate) contentBuilder,
 ) {
   final runtime = _accessProfileRuntime;
 
@@ -884,7 +886,11 @@ final processing = _busy ||
         ),
         loadingContent: statusPage,
         blockedContent: statusPage,
-        child: child,
+        child: contentBuilder(
+          controller.policy.allows(module: AccessModule.accounts, action: AccessAction.view),
+          controller.policy.allows(module: AccessModule.accounts, action: AccessAction.manage),
+          controller.policy.allows(module: AccessModule.accounts, action: AccessAction.update),
+        ),
       );
     },
   );
@@ -938,7 +944,16 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              AuthenticationSuccessPage(
+              (canView, canManage, canUpdate) => _staffOpen && canView
+                ? StaffManagementPage(
+                    key: ValueKey('staff-$canManage-$canUpdate'),
+                    canManage: canManage,
+                    canUpdate: canUpdate && canManage,
+                    onBack: () => setState(() => _staffOpen = false),
+                  )
+                : AuthenticationSuccessPage(
+                onOpenStaff: canView && !_usesCustomSession
+                    ? () => setState(() => _staffOpen = true) : null,
                 email: session?.email ?? '',
                 logoutLabel: 'Log Keluar',
                 onToggleTheme:
