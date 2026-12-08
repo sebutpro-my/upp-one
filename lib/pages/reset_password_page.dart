@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../core/utils/password_policy.dart';
 import '../core/services/supabase_session_diagnostic_service.dart';
+import '../core/services/supabase_service.dart';
 
 class ResetPasswordPage extends StatefulWidget {
   final Future<bool> Function({
@@ -64,6 +65,52 @@ class _ResetPasswordPageState
     });
   }
 
+    bool _isDiagnosticRefreshing = false;
+
+  Future<void> _refreshDiagnosticSession() async {
+    if (!_diagnosticEnabled ||
+        _isDiagnosticRefreshing ||
+        _isSubmitting ||
+        _isCompleted) {
+      return;
+    }
+
+    if (!SupabaseService.recoverySession
+        .allowsPasswordUpdate) {
+      return;
+    }
+
+    setState(() {
+      _isDiagnosticRefreshing = true;
+    });
+
+    try {
+      await SupabaseService.client.auth
+          .refreshSession();
+
+      if (!mounted) {
+        return;
+      }
+
+      _captureDiagnostics();
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _diagnosticOutput =
+            'Diagnostic refresh failed.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDiagnosticRefreshing = false;
+        });
+      }
+    }
+  }
+  
   void _onInputChanged(String value) {
     setState(() {
       _errorMessage = null;
@@ -195,6 +242,29 @@ class _ResetPasswordPageState
               ),
               label: const Text(
                 'Semak Sesi Recovery',
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            OutlinedButton.icon(
+              key: const Key(
+                'refresh_session_diagnostics',
+              ),
+              onPressed:
+                  _isSubmitting ||
+                  _isDiagnosticRefreshing ||
+                  _isCompleted
+                      ? null
+                      : () {
+                          unawaited(
+                            _refreshDiagnosticSession(),
+                          );
+                        },
+              icon: const Icon(Icons.refresh),
+              label: Text(
+                _isDiagnosticRefreshing
+                    ? 'Sedang menyemak...'
+                    : 'Uji Token Refresh',
               ),
             ),
             if (_diagnosticOutput != null) ...[
