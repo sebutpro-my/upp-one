@@ -621,8 +621,7 @@ class _ResetPasswordPageState
                       ),
                     ),
                   ),
-                  if (_diagnosticEnabled &&
-                      !_isCompleted) ...[
+                  if (_diagnosticEnabled) ...[
                     const SizedBox(height: 24),
                     _buildSessionDiagnostics(),
                   ],
