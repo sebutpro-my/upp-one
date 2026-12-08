@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/app_theme_storage.dart';
 import 'core/models/supabase_startup_result.dart';
 import 'core/controllers/supabase_startup_controller.dart';
+import 'core/services/supabase_service.dart';
 import 'widgets/app_logo.dart';
 import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
@@ -16,6 +17,7 @@ import 'pages/app_startup_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SupabaseService.captureStartupUri(Uri.base);
 
   runApp(
     const MyApp(
@@ -138,6 +140,7 @@ class _MyAppState extends State<MyApp> {
 
     return MaterialApp(
       title: 'UPP ONE',
+      initialRoute: SupabaseService.invitationLaunch ? '/' : null,
       debugShowCheckedModeBanner: false,
       themeMode:
           _isDarkMode ? ThemeMode.dark : ThemeMode.light,

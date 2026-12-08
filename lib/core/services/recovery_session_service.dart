@@ -32,6 +32,10 @@ class RecoverySessionService extends ChangeNotifier {
 
   String? _errorMessage;
   String? _pendingRecoveryToken;
+
+  bool _isInvitation = false;
+
+  bool get isInvitation => _isInvitation;
   
   bool get blocksNormalAccess =>
       !_isReady ||
@@ -112,6 +116,8 @@ class RecoverySessionService extends ChangeNotifier {
     final link = RecoveryLinkParser.parse(
       startupUri,
     );
+
+    _isInvitation = link.isInvitation;
 
     _guard.inspectStartupUri(startupUri);
 
@@ -255,7 +261,7 @@ class RecoverySessionService extends ChangeNotifier {
       final response =
           await client.auth.verifyOTP(
         tokenHash: tokenHash,
-        type: OtpType.recovery,
+        type: _isInvitation ? OtpType.invite : OtpType.recovery,
       );
 
       if (generation != _generation) {
@@ -290,11 +296,13 @@ class RecoverySessionService extends ChangeNotifier {
       if (generation == _generation) {
         _guard.block();
 
-        _errorMessage =
-            'Pautan pemulihan tidak sah, '
-            'telah digunakan atau tidak '
-            'dapat disahkan. Sila dapatkan '
-            'pautan pemulihan baharu.';
+        _errorMessage = _isInvitation
+            ? 'Pautan jemputan tidak sah, telah digunakan atau '
+                'tidak dapat disahkan. Hubungi pentadbir.'
+            : 'Pautan pemulihan tidak sah, '
+                'telah digunakan atau tidak '
+                'dapat disahkan. Sila dapatkan '
+                'pautan pemulihan baharu.';
       }
     } finally {
      _isPersisting = false;
@@ -506,6 +514,7 @@ class RecoverySessionService extends ChangeNotifier {
       _controller?.dispose();
 
       _controller = null;
+      _isInvitation = false;
 
       return true;
     } catch (_) {

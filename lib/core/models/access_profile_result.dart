@@ -30,10 +30,13 @@ class AccessProfileResult {
 
   final UserAccessProfile? profile;
 
+  final bool isPendingActivation;
+
   const AccessProfileResult._({
     required this.status,
     this.error = AccessProfileError.none,
     this.profile,
+    this.isPendingActivation = false,
   });
 
   const AccessProfileResult.idle()
@@ -63,9 +66,11 @@ class AccessProfileResult {
 
   const AccessProfileResult.denied({
     required AccessProfileError error,
+    bool isPendingActivation = false,
   }) : this._(
           status: AccessProfileStatus.denied,
           error: error,
+          isPendingActivation: isPendingActivation,
         );
 
   const AccessProfileResult.failed({
@@ -115,6 +120,10 @@ class AccessProfileResult {
             'tidak sepadan.';
 
       case AccessProfileError.inactiveAccount:
+        if (isPendingActivation) {
+          return 'Akaun anda sedang menunggu pengaktifan oleh pentadbir. '
+              'Akses dashboard belum dibenarkan.';
+        }
         return 'Akaun anda tidak aktif. '
             'Hubungi pentadbir.';
 

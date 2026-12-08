@@ -79,6 +79,7 @@ class _RecoverySessionPageState
             key: const Key(
               'recovery_verified_reset_page',
             ),
+            isInvitation: service.isInvitation,
             onUpdatePassword:
                 controller.updatePassword,
             onReturnToLogin: () {
@@ -96,15 +97,22 @@ class _RecoverySessionPageState
         final theme = Theme.of(context);
 
         final message = completed
-            ? 'Kata laluan berjaya dikemas kini. '
-                'Sila Log Masuk semula.'
+            ? (service.isInvitation
+                ? 'Kata laluan berjaya ditetapkan. Sila log masuk '
+                    'menggunakan kata laluan baharu untuk melengkapkan '
+                    'onboarding sebelum pengaktifan.'
+                : 'Kata laluan berjaya dikemas kini. '
+                    'Sila Log Masuk semula.')
             : service.errorMessage ??
                 (controller?.result.hasError == true
                     ? controller!.result.message
-                    : 'Sesi pemulihan belum dapat '
-                        'disahkan. Sila tamatkan '
-                        'sesi atau dapatkan '
-                        'pautan pemulihan baharu.');
+                    : service.isInvitation
+                        ? 'Sesi jemputan belum dapat disahkan. '
+                            'Sila tamatkan sesi atau hubungi pentadbir.'
+                        : 'Sesi pemulihan belum dapat '
+                            'disahkan. Sila tamatkan '
+                            'sesi atau dapatkan '
+                            'pautan pemulihan baharu.');
 
         return Scaffold(
           key: const Key(
@@ -156,8 +164,12 @@ class _RecoverySessionPageState
                             completed
                                 ? 'Kata Laluan Dikemas Kini'
                                 : processing
-                                    ? 'Menyemak Sesi Pemulihan'
-                                    : 'Sesi Pemulihan Disekat',
+                                    ? (service.isInvitation
+                                        ? 'Menyemak Sesi Jemputan'
+                                        : 'Menyemak Sesi Pemulihan')
+                                    : (service.isInvitation
+                                        ? 'Sesi Jemputan Disekat'
+                                        : 'Sesi Pemulihan Disekat'),
                             textAlign:
                                 TextAlign.center,
                             style: theme.textTheme

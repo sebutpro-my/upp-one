@@ -45,6 +45,9 @@ class AccessStatusPage extends StatelessWidget {
       return 'Akses Tidak Dapat Disahkan';
     }
 
+    if (result.isPendingActivation) {
+      return 'Menunggu Pengaktifan';
+    }
     return 'Akses Tidak Dibenarkan';
   }
 
@@ -78,6 +81,9 @@ class AccessStatusPage extends StatelessWidget {
       return Icons.error_outline;
     }
 
+    if (result.isPendingActivation) {
+      return Icons.access_time;
+    }
     return Icons.lock_outline;
   }
 

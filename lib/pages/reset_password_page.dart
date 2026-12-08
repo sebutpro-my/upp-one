@@ -10,11 +10,13 @@ class ResetPasswordPage extends StatefulWidget {
   }) onUpdatePassword;
 
   final VoidCallback onReturnToLogin;
+  final bool isInvitation;
 
   const ResetPasswordPage({
     super.key,
     required this.onUpdatePassword,
     required this.onReturnToLogin,
+    this.isInvitation = false,
   });
 
   @override
@@ -89,10 +91,12 @@ class _ResetPasswordPageState
       _isCompleted = updated;
 
       if (!updated) {
-        _errorMessage =
-            'Kata laluan tidak dapat dikemas kini. '
-            'Sila cuba semula atau dapatkan '
-            'pautan pemulihan baharu.';
+        _errorMessage = widget.isInvitation
+            ? 'Kata laluan tidak dapat ditetapkan. Sila cuba semula '
+                'atau hubungi pentadbir untuk jemputan baharu.'
+            : 'Kata laluan tidak dapat dikemas kini. '
+                'Sila cuba semula atau dapatkan '
+                'pautan pemulihan baharu.';
       }
     });
   }
@@ -196,7 +200,9 @@ class _ResetPasswordPageState
                             Text(
                               _isCompleted
                                   ? 'Kata Laluan Dikemas Kini'
-                                  : 'Tetapkan Kata Laluan Baharu',
+                                  : widget.isInvitation
+                                      ? 'Pendaftaran Kakitangan'
+                                      : 'Tetapkan Kata Laluan Baharu',
                               textAlign:
                                   TextAlign.center,
                               style: theme.textTheme
@@ -216,11 +222,14 @@ class _ResetPasswordPageState
                                     TextAlign.center,
                               )
                             else ...[
-                              const Text(
-                                'Sila tetapkan kata laluan '
-                                'baharu yang memenuhi '
-                                'polisi keselamatan '
-                                'UPP ONE.',
+                              Text(
+                                widget.isInvitation
+                                    ? 'Selamat datang ke UPP ONE. Tetapkan kata '
+                                        'laluan akaun anda mengikut polisi keselamatan.'
+                                    : 'Sila tetapkan kata laluan '
+                                        'baharu yang memenuhi '
+                                        'polisi keselamatan '
+                                        'UPP ONE.',
                                 textAlign:
                                     TextAlign.center,
                               ),

@@ -59,8 +59,9 @@ class AccessProfileParser {
     }
 
     if (status != UserAccessStatus.active) {
-      return const AccessProfileResult.denied(
+      return AccessProfileResult.denied(
         error: AccessProfileError.inactiveAccount,
+        isPendingActivation: status == UserAccessStatus.pending,
       );
     }
 

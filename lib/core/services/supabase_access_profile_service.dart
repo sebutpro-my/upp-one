@@ -86,8 +86,9 @@ class SupabaseAccessProfileService {
   static Future<Object?> _readProfile({
     required String userId,
   }) async {
-    final data =
-        await SupabaseService.client
+    final expectedIdentity = currentIdentity();
+    final client = SupabaseService.client;
+    final data = await client
             .from('user_access_profiles')
             .select(
               'user_id, status, '
@@ -95,6 +96,24 @@ class SupabaseAccessProfileService {
             )
             .eq('user_id', userId)
             .maybeSingle();
+
+    if (data != null && data['user_id'] == userId &&
+        data['status'] == 'pending') {
+      // Only the real database path records onboarding. The RPC itself
+      // verifies the caller's live password session and staff eligibility.
+      if (expectedIdentity == null || expectedIdentity.userId != userId ||
+          !expectedIdentity.matches(currentIdentity()) ||
+          SupabaseService.recoverySession.blocksNormalAccess) {
+        throw StateError('Onboarding session changed.');
+      }
+      final recorded = await client.rpc('record_staff_onboarding')
+          .timeout(requestTimeout);
+      if (recorded != true ||
+          !expectedIdentity.matches(currentIdentity()) ||
+          SupabaseService.recoverySession.blocksNormalAccess) {
+        throw StateError('Onboarding could not be confirmed.');
+      }
+    }
 
     return data;
   }

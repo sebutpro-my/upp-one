@@ -62,6 +62,9 @@ class RecoverySessionGuard {
         parameters['recovery']?.toLowerCase();
 
     return type == 'recovery' ||
+        type == 'invite' ||
+        parameters.containsKey('invitation') ||
+        parameters.containsKey('invitation_token') ||
         recovery == 'true' ||
         recovery == '1' ||
         parameters.containsKey('code') ||
