@@ -110,6 +110,56 @@ class _ResetPasswordPageState
       }
     }
   }
+
+    bool _isApiTesting = false;
+
+  Future<void> _testApiIsolation() async {
+    if (!_diagnosticEnabled ||
+        _isApiTesting ||
+        _isDiagnosticRefreshing ||
+        _isSubmitting ||
+        _isCompleted) {
+      return;
+    }
+
+    if (!SupabaseService.recoverySession
+        .allowsPasswordUpdate) {
+      return;
+    }
+
+    setState(() {
+      _isApiTesting = true;
+    });
+
+    try {
+      final result =
+          await SupabaseSessionDiagnosticService
+              .captureApiIsolation();
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _diagnosticOutput =
+            const JsonEncoder.withIndent('  ')
+                .convert(result);
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _diagnosticOutput =
+              'API isolation diagnostic failed.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isApiTesting = false;
+        });
+      }
+    }
+  }
   
   void _onInputChanged(String value) {
     setState(() {
@@ -265,6 +315,32 @@ class _ResetPasswordPageState
                 _isDiagnosticRefreshing
                     ? 'Sedang menyemak...'
                     : 'Uji Token Refresh',
+              ),
+            ),
+                        const SizedBox(height: 8),
+
+            OutlinedButton.icon(
+              key: const Key(
+                'test_api_isolation',
+              ),
+              onPressed:
+                  _isSubmitting ||
+                  _isDiagnosticRefreshing ||
+                  _isApiTesting ||
+                  _isCompleted
+                      ? null
+                      : () {
+                          unawaited(
+                            _testApiIsolation(),
+                          );
+                        },
+              icon: const Icon(
+                Icons.security_outlined,
+              ),
+              label: Text(
+                _isApiTesting
+                    ? 'Sedang menguji API...'
+                    : 'Uji Pengasingan API',
               ),
             ),
             if (_diagnosticOutput != null) ...[
