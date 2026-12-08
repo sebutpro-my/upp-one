@@ -9,7 +9,6 @@ import 'recovery_link_parser.dart';
 import 'recovery_url_cleanup.dart';
 import 'recovery_restriction_storage.dart';
 import 'supabase_session_identity_service.dart';
-import 'supabase_session_diagnostic_service.dart';
 import 'supabase_sign_out_service.dart';
 
 class RecoverySessionService extends ChangeNotifier {
@@ -173,23 +172,11 @@ class RecoverySessionService extends ChangeNotifier {
       await _verifyRecoveryToken(token);
     }
 
-        _isReady = true;
-
-    const diagnosticEnabled = bool.fromEnvironment(
-      'UPP_SESSION_DIAGNOSTICS',
-      defaultValue: false,
-    );
-
-    if (diagnosticEnabled) {
-      debugPrint(
-        'UPP ONE H-E5B: '
-        '${SupabaseSessionDiagnosticService.capture()}',
-      );
-    }
+          _isReady = true;
 
     notifyListeners();
   }
-
+  
   void _onAuthChanged(AuthState state) {
     if (state.event ==
         AuthChangeEvent.passwordRecovery) {
