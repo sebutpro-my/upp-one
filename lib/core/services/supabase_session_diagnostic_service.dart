@@ -150,6 +150,86 @@ class SupabaseSessionDiagnosticService {
     }
   }
 
+    static Future<Map<String, dynamic>>
+      captureApiIsolation() async {
+    const tables = <String>[
+      'access_roles',
+      'user_access_profiles',
+      'user_role_assignments',
+      'access_permissions',
+      'role_permission_assignments',
+    ];
+
+    final result = <String, dynamic>{
+      'diagnostic': 'H-E5C-3',
+      'session_before': capture(),
+      'session_unchanged': false,
+      'tables': <String, dynamic>{},
+      'status': 'unavailable',
+    };
+
+    if (!SupabaseService.isInitialized) {
+      return result;
+    }
+
+    final client = SupabaseService.client;
+
+    final initialSessionId =
+        SupabaseSessionIdentityService
+            .currentSessionId;
+
+    if (initialSessionId == null) {
+      return result;
+    }
+
+    final results =
+        result['tables'] as Map<String, dynamic>;
+
+    for (final table in tables) {
+      try {
+        if (SupabaseSessionIdentityService
+                .currentSessionId !=
+            initialSessionId) {
+          result['status'] = 'session_changed';
+
+          return result;
+        }
+
+        final rows = await client
+            .from(table)
+            .select()
+            .limit(1)
+            .timeout(
+              const Duration(seconds: 15),
+            );
+
+        results[table] = <String, dynamic>{
+          'request_completed': true,
+          'rows_visible': rows.isNotEmpty,
+        };
+      } catch (_) {
+        results[table] = <String, dynamic>{
+          'request_completed': false,
+          'rows_visible': null,
+        };
+      }
+    }
+
+    result['session_unchanged'] =
+        SupabaseSessionIdentityService
+                .currentSessionId ==
+            initialSessionId;
+
+    result['session_after'] = capture();
+
+    result['status'] =
+        result['session_unchanged'] == true
+            ? 'captured'
+            : 'session_changed';
+
+    return result;
+  }
+  
   static String? _formatTimestamp(
     dynamic value,
   ) {
