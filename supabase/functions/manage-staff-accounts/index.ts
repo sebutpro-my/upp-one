@@ -1,74 +1,558 @@
-import json, urllib.request, urllib.error, getpass, base64, uuid
-BASE = "https://cygghggbaeeasvdwpplf.supabase.co"
-ENDPOINT = BASE + "/functions/v1/manage-staff-accounts"
-RID = "45e0cc28-1306-4077-9703-ab36d20c396e"
-def post(url, body, headers):
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            return r.status, json.loads(r.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        try: return e.code, json.loads(e.read())
-        except Exception: return e.code, {}
-def main():
-    key = getpass.getpass("Publishable / anon key: ").strip()
-    if not key.startswith("sb_publishable_"):
-        try:
-            p = key.split(".")[1]
-            assert json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4))).get("role") == "anon"
-        except Exception:
-            print("STOP: Use publishable or anon key only."); return
-    email = input("Administrator email: ").strip()
-    password = getpass.getpass("Administrator password: ")
-    st, data = post(BASE + "/auth/v1/token?grant_type=password", {"email":email,"password":password}, {"apikey":key,"Content-Type":"application/json"})
-    del password
-    if st != 200 or not data.get("access_token"):
-        print("LOGIN FAILED", st); return
-    headers = {"apikey":key,"Authorization":"Bearer " + data["access_token"],"Content-Type":"application/json"}
-    del data
-    try:
-        st, d = post(ENDPOINT, {"operation":"check_access"}, headers)
-        if not (st == 200 and d.get("code") == "AUTHORIZED" and d.get("version") == "1.5B-ONBOARDING-PILOT-R2" and d.get("account_mutations_enabled") is False and d.get("pilot_enabled") is True and d.get("pilot_request_id") == RID):
-            print("STOP: Pilot configuration not confirmed."); return
-        print("PILOT SAFETY GATE: PASS")
-        st, d = post(ENDPOINT,{"operation":"registration_status","request_id":str(uuid.uuid4())},headers)
-        if st != 403 or d.get("code") != "REGISTRATION_DISABLED":
-            print("STOP: Outside pilot request not blocked."); return
-        print("OUTSIDE PILOT REQUEST: BLOCKED")
-        target = input("Pilot email (same as UPP_ONE_PILOT_EMAIL): ").strip().lower()
-        if target == email.lower():
-            print("STOP: Use a different email from administrator."); return
-        body = {"operation":"validate_registration","request_id":RID,"login_email":target,"role_code":"technical_officer","profile":{"full_name":"UPP ONE Test Staff","display_name":"Test Staff","position_code":"pj"}}
-        st,d = post(ENDPOINT,body,headers)
-        if st != 200 or d.get("code") != "REGISTRATION_DATA_VALID":
-            print("STOP: Validation failed",st,d.get("code")); return
-        print("REGISTRATION DATA: VALID")
-        wrong = dict(body, operation="register_staff", login_email="outside-pilot@example.invalid")
-        if target == wrong["login_email"]:
-            print("STOP: Choose a different pilot email."); return
-        st,d = post(ENDPOINT,wrong,headers)
-        if st != 403 or d.get("code") != "PILOT_SCOPE_DENIED":
-            print("STOP: Pilot email restriction not confirmed", st, d.get("code")); return
-        print("OUTSIDE PILOT EMAIL: BLOCKED")
-        if input("Send one real invitation to this email? Type YES: ") != "YES":
-            print("Cancelled."); return
-        body["operation"]="register_staff"
-        try:
-            st,d=post(ENDPOINT,body,headers)
-            print("REGISTRATION:",st,d.get("code","UNKNOWN"))
-        except Exception as e:
-            d = {}
-            print("REGISTRATION OUTCOME UNKNOWN:",type(e).__name__)
-        st2,d2=post(ENDPOINT,{"operation":"registration_status","request_id":RID},headers)
-        print("LEDGER:",st2,d2.get("status",d2.get("code","UNKNOWN")))
-        print("REQUEST ID:",RID)
-        if d.get("code") != "REGISTRATION_COMPLETED" or d2.get("status") != "completed":
-            print("STOP: Do not retry or delete account. Report result.")
-        else: print("PILOT REGISTRATION: COMPLETED. Check invitation inbox.")
-    finally:
-        try:
-            req=urllib.request.Request(BASE+"/auth/v1/logout?scope=local",data=b"",headers=headers,method="POST")
-            with urllib.request.urlopen(req,timeout=15): print("Temporary test session: CLOSED")
-        except Exception: print("Temporary session logout not confirmed.")
-try: main()
-except Exception as e: print("STOP: Unexpected or network error ("+type(e).__name__+"). Do not retry registration before checking ledger.")
+
+
+
+
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+
+const VERSION = "1.5B-ONBOARDING-PILOT-R2";
+const REGISTRATION_ENABLED = false;
+const PILOT_REQUEST_ID = "45e0cc28-1306-4077-9703-ab36d20c396e";
+const PILOT_EMAIL = (Deno.env.get("UPP_ONE_PILOT_EMAIL") ?? "").trim().toLowerCase();
+const ORIGIN = "https://sebutpro-my.github.io";
+const REDIRECT = `${ORIGIN}/upp-one/`;
+
+const URL = Deno.env.get("SUPABASE_URL") ?? "";
+const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Pilot is closed unless explicitly armed in server-side secrets.
+const PILOT_ENABLED = Deno.env.get("UPP_ONE_PILOT_ARMED") === "true" &&
+  PILOT_EMAIL.length <= 254 && EMAIL.test(PILOT_EMAIL);
+
+// Bound outbound calls, including response-body reads. Never log credentials.
+function boundedFetch(timeoutMs: number): typeof fetch {
+  return (input, init) => {
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const existing = init?.signal ?? (input instanceof Request ? input.signal : null);
+    const signal = existing ? AbortSignal.any([existing, timeout]) : timeout;
+    return fetch(input, { ...init, signal });
+  };
+}
+
+const ROLES = [
+  "management", "technical_officer",
+  "administration", "finance",
+  "operational_support", "viewer",
+];
+
+const FIELDS = [
+  "full_name", "display_name", "position_code",
+  "position_grade", "official_email", "phone_number",
+];
+
+const HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Vary": "Origin",
+  "Access-Control-Allow-Origin": ORIGIN,
+  "Access-Control-Allow-Headers":
+    "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "600",
+};
+
+function reply(status: number, code: string, extra = {}) {
+  return new Response(JSON.stringify({
+    success: status >= 200 && status < 300,
+    code,
+    version: VERSION,
+    ...extra,
+  }), { status, headers: HEADERS });
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null &&
+    typeof value === "object" && !Array.isArray(value);
+}
+
+function exactKeys(value: Record<string, unknown>, keys: string[]) {
+  return Object.keys(value).length === keys.length &&
+    keys.every(k => Object.hasOwn(value, k));
+}
+
+function decodeClaims(token: string) {
+  try {
+    let payload = token.split(".")[1];
+    payload = payload.replace(/-/g, "+").replace(/_/g, "/");
+    payload += "=".repeat((4 - payload.length % 4) % 4);
+    const bytes = Uint8Array.from(atob(payload), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
+
+async function readBody(req: Request) {
+  const reader = req.body?.getReader();
+  if (!reader) return null;
+
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("BODY_TIMEOUT")), 5000);
+  });
+  try {
+    while (true) {
+      const { done, value } = await Promise.race([reader.read(), deadline]);
+      if (done) break;
+      size += value.byteLength;
+
+      if (size > 4096) {
+        throw new Error("BODY_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    void reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return JSON.parse(new TextDecoder("utf-8", {
+    fatal: true,
+  }).decode(bytes));
+}
+
+function validate(body: Record<string, unknown>) {
+  if (!exactKeys(body, [
+    "operation", "request_id", "login_email",
+    "role_code", "profile",
+  ])) return null;
+
+  if (typeof body.request_id !== "string" ||
+      !UUID.test(body.request_id)) return null;
+
+  if (typeof body.login_email !== "string") return null;
+
+  const email = body.login_email.trim().toLowerCase();
+
+  if (email.length > 254 || !EMAIL.test(email)) return null;
+
+  if (typeof body.role_code !== "string" ||
+      !ROLES.includes(body.role_code)) return null;
+
+  if (!object(body.profile)) return null;
+
+  const profile: Record<string, string | null> = {};
+
+  for (const [key, value] of Object.entries(body.profile)) {
+    if (!FIELDS.includes(key)) return null;
+    if (value !== null && typeof value !== "string") return null;
+    profile[key] = typeof value === "string"
+      ? value.trim() || null : null;
+  }
+
+  if (!profile.full_name ||
+      profile.full_name.length > 200) return null;
+
+  if (!profile.position_code ||
+      !["ppp","jurutera","pj","ptk","pt","ps","pk"]
+        .includes(profile.position_code)) return null;
+
+  if ((profile.display_name?.length ?? 0) > 100) return null;
+  if ((profile.position_grade?.length ?? 0) > 30) return null;
+
+  if (profile.official_email &&
+      (profile.official_email.length > 254 ||
+       !EMAIL.test(profile.official_email))) return null;
+
+  if (profile.phone_number &&
+      (profile.phone_number.length > 30 ||
+       !/^[+]?[0-9][0-9 ()-]*$/.test(profile.phone_number))) return null;
+
+  return {
+    requestId: body.request_id.toLowerCase(),
+    email,
+    role: body.role_code,
+    profile,
+  };
+}
+
+Deno.serve(async (req) => {
+  let stage = "request";
+  try {
+    const origin = req.headers.get("origin");
+
+    if (origin && origin !== ORIGIN) {
+      return reply(403, "ORIGIN_DENIED");
+    }
+
+    if (req.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204, headers: HEADERS,
+      });
+    }
+
+    if (req.method !== "POST") {
+      return reply(405, "METHOD_NOT_ALLOWED");
+    }
+
+    if (!URL || !ANON) {
+      return reply(503, "SERVICE_UNAVAILABLE");
+    }
+
+    const header = req.headers.get("authorization") ?? "";
+    const match = /^Bearer\s+(\S+)$/i.exec(header);
+    const token = match?.[1];
+
+    if (!token || token.length > 16384 ||
+        token.split(".").length !== 3) {
+      return reply(401, "AUTHENTICATION_REQUIRED");
+    }
+
+    const client = createClient(URL, ANON, {
+      global: {
+        fetch: boundedFetch(10000),
+        headers: { Authorization: `Bearer ${token}` },
+      },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+
+    stage = "auth";
+    const { data: identity, error: authError } =
+      await client.auth.getUser(token);
+
+    if (authError || !identity.user) {
+      console.warn("UPP ONE: auth rejected or unavailable");
+      return reply(401, "INVALID_SESSION");
+    }
+
+    stage = "authorization";
+    const { data: authorized, error: permissionError } =
+      await client.rpc("authorize_account_operation", {
+        p_operation: "create",
+      });
+
+    if (permissionError || authorized !== true) {
+      console.warn("UPP ONE: authorization rejected or unavailable");
+      return reply(403, "ACCESS_DENIED");
+    }
+
+    const claims = decodeClaims(token);
+
+    if (!claims ||
+        claims.sub !== identity.user.id ||
+        claims.role !== "authenticated" ||
+        typeof claims.session_id !== "string" ||
+        !UUID.test(claims.session_id) ||
+        !Array.isArray(claims.amr) ||
+        claims.amr.length === 0 ||
+        !claims.amr.every((a: unknown) =>
+          object(a) && a.method === "password")) {
+      return reply(403, "PASSWORD_SESSION_REQUIRED");
+    }
+
+    const contentType = req.headers.get("content-type") ?? "";
+
+    if (contentType.split(";")[0].trim().toLowerCase()
+        !== "application/json") {
+      return reply(415, "UNSUPPORTED_CONTENT_TYPE");
+    }
+
+    stage = "body";
+    let body;
+
+    try {
+      body = await readBody(req);
+    } catch (error) {
+      if (error instanceof Error && error.message === "BODY_TIMEOUT") {
+        return reply(408, "BODY_TIMEOUT");
+      }
+      return error instanceof Error &&
+        error.message === "BODY_TOO_LARGE"
+        ? reply(413, "PAYLOAD_TOO_LARGE")
+        : reply(400, "INVALID_JSON");
+    }
+
+    if (!object(body)) {
+      return reply(400, "INVALID_REQUEST");
+    }
+
+    if (body.operation === "check_access") {
+      if (!exactKeys(body, ["operation"])) {
+        return reply(400, "INVALID_REQUEST");
+      }
+
+      return reply(200, "AUTHORIZED", {
+        function: "manage-staff-accounts",
+        authorized: true,
+        permission: "accounts.create",
+        account_mutations_enabled: REGISTRATION_ENABLED,
+        pilot_enabled: PILOT_ENABLED,
+        pilot_request_id: PILOT_ENABLED ? PILOT_REQUEST_ID : null,
+      });
+    }
+
+    const operation = body.operation;
+
+    if (operation !== "validate_registration" &&
+        operation !== "register_staff" &&
+        operation !== "registration_status") {
+      return reply(400, "UNSUPPORTED_OPERATION");
+    }
+
+    if (operation !== "registration_status") {
+      const validated = validate(body);
+
+      if (!validated) {
+        return reply(400, "INVALID_REGISTRATION_DATA");
+      }
+
+      if (operation === "validate_registration") {
+        return reply(200, "REGISTRATION_DATA_VALID", {
+          request_id: validated.requestId,
+          account_mutations_enabled: REGISTRATION_ENABLED,
+        });
+      }
+    } else {
+      if (!exactKeys(body, ["operation", "request_id"]) ||
+          typeof body.request_id !== "string" ||
+          !UUID.test(body.request_id)) {
+        return reply(400, "INVALID_REQUEST");
+      }
+    }
+
+    // General registration stays disabled. One fixed pilot request only.
+    if (!REGISTRATION_ENABLED) {
+      if (!PILOT_ENABLED || String(body.request_id).toLowerCase() !== PILOT_REQUEST_ID) {
+        return reply(403, "REGISTRATION_DISABLED");
+      }
+      if (operation === "register_staff") {
+        const pilot = validate(body);
+        if (!pilot || pilot.email !== PILOT_EMAIL ||
+            pilot.role !== "technical_officer" ||
+            pilot.profile.position_code !== "pj" ||
+            pilot.profile.full_name !== "UPP ONE Test Staff" ||
+            pilot.profile.display_name !== "Test Staff" ||
+            Object.keys(pilot.profile).length !== 3) {
+          return reply(403, "PILOT_SCOPE_DENIED");
+        }
+      }
+    }
+
+    if (!SERVICE) {
+      return reply(503, "SERVICE_UNAVAILABLE");
+    }
+
+    stage = "registration";
+    const admin = createClient(URL, SERVICE, {
+      global: { fetch: boundedFetch(20000) },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+
+    const requestId = String(body.request_id).toLowerCase();
+
+    const actor = {
+      p_actor_user_id: identity.user.id,
+      p_actor_session_id: claims.session_id,
+      p_request_id: requestId,
+    };
+
+    async function getState() {
+      const { data, error } = await admin.rpc(
+        "get_staff_registration_state", actor,
+      );
+      if (error || !object(data)) {
+        throw new Error("STATE_UNAVAILABLE");
+      }
+      return data;
+    }
+
+    async function advance(
+      claim: string,
+      action: string,
+      target: string | null = null,
+    ) {
+      const { data, error } = await admin.rpc(
+        "advance_staff_registration", {
+          ...actor,
+          p_claim_id: claim,
+          p_operation: action,
+          p_target_user_id: target,
+        },
+      );
+
+      if (error || typeof data !== "string") {
+        throw new Error("STATE_OPERATION_FAILED");
+      }
+      return data;
+    }
+
+    if (operation === "registration_status") {
+      const state = await getState();
+
+      return reply(200, "REGISTRATION_STATUS", {
+        request_id: requestId,
+        status: state.status,
+      });
+    }
+
+    const input = validate(body)!;
+
+    const { data: reserved, error: reserveError } =
+      await client.rpc("reserve_staff_registration", {
+        p_request_id: requestId,
+        p_login_email: input.email,
+        p_role_code: input.role,
+        p_profile: input.profile,
+      });
+
+    if (reserveError) {
+      return reply(409, "RESERVATION_REJECTED");
+    }
+
+    if (reserved === "completed") {
+      return reply(200, "REGISTRATION_COMPLETED", {
+        request_id: requestId,
+      });
+    }
+
+    // Recover an existing, previously bound Auth target.
+    if (reserved === "auth_created" ||
+        reserved === "recovery_required") {
+      const state = await getState();
+
+      if (typeof state.claim_id !== "string" ||
+          typeof state.target_user_id !== "string") {
+        return reply(409, "MANUAL_RECOVERY_REQUIRED");
+      }
+
+      const result = await advance(
+        state.claim_id, "complete",
+      );
+
+      if (result !== "completed") {
+        return reply(409, "MANUAL_RECOVERY_REQUIRED");
+      }
+
+      return reply(200, "REGISTRATION_COMPLETED", {
+        request_id: requestId,
+      });
+    }
+
+    if (reserved !== "reserved") {
+      return reply(409, "REGISTRATION_IN_PROGRESS");
+    }
+
+    const claim = crypto.randomUUID();
+    const claimed = await advance(claim, "claim");
+
+    if (claimed !== "claimed") {
+      return reply(409, "REGISTRATION_IN_PROGRESS");
+    }
+
+    try {
+      const state = await getState();
+
+      if (state.status !== "processing" ||
+          state.claim_id !== claim) {
+        throw new Error("CLAIM_MISMATCH");
+      }
+
+      const { data: invitation, error: inviteError } =
+        await admin.auth.admin.inviteUserByEmail(
+          input.email, {
+            redirectTo: REDIRECT,
+            data: {
+              upp_one_registration_request_id: requestId,
+              upp_one_registration_claim_id: claim,
+            },
+          },
+        );
+
+      const target = invitation?.user;
+
+      if (inviteError || !target ||
+          !UUID.test(target.id) ||
+          target.email?.trim().toLowerCase() !== input.email ||
+          target.id === identity.user.id ||
+          !("invited_at" in target) ||
+          typeof target.invited_at !== "string" || !target.invited_at ||
+          typeof state.claimed_at !== "string" ||
+          !Number.isFinite(Date.parse(target.created_at)) ||
+          Date.parse(target.created_at) <
+            Date.parse(state.claimed_at) ||
+          target.user_metadata?.upp_one_registration_request_id
+            !== requestId ||
+          target.user_metadata?.upp_one_registration_claim_id
+            !== claim) {
+        throw new Error("AUTH_OWNERSHIP_UNCERTAIN");
+      }
+
+      // Only trusted backend sets app_metadata.
+      const { error: metadataError } =
+        await admin.auth.admin.updateUserById(target.id, {
+          app_metadata: {
+            upp_one_registration_request_id: requestId,
+            upp_one_registration_claim_id: claim,
+          },
+        });
+
+      if (metadataError) {
+        throw new Error("AUTH_METADATA_FAILED");
+      }
+
+      if (await advance(claim, "bind_auth", target.id)
+          !== "auth_created") {
+        throw new Error("AUTH_BINDING_FAILED");
+      }
+
+      if (await advance(claim, "complete") !== "completed") {
+        throw new Error("PROVISIONING_FAILED");
+      }
+
+      return reply(200, "REGISTRATION_COMPLETED", {
+        request_id: requestId,
+        account_status: "pending",
+      });
+
+    } catch {
+      // Never delete Auth accounts or blindly retry an invitation.
+      try {
+        const state = await getState();
+
+        if (state.status === "completed") {
+          return reply(200, "REGISTRATION_COMPLETED", {
+            request_id: requestId,
+          });
+        }
+
+        await advance(claim, "mark_recovery");
+      } catch {
+        // Unknown outcome stays blocked for reconciliation.
+      }
+
+      return reply(409, "REGISTRATION_RECOVERY_REQUIRED", {
+        request_id: requestId,
+      });
+    }
+
+  } catch {
+    console.warn("UPP ONE: operation unavailable at " + stage);
+    return reply(503, "OPERATION_UNAVAILABLE");
+  }
+});
+
+
