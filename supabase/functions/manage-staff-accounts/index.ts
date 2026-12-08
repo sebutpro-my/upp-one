@@ -1,654 +1,498 @@
-
-/**
- * ============================================
- * UPP ONE
- * MODULE 1.5B-2B-8C-1
- * SECURE EDGE FUNCTION FOUNDATION
- *
- * Function: manage-staff-accounts
- *
- * Authorization verification only.
- * Account mutations are not enabled.
- * ============================================
- */
-
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-// ============================================
-// 01. SERVER ENVIRONMENT
-// ============================================
+const VERSION = "1.5B-2B-8C-7A";
+const REGISTRATION_ENABLED = false;
+const ORIGIN = "https://sebutpro-my.github.io";
+const REDIRECT = `${ORIGIN}/upp-one/`;
 
-const SUPABASE_URL =
-  Deno.env.get("SUPABASE_URL") ?? "";
+const URL = Deno.env.get("SUPABASE_URL") ?? "";
+const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-const SUPABASE_ANON_KEY =
-  Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const ALLOWED_ORIGIN =
-  "https://sebutpro-my.github.io";
+const ROLES = [
+  "management", "technical_officer",
+  "administration", "finance",
+  "operational_support", "viewer",
+];
 
-const FUNCTION_VERSION =
-  "1.5B-2B-8C-1";
+const FIELDS = [
+  "full_name", "display_name", "position_code",
+  "position_grade", "official_email", "phone_number",
+];
 
-// ============================================
-// 02. RESPONSE HELPERS
-// ============================================
+const HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Vary": "Origin",
+  "Access-Control-Allow-Origin": ORIGIN,
+  "Access-Control-Allow-Headers":
+    "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "600",
+};
 
-function responseHeaders(
-  origin: string | null,
-): Headers {
-
-  const headers = new Headers({
-
-    "Content-Type":
-      "application/json; charset=utf-8",
-
-    "Cache-Control":
-      "no-store",
-
-    "X-Content-Type-Options":
-      "nosniff",
-
-    "Vary":
-      "Origin",
-
-  });
-
-  if (origin === ALLOWED_ORIGIN) {
-
-    headers.set(
-      "Access-Control-Allow-Origin",
-      ALLOWED_ORIGIN,
-    );
-
-    headers.set(
-      "Access-Control-Allow-Headers",
-      "authorization, apikey, content-type, x-client-info",
-    );
-
-    headers.set(
-      "Access-Control-Allow-Methods",
-      "POST, OPTIONS",
-    );
-
-    headers.set(
-      "Access-Control-Max-Age",
-      "600",
-    );
-
-  }
-
-  return headers;
-
+function reply(status: number, code: string, extra = {}) {
+  return new Response(JSON.stringify({
+    success: status >= 200 && status < 300,
+    code,
+    version: VERSION,
+    ...extra,
+  }), { status, headers: HEADERS });
 }
 
-function jsonResponse(
-
-  origin: string | null,
-
-  status: number,
-
-  body: Record<string, unknown>,
-
-): Response {
-
-  return new Response(
-
-    JSON.stringify(body),
-
-    {
-
-      status,
-
-      headers: responseHeaders(origin),
-
-    },
-
-  );
-
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null &&
+    typeof value === "object" && !Array.isArray(value);
 }
 
-function errorResponse(
-
-  origin: string | null,
-
-  status: number,
-
-  code: string,
-
-  message: string,
-
-): Response {
-
-  return jsonResponse(
-
-    origin,
-
-    status,
-
-    {
-
-      success: false,
-
-      code,
-
-      message,
-
-    },
-
-  );
-
+function exactKeys(value: Record<string, unknown>, keys: string[]) {
+  return Object.keys(value).length === keys.length &&
+    keys.every(k => Object.hasOwn(value, k));
 }
 
-// ============================================
-// 03. BEARER TOKEN VALIDATION
-// ============================================
-
-function getBearerToken(
-  request: Request,
-): string | null {
-
-  const authorization =
-    request.headers.get("Authorization");
-
-  if (!authorization) {
-
-    return null;
-
-  }
-
-  const match =
-    /^Bearer\s+(\S+)$/i.exec(
-      authorization.trim(),
-    );
-
-  if (!match) {
-
-    return null;
-
-  }
-
-  const token = match[1];
-
-  if (
-    token.length > 16384 ||
-    token.split(".").length !== 3
-  ) {
-
-    return null;
-
-  }
-
-  return token;
-
-}
-
-// ============================================
-// 04. REQUEST HANDLER
-// ============================================
-
-Deno.serve(async (request: Request) => {
-
-  const origin =
-    request.headers.get("Origin");
-
+function decodeClaims(token: string) {
   try {
+    let payload = token.split(".")[1];
+    payload = payload.replace(/-/g, "+").replace(/_/g, "/");
+    payload += "=".repeat((4 - payload.length % 4) % 4);
+    const bytes = Uint8Array.from(atob(payload), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
 
-    // ----------------------------------------
-    // A. ORIGIN RESTRICTION
-    // ----------------------------------------
+async function readBody(req: Request) {
+  const reader = req.body?.getReader();
+  if (!reader) return null;
 
-    if (
-      origin !== null &&
-      origin !== ALLOWED_ORIGIN
-    ) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
 
-      return errorResponse(
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
 
-        origin,
+    if (size > 4096) {
+      await reader.cancel();
+      throw new Error("BODY_TOO_LARGE");
+    }
+    chunks.push(value);
+  }
 
-        403,
+  const bytes = new Uint8Array(size);
+  let offset = 0;
 
-        "ORIGIN_DENIED",
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
 
-        "Request origin is not allowed.",
+  return JSON.parse(new TextDecoder("utf-8", {
+    fatal: true,
+  }).decode(bytes));
+}
 
-      );
+function validate(body: Record<string, unknown>) {
+  if (!exactKeys(body, [
+    "operation", "request_id", "login_email",
+    "role_code", "profile",
+  ])) return null;
 
+  if (typeof body.request_id !== "string" ||
+      !UUID.test(body.request_id)) return null;
+
+  if (typeof body.login_email !== "string") return null;
+
+  const email = body.login_email.trim().toLowerCase();
+
+  if (email.length > 254 || !EMAIL.test(email)) return null;
+
+  if (typeof body.role_code !== "string" ||
+      !ROLES.includes(body.role_code)) return null;
+
+  if (!object(body.profile)) return null;
+
+  const profile: Record<string, string | null> = {};
+
+  for (const [key, value] of Object.entries(body.profile)) {
+    if (!FIELDS.includes(key)) return null;
+    if (value !== null && typeof value !== "string") return null;
+    profile[key] = typeof value === "string"
+      ? value.trim() || null : null;
+  }
+
+  if (!profile.full_name ||
+      profile.full_name.length > 200) return null;
+
+  if (!profile.position_code ||
+      !["ppp","jurutera","pj","ptk","pt","ps","pk"]
+        .includes(profile.position_code)) return null;
+
+  if ((profile.display_name?.length ?? 0) > 100) return null;
+  if ((profile.position_grade?.length ?? 0) > 30) return null;
+
+  if (profile.official_email &&
+      (profile.official_email.length > 254 ||
+       !EMAIL.test(profile.official_email))) return null;
+
+  if (profile.phone_number &&
+      (profile.phone_number.length > 30 ||
+       !/^[+]?[0-9][0-9 ()-]*$/.test(profile.phone_number))) return null;
+
+  return {
+    requestId: body.request_id.toLowerCase(),
+    email,
+    role: body.role_code,
+    profile,
+  };
+}
+
+Deno.serve(async (req) => {
+  try {
+    const origin = req.headers.get("origin");
+
+    if (origin && origin !== ORIGIN) {
+      return reply(403, "ORIGIN_DENIED");
     }
 
-    // ----------------------------------------
-    // B. CORS PREFLIGHT
-    // ----------------------------------------
-
-    if (request.method === "OPTIONS") {
-
+    if (req.method === "OPTIONS") {
       return new Response(null, {
+        status: 204, headers: HEADERS,
+      });
+    }
 
-        status: 204,
+    if (req.method !== "POST") {
+      return reply(405, "METHOD_NOT_ALLOWED");
+    }
 
-        headers: responseHeaders(origin),
+    if (!URL || !ANON) {
+      return reply(503, "SERVICE_UNAVAILABLE");
+    }
 
+    const header = req.headers.get("authorization") ?? "";
+    const match = /^Bearer\s+(\S+)$/i.exec(header);
+    const token = match?.[1];
+
+    if (!token || token.length > 16384 ||
+        token.split(".").length !== 3) {
+      return reply(401, "AUTHENTICATION_REQUIRED");
+    }
+
+    const client = createClient(URL, ANON, {
+      global: {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+
+    const { data: identity, error: authError } =
+      await client.auth.getUser(token);
+
+    if (authError || !identity.user) {
+      return reply(401, "INVALID_SESSION");
+    }
+
+    const { data: authorized, error: permissionError } =
+      await client.rpc("authorize_account_operation", {
+        p_operation: "create",
       });
 
+    if (permissionError || authorized !== true) {
+      return reply(403, "ACCESS_DENIED");
     }
 
-    // ----------------------------------------
-    // C. HTTP METHOD RESTRICTION
-    // ----------------------------------------
+    const claims = decodeClaims(token);
 
-    if (request.method !== "POST") {
-
-      return errorResponse(
-
-        origin,
-
-        405,
-
-        "METHOD_NOT_ALLOWED",
-
-        "Only POST requests are allowed.",
-
-      );
-
+    if (!claims ||
+        claims.sub !== identity.user.id ||
+        claims.role !== "authenticated" ||
+        typeof claims.session_id !== "string" ||
+        !UUID.test(claims.session_id) ||
+        !Array.isArray(claims.amr) ||
+        claims.amr.length === 0 ||
+        !claims.amr.every((a: unknown) =>
+          object(a) && a.method === "password")) {
+      return reply(403, "PASSWORD_SESSION_REQUIRED");
     }
 
-    // ----------------------------------------
-    // D. SERVER CONFIGURATION
-    // ----------------------------------------
+    const contentType = req.headers.get("content-type") ?? "";
 
-    if (
-      !SUPABASE_URL ||
-      !SUPABASE_ANON_KEY
-    ) {
-
-      return errorResponse(
-
-        origin,
-
-        503,
-
-        "SERVICE_UNAVAILABLE",
-
-        "Server configuration is unavailable.",
-
-      );
-
+    if (contentType.split(";")[0].trim().toLowerCase()
+        !== "application/json") {
+      return reply(415, "UNSUPPORTED_CONTENT_TYPE");
     }
 
-    // ----------------------------------------
-    // E. REQUIRE USER ACCESS TOKEN
-    // ----------------------------------------
-
-    const token =
-      getBearerToken(request);
-
-    if (!token) {
-
-      return errorResponse(
-
-        origin,
-
-        401,
-
-        "AUTHENTICATION_REQUIRED",
-
-        "A valid user session is required.",
-
-      );
-
-    }
-
-    // ----------------------------------------
-    // F. USER-SCOPED SUPABASE CLIENT
-    // ----------------------------------------
-
-    const userClient = createClient(
-
-      SUPABASE_URL,
-
-      SUPABASE_ANON_KEY,
-
-      {
-
-        global: {
-
-          headers: {
-
-            Authorization:
-              `Bearer ${token}`,
-
-          },
-
-        },
-
-        auth: {
-
-          persistSession: false,
-
-          autoRefreshToken: false,
-
-          detectSessionInUrl: false,
-
-        },
-
-      },
-
-    );
-
-    // ----------------------------------------
-    // G. VERIFY USER JWT WITH AUTH SERVER
-    // ----------------------------------------
-
-    const {
-
-      data: userData,
-
-      error: userError,
-
-    } = await userClient.auth.getUser(token);
-
-    if (
-      userError ||
-      !userData.user
-    ) {
-
-      return errorResponse(
-
-        origin,
-
-        401,
-
-        "INVALID_SESSION",
-
-        "The user session is invalid.",
-
-      );
-
-    }
-
-    // ----------------------------------------
-    // H. VERIFY DATABASE AUTHORIZATION
-    // ----------------------------------------
-
-    const {
-
-      data: authorized,
-
-      error: authorizationError,
-
-    } = await userClient.rpc(
-
-      "authorize_account_operation",
-
-      {
-
-        p_operation: "create",
-
-      },
-
-    );
-
-    if (
-      authorizationError ||
-      authorized !== true
-    ) {
-
-      return errorResponse(
-
-        origin,
-
-        403,
-
-        "ACCESS_DENIED",
-
-        "Account registration access denied.",
-
-      );
-
-    }
-
-    // ----------------------------------------
-    // I. VALIDATE CONTENT TYPE
-    // ----------------------------------------
-
-    const contentType =
-
-      (
-        request.headers.get("Content-Type") ??
-        ""
-      )
-
-        .split(";")[0]
-
-        .trim()
-
-        .toLowerCase();
-
-    if (
-      contentType !== "application/json"
-    ) {
-
-      return errorResponse(
-
-        origin,
-
-        415,
-
-        "INVALID_CONTENT_TYPE",
-
-        "Application JSON is required.",
-
-      );
-
-    }
-
-    // ----------------------------------------
-    // J. BOUNDED REQUEST BODY
-    // ----------------------------------------
-
-    const maxBodyBytes = 4096;
-
-    const reader =
-      request.body?.getReader();
-
-    if (!reader) {
-
-      return errorResponse(
-
-        origin,
-
-        400,
-
-        "INVALID_REQUEST",
-
-        "A request body is required.",
-
-      );
-
-    }
-
-    const decoder = new TextDecoder();
-
-    let receivedBytes = 0;
-
-    let rawBody = "";
+    let body;
 
     try {
+      body = await readBody(req);
+    } catch (error) {
+      return error instanceof Error &&
+        error.message === "BODY_TOO_LARGE"
+        ? reply(413, "PAYLOAD_TOO_LARGE")
+        : reply(400, "INVALID_JSON");
+    }
 
-      while (true) {
+    if (!object(body)) {
+      return reply(400, "INVALID_REQUEST");
+    }
 
-        const { done, value } =
-          await reader.read();
-
-        if (done) {
-
-          break;
-
-        }
-
-        receivedBytes += value.byteLength;
-
-        if (
-          receivedBytes > maxBodyBytes
-        ) {
-
-          await reader.cancel();
-
-          return errorResponse(
-
-            origin,
-
-            413,
-
-            "REQUEST_TOO_LARGE",
-
-            "Request size exceeded.",
-
-          );
-
-        }
-
-        rawBody += decoder.decode(
-
-          value,
-
-          { stream: true },
-
-        );
-
+    if (body.operation === "check_access") {
+      if (!exactKeys(body, ["operation"])) {
+        return reply(400, "INVALID_REQUEST");
       }
 
-      rawBody += decoder.decode();
-
-    } finally {
-
-      reader.releaseLock();
-
+      return reply(200, "AUTHORIZED", {
+        function: "manage-staff-accounts",
+        authorized: true,
+        permission: "accounts.create",
+        account_mutations_enabled: REGISTRATION_ENABLED,
+      });
     }
 
-    // ----------------------------------------
-    // K. VALIDATE JSON REQUEST
-    // ----------------------------------------
+    const operation = body.operation;
 
-    let body: unknown;
+    if (operation !== "validate_registration" &&
+        operation !== "register_staff" &&
+        operation !== "registration_status") {
+      return reply(400, "UNSUPPORTED_OPERATION");
+    }
+
+    if (operation !== "registration_status") {
+      const validated = validate(body);
+
+      if (!validated) {
+        return reply(400, "INVALID_REGISTRATION_DATA");
+      }
+
+      if (operation === "validate_registration") {
+        return reply(200, "REGISTRATION_DATA_VALID", {
+          request_id: validated.requestId,
+          account_mutations_enabled: REGISTRATION_ENABLED,
+        });
+      }
+    } else {
+      if (!exactKeys(body, ["operation", "request_id"]) ||
+          typeof body.request_id !== "string" ||
+          !UUID.test(body.request_id)) {
+        return reply(400, "INVALID_REQUEST");
+      }
+    }
+
+    // Production mutation safety gate.
+    if (!REGISTRATION_ENABLED) {
+      return reply(403, "REGISTRATION_DISABLED");
+    }
+
+    if (!SERVICE) {
+      return reply(503, "SERVICE_UNAVAILABLE");
+    }
+
+    const admin = createClient(URL, SERVICE, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+
+    const requestId = String(body.request_id).toLowerCase();
+
+    const actor = {
+      p_actor_user_id: identity.user.id,
+      p_actor_session_id: claims.session_id,
+      p_request_id: requestId,
+    };
+
+    async function getState() {
+      const { data, error } = await admin.rpc(
+        "get_staff_registration_state", actor,
+      );
+      if (error || !object(data)) {
+        throw new Error("STATE_UNAVAILABLE");
+      }
+      return data;
+    }
+
+    async function advance(
+      claim: string,
+      action: string,
+      target: string | null = null,
+    ) {
+      const { data, error } = await admin.rpc(
+        "advance_staff_registration", {
+          ...actor,
+          p_claim_id: claim,
+          p_operation: action,
+          p_target_user_id: target,
+        },
+      );
+
+      if (error || typeof data !== "string") {
+        throw new Error("STATE_OPERATION_FAILED");
+      }
+      return data;
+    }
+
+    if (operation === "registration_status") {
+      const state = await getState();
+
+      return reply(200, "REGISTRATION_STATUS", {
+        request_id: requestId,
+        status: state.status,
+      });
+    }
+
+    const input = validate(body)!;
+
+    const { data: reserved, error: reserveError } =
+      await client.rpc("reserve_staff_registration", {
+        p_request_id: requestId,
+        p_login_email: input.email,
+        p_role_code: input.role,
+        p_profile: input.profile,
+      });
+
+    if (reserveError) {
+      return reply(409, "RESERVATION_REJECTED");
+    }
+
+    if (reserved === "completed") {
+      return reply(200, "REGISTRATION_COMPLETED", {
+        request_id: requestId,
+      });
+    }
+
+    // Recover an existing, previously bound Auth target.
+    if (reserved === "auth_created" ||
+        reserved === "recovery_required") {
+      const state = await getState();
+
+      if (typeof state.claim_id !== "string" ||
+          typeof state.target_user_id !== "string") {
+        return reply(409, "MANUAL_RECOVERY_REQUIRED");
+      }
+
+      const result = await advance(
+        state.claim_id, "complete",
+      );
+
+      if (result !== "completed") {
+        return reply(409, "MANUAL_RECOVERY_REQUIRED");
+      }
+
+      return reply(200, "REGISTRATION_COMPLETED", {
+        request_id: requestId,
+      });
+    }
+
+    if (reserved !== "reserved") {
+      return reply(409, "REGISTRATION_IN_PROGRESS");
+    }
+
+    const claim = crypto.randomUUID();
+    const claimed = await advance(claim, "claim");
+
+    if (claimed !== "claimed") {
+      return reply(409, "REGISTRATION_IN_PROGRESS");
+    }
 
     try {
+      const state = await getState();
 
-      body = JSON.parse(rawBody);
+      if (state.status !== "processing" ||
+          state.claim_id !== claim) {
+        throw new Error("CLAIM_MISMATCH");
+      }
+
+      const { data: invitation, error: inviteError } =
+        await admin.auth.admin.inviteUserByEmail(
+          input.email, {
+            redirectTo: REDIRECT,
+            data: {
+              upp_one_registration_request_id: requestId,
+              upp_one_registration_claim_id: claim,
+            },
+          },
+        );
+
+      const target = invitation?.user;
+
+      if (inviteError || !target ||
+          !UUID.test(target.id) ||
+          target.email?.trim().toLowerCase() !== input.email ||
+          target.id === identity.user.id ||
+          !target.invited_at ||
+          typeof state.claimed_at !== "string" ||
+          !Number.isFinite(Date.parse(target.created_at)) ||
+          Date.parse(target.created_at) <
+            Date.parse(state.claimed_at) ||
+          target.user_metadata?.upp_one_registration_request_id
+            !== requestId ||
+          target.user_metadata?.upp_one_registration_claim_id
+            !== claim) {
+        throw new Error("AUTH_OWNERSHIP_UNCERTAIN");
+      }
+
+      // Only trusted backend sets app_metadata.
+      const { error: metadataError } =
+        await admin.auth.admin.updateUserById(target.id, {
+          app_metadata: {
+            upp_one_registration_request_id: requestId,
+            upp_one_registration_claim_id: claim,
+          },
+        });
+
+      if (metadataError) {
+        throw new Error("AUTH_METADATA_FAILED");
+      }
+
+      if (await advance(claim, "bind_auth", target.id)
+          !== "auth_created") {
+        throw new Error("AUTH_BINDING_FAILED");
+      }
+
+      if (await advance(claim, "complete") !== "completed") {
+        throw new Error("PROVISIONING_FAILED");
+      }
+
+      return reply(200, "REGISTRATION_COMPLETED", {
+        request_id: requestId,
+        account_status: "pending",
+      });
 
     } catch {
+      // Never delete Auth accounts or blindly retry an invitation.
+      try {
+        const state = await getState();
 
-      return errorResponse(
+        if (state.status === "completed") {
+          return reply(200, "REGISTRATION_COMPLETED", {
+            request_id: requestId,
+          });
+        }
 
-        origin,
+        await advance(claim, "mark_recovery");
+      } catch {
+        // Unknown outcome stays blocked for reconciliation.
+      }
 
-        400,
-
-        "INVALID_JSON",
-
-        "Invalid JSON request.",
-
-      );
-
+      return reply(409, "REGISTRATION_RECOVERY_REQUIRED", {
+        request_id: requestId,
+      });
     }
-
-    if (
-
-      body === null ||
-
-      typeof body !== "object" ||
-
-      Array.isArray(body)
-
-    ) {
-
-      return errorResponse(
-
-        origin,
-
-        400,
-
-        "INVALID_REQUEST",
-
-        "Invalid request object.",
-
-      );
-
-    }
-
-    const payload =
-      body as Record<string, unknown>;
-
-    if (
-
-      Object.keys(payload).length !== 1 ||
-
-      payload.operation !== "check_access"
-
-    ) {
-
-      return errorResponse(
-
-        origin,
-
-        400,
-
-        "UNSUPPORTED_OPERATION",
-
-        "This operation is not enabled.",
-
-      );
-
-    }
-
-    // ----------------------------------------
-    // L. AUTHORIZATION SUCCESS
-    // ----------------------------------------
-
-    return jsonResponse(
-
-      origin,
-
-      200,
-
-      {
-
-        success: true,
-
-        code: "AUTHORIZED",
-
-        function: "manage-staff-accounts",
-
-        version: FUNCTION_VERSION,
-
-        authorized: true,
-
-        permission: "accounts.create",
-
-        account_mutations_enabled: false,
-
-      },
-
-    );
 
   } catch {
-
-    // Never return tokens, keys, raw errors
-    // or sensitive request information.
-
-    return errorResponse(
-
-      origin,
-
-      500,
-
-      "INTERNAL_ERROR",
-
-      "Unable to process the request.",
-
-    );
-
+    return reply(503, "OPERATION_UNAVAILABLE");
   }
-
 });
