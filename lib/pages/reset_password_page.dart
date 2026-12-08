@@ -1,12 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../core/utils/password_policy.dart';
-import '../core/services/supabase_session_diagnostic_service.dart';
-import '../core/services/supabase_service.dart';
 
 class ResetPasswordPage extends StatefulWidget {
   final Future<bool> Function({
@@ -46,121 +42,6 @@ class _ResetPasswordPageState
 
     String? _errorMessage;
 
-  static const bool _diagnosticEnabled =
-      bool.fromEnvironment(
-    'UPP_SESSION_DIAGNOSTICS',
-    defaultValue: false,
-  );
-
-  String? _diagnosticOutput;
-
-  void _captureDiagnostics() {
-    final result =
-        SupabaseSessionDiagnosticService.capture();
-
-    setState(() {
-      _diagnosticOutput =
-          const JsonEncoder.withIndent('  ')
-              .convert(result);
-    });
-  }
-
-    bool _isDiagnosticRefreshing = false;
-
-  Future<void> _refreshDiagnosticSession() async {
-    if (!_diagnosticEnabled ||
-        _isDiagnosticRefreshing ||
-        _isSubmitting ||
-        _isCompleted) {
-      return;
-    }
-
-    if (!SupabaseService.recoverySession
-        .allowsPasswordUpdate) {
-      return;
-    }
-
-    setState(() {
-      _isDiagnosticRefreshing = true;
-    });
-
-    try {
-      await SupabaseService.client.auth
-          .refreshSession();
-
-      if (!mounted) {
-        return;
-      }
-
-      _captureDiagnostics();
-    } catch (_) {
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _diagnosticOutput =
-            'Diagnostic refresh failed.';
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isDiagnosticRefreshing = false;
-        });
-      }
-    }
-  }
-
-    bool _isApiTesting = false;
-
-  Future<void> _testApiIsolation() async {
-    if (!_diagnosticEnabled ||
-        _isApiTesting ||
-        _isDiagnosticRefreshing ||
-        _isSubmitting ||
-        _isCompleted) {
-      return;
-    }
-
-    if (!SupabaseService.recoverySession
-        .allowsPasswordUpdate) {
-      return;
-    }
-
-    setState(() {
-      _isApiTesting = true;
-    });
-
-    try {
-      final result =
-          await SupabaseSessionDiagnosticService
-              .captureApiIsolation();
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _diagnosticOutput =
-            const JsonEncoder.withIndent('  ')
-                .convert(result);
-      });
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _diagnosticOutput =
-              'API isolation diagnostic failed.';
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isApiTesting = false;
-        });
-      }
-    }
-  }
-  
   void _onInputChanged(String value) {
     setState(() {
       _errorMessage = null;
@@ -259,132 +140,6 @@ class _ResetPasswordPageState
     );
   }
 
-  Widget _buildSessionDiagnostics() {
-    return Card(
-      key: const Key('session_diagnostic_card'),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'H-E5B Session Diagnostics',
-              style: Theme.of(context)
-                  .textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Diagnostik sementara pembangunan. '
-              'Tiada token atau ID sebenar '
-              'dipaparkan.',
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const Key(
-                'capture_session_diagnostics',
-              ),
-              onPressed: _isSubmitting
-                  ? null
-                  : _captureDiagnostics,
-              icon: const Icon(
-                Icons.security_outlined,
-              ),
-              label: const Text(
-                'Semak Sesi Recovery',
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            OutlinedButton.icon(
-              key: const Key(
-                'refresh_session_diagnostics',
-              ),
-              onPressed:
-                  _isSubmitting ||
-                  _isDiagnosticRefreshing ||
-                  _isCompleted
-                      ? null
-                      : () {
-                          unawaited(
-                            _refreshDiagnosticSession(),
-                          );
-                        },
-              icon: const Icon(Icons.refresh),
-              label: Text(
-                _isDiagnosticRefreshing
-                    ? 'Sedang menyemak...'
-                    : 'Uji Token Refresh',
-              ),
-            ),
-                        const SizedBox(height: 8),
-
-            OutlinedButton.icon(
-              key: const Key(
-                'test_api_isolation',
-              ),
-              onPressed:
-                  _isSubmitting ||
-                  _isDiagnosticRefreshing ||
-                  _isApiTesting ||
-                  _isCompleted
-                      ? null
-                      : () {
-                          unawaited(
-                            _testApiIsolation(),
-                          );
-                        },
-              icon: const Icon(
-                Icons.security_outlined,
-              ),
-              label: Text(
-                _isApiTesting
-                    ? 'Sedang menguji API...'
-                    : 'Uji Pengasingan API',
-              ),
-            ),
-            if (_diagnosticOutput != null) ...[
-              const SizedBox(height: 12),
-              SelectableText(
-                _diagnosticOutput!,
-                key: const Key(
-                  'session_diagnostic_output',
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(
-                      text: _diagnosticOutput!,
-                    ),
-                  );
-
-                  if (!mounted) {
-                    return;
-                  }
-
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Diagnostik disalin.',
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.copy),
-                label: const Text(
-                  'Salin Keputusan',
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-  
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -697,11 +452,6 @@ class _ResetPasswordPageState
                       ),
                     ),
                   ),
-                  if (_diagnosticEnabled) ...[
-                    const SizedBox(height: 24),
-                    _buildSessionDiagnostics(),
-                  ],
-
                   const SizedBox(height: 24),
                   const Text('UPP ONE | V1.0'),
                 ],
