@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +62,9 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   bool _verified = false;
   int _roleRevision = 0;
   int _positionRevision = 0;
+  Timer? _autoSaveTimer;
+  bool _autoSaveEnabled = false;
+  bool _autoSaveDirty = false;
   bool _confirmServerDelete = false;
   bool _confirmServerRestore = false;
   String? _draftMessage;
@@ -79,6 +83,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     }
     widget.draft.position = _position;
     widget.draft.role = _role;
+    _autoSaveDirty = widget.draft.hasChanges;
   }
 
   void _saveDraft() {
@@ -89,8 +94,39 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     widget.draft.role = _role;
   }
 
+  void _stopAutoSave() {
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = null;
+    _autoSaveEnabled = false;
+  }
+
+  void _scheduleAutoSave() {
+    _autoSaveTimer?.cancel();
+    if (!_autoSaveEnabled || !_autoSaveDirty || _busy ||
+        _confirmServerDelete || _confirmServerRestore || _confirmDiscard ||
+        !widget.draft.hasChanges) {
+      return;
+    }
+    _autoSaveTimer = Timer(const Duration(seconds: 5), () {
+      if (!mounted || !_autoSaveEnabled || !_autoSaveDirty || _busy ||
+          _confirmServerDelete || _confirmServerRestore || _confirmDiscard) {
+        return;
+      }
+      unawaited(_serverDraft('save', automatic: true));
+    });
+  }
+
+  void _changed() {
+    _saveDraft();
+    _clearResult();
+    _autoSaveDirty = true;
+    _draftMessage = null;
+    _scheduleAutoSave();
+  }
+
   Future<void> _requestRestore() async {
     if (_busy) return;
+    setState(_stopAutoSave);
     if (widget.draft.hasChanges) {
       setState(() {
         _confirmServerRestore = true;
@@ -101,11 +137,13 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     await _serverDraft('load');
   }
 
-  Future<void> _serverDraft(String action, {bool replaceLocal = false}) async {
+  Future<void> _serverDraft(String action, {bool replaceLocal = false, bool automatic = false}) async {
     if (_busy) return;
     if (action == 'load' && widget.draft.hasChanges && !replaceLocal) return;
     if (action == 'save' && !widget.draft.hasChanges) return;
     if (action == 'delete' && widget.draft.serverRevision == null) return;
+    _autoSaveTimer?.cancel();
+    if (action != 'save') _stopAutoSave();
     _saveDraft();
     final payload = <String, dynamic>{
       for (final entry in _controllers.entries) entry.key: entry.value.text,
@@ -123,7 +161,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       if (!mounted) return;
       final status = result['status'];
       if (status == 'conflict') {
-        setState(() => _draftMessage = 'Salinan pelayan berubah atau tamat tempoh. Tiada draf ditindih. Gunakan Pulihkan Draf Tersimpan untuk mendapatkan versi terkini. Maklumat pada borang masih kekal sehingga anda mengesahkan pemulihan yang berjaya.');
+        setState(() { _stopAutoSave(); _draftMessage = 'Salinan pelayan berubah atau tamat tempoh. Tiada draf ditindih. Gunakan Pulihkan Draf Tersimpan untuk mendapatkan versi terkini. Maklumat pada borang masih kekal sehingga anda mengesahkan pemulihan yang berjaya.'; });
         return;
       }
       if (action == 'load' && status == 'empty') {
@@ -156,6 +194,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
           _roleRevision++;
           widget.draft.serverRevision = revision;
           _saveDraft();
+          _autoSaveDirty = false;
           _clearResult();
           _draftMessage = 'Draf dipulihkan. Semak maklumat sebelum meneruskan.';
         });
@@ -164,7 +203,8 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       if (action == 'save' && status == 'saved' && result['revision'] is String) {
         setState(() {
           widget.draft.serverRevision = result['revision'] as String;
-          _draftMessage = 'Draf disimpan pada pelayan. Boleh dipulihkan selama 24 jam. Tiada jemputan dihantar.';
+          _autoSaveDirty = false;
+          _draftMessage = automatic ? 'Draf disimpan secara automatik pada pelayan.' : 'Draf disimpan pada pelayan. Boleh dipulihkan selama 24 jam. Tiada jemputan dihantar.';
         });
         return;
       }
@@ -178,7 +218,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       throw StateError('Unexpected draft response');
     } catch (_) {
       if (mounted) {
-        setState(() => _draftMessage = 'Operasi draf tidak dapat disahkan. Semak sambungan dan akses. Jangan anggap salinan pelayan telah disimpan atau dipadam.');
+        setState(() { _stopAutoSave(); _draftMessage = 'Operasi draf tidak dapat disahkan. Auto-Save dihentikan. Semak sambungan dan pulihkan versi pelayan sebelum mencuba semula.'; });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -186,6 +226,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   }
 
   void _leaveForm() {
+    setState(_stopAutoSave);
     if (!widget.draft.hasChanges) {
       widget.onBack();
       return;
@@ -199,6 +240,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -245,7 +287,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
         !widget.positions.any((p) => p['code'] == _position)) {
       return;
     }
-    setState(() { _busy = true; _clearResult(); });
+    setState(() { _stopAutoSave(); _busy = true; _clearResult(); });
     try {
       final client = SupabaseService.client;
       final session = client.auth.currentSession;
@@ -300,7 +342,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       keyboardType: field.endsWith('email') ? TextInputType.emailAddress :
         field == 'phone_number' ? TextInputType.phone : TextInputType.text,
       validator: (v) => _validate(field, v),
-      onChanged: (_) => setState(() { _saveDraft(); _clearResult(); })),
+      onChanged: (_) => setState(_changed)),
   );
 
   @override
@@ -320,6 +362,22 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
           AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('Draf pelayan (pilihan). Untuk ujian, gunakan data rekaan sahaja. Salinan boleh dipulihkan selama 24 jam selepas disimpan.'),
             const SizedBox(height: 8),
+            AppButton(label: _autoSaveEnabled ? 'Matikan Auto-Save' : 'Hidupkan Auto-Save (5 saat)',
+              type: AppButtonType.secondary,
+              onPressed: _busy || _confirmServerDelete || _confirmServerRestore || _confirmDiscard ? null : () {
+                setState(() {
+                  if (_autoSaveEnabled) {
+                    _stopAutoSave();
+                  } else {
+                    _autoSaveEnabled = true;
+                    _scheduleAutoSave();
+                  }
+                });
+              }),
+            Text(_autoSaveEnabled
+              ? (_autoSaveDirty ? 'Auto-Save aktif. Perubahan menunggu penyimpanan.' : 'Auto-Save aktif. Tiada perubahan menunggu.')
+              : 'Auto-Save tidak aktif. Simpan Draf masih boleh digunakan.'),
+            const SizedBox(height: 8),
             AppButton(label: 'Pulihkan Draf Tersimpan', type: AppButtonType.secondary,
               onPressed: _busy ? null : _requestRestore),
             if (_confirmServerRestore) ...[
@@ -336,7 +394,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
             if (widget.draft.serverRevision != null) ...[
               const SizedBox(height: 8),
               AppButton(label: 'Padam Salinan Pelayan', type: AppButtonType.danger,
-                onPressed: _busy ? null : () => setState(() { _confirmServerDelete = true; _confirmServerRestore = false; })),
+                onPressed: _busy ? null : () => setState(() { _stopAutoSave(); _confirmServerDelete = true; _confirmServerRestore = false; })),
               if (_confirmServerDelete) ...[
                 const Text('Padam salinan pelayan? Maklumat pada borang tidak dipadam.'),
                 AppButton(label: 'Sahkan Padam Salinan', type: AppButtonType.danger,
@@ -358,13 +416,13 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               AppDropdown<String>(key: ValueKey(_positionRevision), label: 'Jawatan', isRequired: true, enabled: !_busy,
                 initialValue: _position,
                 items: [for (final p in widget.positions) DropdownMenuItem(value: p['code'] as String, child: Text(p['label'] as String))],
-                onChanged: (v) => setState(() { _position = v; _role = _suggestions[v]; _roleRevision++; _saveDraft(); _clearResult(); })),
+                onChanged: (v) => setState(() { _position = v; _role = _suggestions[v]; _roleRevision++; _changed(); })),
               _field('position_grade'),
               const SizedBox(height: 12),
               AppDropdown<String>(key: ValueKey(_roleRevision), label: 'Peranan sistem', isRequired: true,
                 enabled: !_busy, initialValue: _role,
                 items: [for (final entry in _roles.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value))],
-                onChanged: (v) => setState(() { _role = v; _saveDraft(); _clearResult(); })),
+                onChanged: (v) => setState(() { _role = v; _changed(); })),
               const SizedBox(height: 12),
               const Text('Peranan dicadangkan berdasarkan jawatan dan boleh disemak sebelum pendaftaran.'),
               const Divider(height: 32),
