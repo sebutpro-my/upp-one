@@ -5,6 +5,7 @@ class RegistrationDraft {
   final Map<String, String> fields = {};
   String? position;
   String? role;
+  String? serverRevision;
 
   bool get hasChanges => fields.values.any((value) => value.isNotEmpty) ||
       position != null || role != null;
@@ -14,5 +15,6 @@ class RegistrationDraft {
     fields.clear();
     position = null;
     role = null;
+    serverRevision = null;
   }
 }
