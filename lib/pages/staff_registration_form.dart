@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/services/supabase_service.dart';
+import '../core/services/supabase_session_identity_service.dart';
 import '../core/services/form_draft_service.dart';
 import '../core/models/registration_draft.dart';
 import '../core/theme/app_colors.dart';
@@ -13,7 +14,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_dropdown.dart';
 import '../widgets/app_text_field.dart';
 
-/// Validation-only form. No registration mutation is sent by this version.
+/// Registration form with one server-armed pilot; general registration is locked.
 class StaffRegistrationForm extends StatefulWidget {
   final List<Map<String, dynamic>> positions;
   final VoidCallback onBack;
@@ -60,6 +61,18 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   String? _message;
   bool _busy = false;
   bool _verified = false;
+  static const _pilotId = '9c913e38-8b69-4bce-8c8c-f41dd9d9a8c2';
+  static const _pilotVersion = '1.5C-UI-PILOT-R3';
+  bool _pilotReady = false;
+  bool _attempted = false;
+  bool _completed = false;
+  bool _confirmInvite = false;
+  String? _pilotSessionId;
+  bool get _pilotProfile => _value('full_name') == 'UPP ONE UI Pilot' &&
+      _value('display_name') == 'UI Pilot' && _position == 'pj' &&
+      _role == 'technical_officer' &&
+      ['official_email', 'phone_number', 'position_grade'].every((k) => _value(k).isEmpty);
+
   int _roleRevision = 0;
   int _positionRevision = 0;
   Timer? _autoSaveTimer;
@@ -125,7 +138,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   }
 
   Future<void> _requestRestore() async {
-    if (_busy) return;
+    if (_busy || _attempted || _confirmInvite) return;
     setState(_stopAutoSave);
     if (widget.draft.hasChanges) {
       setState(() {
@@ -138,7 +151,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   }
 
   Future<void> _serverDraft(String action, {bool replaceLocal = false, bool automatic = false}) async {
-    if (_busy) return;
+    if (_busy || _confirmInvite || (_attempted && !(action == 'delete' && _completed))) return;
     if (action == 'load' && widget.draft.hasChanges && !replaceLocal) return;
     if (action == 'save' && !widget.draft.hasChanges) return;
     if (action == 'delete' && widget.draft.serverRevision == null) return;
@@ -252,6 +265,8 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   void _clearResult() {
     _confirmServerRestore = false;
     _verified = false;
+    _pilotReady = false;
+    _confirmInvite = false;
     _message = null;
   }
 
@@ -298,11 +313,14 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       final data = gate.data;
       if (gate.status != 200 || data is! Map || data['code'] != 'AUTHORIZED' ||
           data['permission'] != 'accounts.create' || data['authorized'] != true ||
-          data['account_mutations_enabled'] != false || data['pilot_enabled'] != false) {
+          data['account_mutations_enabled'] != false) {
         throw StateError('Gate not confirmed');
       }
       if (!mounted || client.auth.currentSession?.user.id != session.user.id) return;
-      final requestId = _newRequestId();
+      final pilot = data['version'] == _pilotVersion &&
+          data['pilot_enabled'] == true && data['pilot_request_id'] == _pilotId;
+      final requestId = pilot && _pilotProfile ? _pilotId : _newRequestId();
+      final sessionId = SupabaseSessionIdentityService.currentSessionId;
       final response = await client.functions.invoke('manage-staff-accounts', headers: headers,
         body: {
           'operation': 'validate_registration',
@@ -325,6 +343,8 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       }
       setState(() {
         _verified = true;
+        _pilotReady = pilot && _pilotProfile && requestId == _pilotId && sessionId != null && SupabaseSessionIdentityService.currentSessionId == sessionId;
+        _pilotSessionId = _pilotReady ? sessionId : null;
         _message = 'Format maklumat disahkan oleh pelayan. Tiada akaun dicipta atau e-mel dihantar. Semakan ini tidak mengesahkan e-mel belum berdaftar.';
       });
     } catch (_) {
@@ -334,10 +354,61 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     }
   }
 
+  Future<void> _pilotAction({required bool send}) async {
+    if (_busy || (send && (!_pilotReady || !_verified || !_confirmInvite ||
+        _attempted || !_pilotProfile || _pilotSessionId == null ||
+        SupabaseSessionIdentityService.currentSessionId != _pilotSessionId))) {
+      return;
+    }
+    final client = SupabaseService.client;
+    final session = client.auth.currentSession;
+    final sessionId = SupabaseSessionIdentityService.currentSessionId;
+    if (session == null || sessionId == null) return;
+    bool current() => mounted && client.auth.currentSession?.user.id == session.user.id &&
+        SupabaseSessionIdentityService.currentSessionId == sessionId;
+    setState(() {
+      _stopAutoSave();
+      _busy = true;
+      _confirmInvite = false;
+      if (send) _attempted = true;
+      _message = send ? 'Permintaan pilot sedang diproses. Jangan hantar semula.' : 'Menyemak status pilot.';
+    });
+    try {
+      final headers = {'Authorization': 'Bearer ${session.accessToken}'};
+      final response = await client.functions.invoke('manage-staff-accounts',
+        headers: headers, body: send ? {
+          'operation': 'register_staff', 'request_id': _pilotId,
+          'login_email': _value('login_email').toLowerCase(), 'role_code': _role,
+          'profile': {'full_name': _value('full_name'), 'display_name': _value('display_name'), 'position_code': _position},
+        } : {'operation': 'registration_status', 'request_id': _pilotId},
+      ).timeout(const Duration(seconds: 90));
+      if (!current()) return;
+      final result = response.data;
+      if (response.status != 200 || result is! Map || result['version'] != _pilotVersion || result['request_id'] != _pilotId) {
+        throw StateError('Unconfirmed pilot outcome');
+      }
+      final completed = result['code'] == 'REGISTRATION_COMPLETED' ||
+          (result['code'] == 'REGISTRATION_STATUS' && result['status'] == 'completed');
+      setState(() {
+        _completed = completed;
+        if (completed) _attempted = true;
+        _message = completed
+            ? 'Pendaftaran pilot disahkan selesai. Semak senarai kakitangan dan peti e-mel ujian. Padam salinan draf jika berkaitan.'
+            : 'Status pilot: ${result['status']}. Jangan hantar semula; semak status atau hubungi pentadbir.';
+      });
+    } catch (_) {
+      if (current()) {
+        setState(() => _message = 'Keputusan belum dapat disahkan. Jangan hantar semula. Gunakan Semak Status Pilot; jika gagal, semak rekod pelayan.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Widget _field(String field) => Padding(
     padding: const EdgeInsets.only(top: 12),
     child: AppTextField(label: _labels[field]!, controller: _controllers[field],
-      maxLength: _limits[field], enabled: !_busy,
+      maxLength: _limits[field], enabled: !_busy && !_attempted && !_confirmInvite,
       isRequired: field == 'full_name' || field == 'login_email',
       keyboardType: field.endsWith('email') ? TextInputType.emailAddress :
         field == 'phone_number' ? TextInputType.phone : TextInputType.text,
@@ -357,14 +428,14 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
             icon: const Icon(Icons.arrow_back), label: const Text('Pengurusan Kakitangan'))),
           Text('Daftar Kakitangan Baharu', style: AppTypography.headingLarge(dark)),
           const SizedBox(height: 8),
-          const Text('Mod semakan sahaja. Penghantaran jemputan belum dibuka.'),
+          const Text('Pendaftaran umum dikunci. Penghantaran hanya untuk pilot yang diaktifkan pada pelayan.'),
           const SizedBox(height: 12),
           AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('Draf pelayan (pilihan). Untuk ujian, gunakan data rekaan sahaja. Salinan boleh dipulihkan selama 24 jam selepas disimpan.'),
             const SizedBox(height: 8),
             AppButton(label: _autoSaveEnabled ? 'Matikan Auto-Save' : 'Hidupkan Auto-Save (5 saat)',
               type: AppButtonType.secondary,
-              onPressed: _busy || _confirmServerDelete || _confirmServerRestore || _confirmDiscard ? null : () {
+              onPressed: _busy || _attempted || _confirmInvite || _confirmServerDelete || _confirmServerRestore || _confirmDiscard ? null : () {
                 setState(() {
                   if (_autoSaveEnabled) {
                     _stopAutoSave();
@@ -379,7 +450,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               : 'Auto-Save tidak aktif. Simpan Draf masih boleh digunakan.'),
             const SizedBox(height: 8),
             AppButton(label: 'Pulihkan Draf Tersimpan', type: AppButtonType.secondary,
-              onPressed: _busy ? null : _requestRestore),
+              onPressed: _busy || _attempted || _confirmInvite ? null : _requestRestore),
             if (_confirmServerRestore) ...[
               const SizedBox(height: 8),
               const Text('Pulihkan versi terkini daripada pelayan? Maklumat pada borang akan digantikan jika pemulihan berjaya.'),
@@ -390,11 +461,11 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
             ],
             const SizedBox(height: 8),
             AppButton(label: 'Simpan Draf', type: AppButtonType.secondary,
-              onPressed: _busy || !widget.draft.hasChanges ? null : () => _serverDraft('save')),
+              onPressed: _busy || _attempted || _confirmInvite || !widget.draft.hasChanges ? null : () => _serverDraft('save')),
             if (widget.draft.serverRevision != null) ...[
               const SizedBox(height: 8),
               AppButton(label: 'Padam Salinan Pelayan', type: AppButtonType.danger,
-                onPressed: _busy ? null : () => setState(() { _stopAutoSave(); _confirmServerDelete = true; _confirmServerRestore = false; })),
+                onPressed: _busy || _confirmInvite || (_attempted && !_completed) ? null : () => setState(() { _stopAutoSave(); _confirmServerDelete = true; _confirmServerRestore = false; })),
               if (_confirmServerDelete) ...[
                 const Text('Padam salinan pelayan? Maklumat pada borang tidak dipadam.'),
                 AppButton(label: 'Sahkan Padam Salinan', type: AppButtonType.danger,
@@ -413,14 +484,14 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               const Divider(height: 32),
               Text('Maklumat Perjawatan', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
-              AppDropdown<String>(key: ValueKey(_positionRevision), label: 'Jawatan', isRequired: true, enabled: !_busy,
+              AppDropdown<String>(key: ValueKey(_positionRevision), label: 'Jawatan', isRequired: true, enabled: !_busy && !_attempted && !_confirmInvite,
                 initialValue: _position,
                 items: [for (final p in widget.positions) DropdownMenuItem(value: p['code'] as String, child: Text(p['label'] as String))],
                 onChanged: (v) => setState(() { _position = v; _role = _suggestions[v]; _roleRevision++; _changed(); })),
               _field('position_grade'),
               const SizedBox(height: 12),
               AppDropdown<String>(key: ValueKey(_roleRevision), label: 'Peranan sistem', isRequired: true,
-                enabled: !_busy, initialValue: _role,
+                enabled: !_busy && !_attempted && !_confirmInvite, initialValue: _role,
                 items: [for (final entry in _roles.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value))],
                 onChanged: (v) => setState(() { _role = v; _changed(); })),
               const SizedBox(height: 12),
@@ -429,9 +500,17 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               if (_message != null) Padding(padding: const EdgeInsets.only(bottom: 12),
                 child: Text(_message!, style: Theme.of(context).textTheme.bodyMedium)),
               AppButton(label: _verified ? 'Semak Semula Maklumat' : 'Semak Maklumat',
-                isLoading: _busy, onPressed: _busy ? null : _check),
+                isLoading: _busy, onPressed: _busy || _attempted || _confirmInvite ? null : _check),
               const SizedBox(height: 8),
-              const AppButton(label: 'Hantar Jemputan (Belum Dibuka)', onPressed: null),
+              AppButton(label: _completed ? 'Pilot selesai' : 'Hantar Jemputan Pilot',
+                onPressed: _busy || !_pilotReady || _attempted || _confirmInvite ? null : () => setState(() { _stopAutoSave(); _confirmInvite = true; })),
+              if (_confirmInvite) ...[
+                Text('Hantar jemputan ujian kepada ${_value('login_email')}? Satu permintaan pilot sahaja.'),
+                AppButton(label: 'Sahkan Hantar Jemputan Pilot', onPressed: _busy ? null : () => _pilotAction(send: true)),
+                AppButton(label: 'Batal Penghantaran', type: AppButtonType.secondary, onPressed: _busy ? null : () => setState(() => _confirmInvite = false)),
+              ],
+              AppButton(label: 'Semak Status Pilot', type: AppButtonType.secondary,
+                onPressed: _busy || _confirmInvite ? null : () => _pilotAction(send: false)),
               const SizedBox(height: 8),
               AppButton(label: 'Batal', type: AppButtonType.secondary, onPressed: _busy ? null : _leaveForm),
               if (_confirmDiscard) ...[
