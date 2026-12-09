@@ -102,7 +102,9 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   Future<void> _check() async {
     if (_busy || _form.currentState?.validate() != true ||
         _position == null || !_roles.containsKey(_role) ||
-        !widget.positions.any((p) => p['code'] == _position)) return;
+        !widget.positions.any((p) => p['code'] == _position)) {
+      return;
+    }
     setState(() { _busy = true; _clearResult(); });
     try {
       final client = SupabaseService.client;
