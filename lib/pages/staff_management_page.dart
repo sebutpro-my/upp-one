@@ -188,7 +188,14 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
       ],
       if (widget.canManage) ...[
         const Divider(height: 32),
-        _AccountAdministrationPanel(key: ValueKey('account-admin-$id'), userId: id),
+        _AccountAdministrationPanel(
+          key: ValueKey('account-admin-$id'), userId: id,
+          actorNames: {
+            for (final staff in _staff)
+              if (_value(staff, 'full_name').trim().isNotEmpty)
+                _value(staff, 'user_id'): _value(staff, 'full_name'),
+          },
+        ),
       ],
       if (widget.canManage && !self && hasProfile) ...[
         const Divider(height: 32), const Text('Pengurusan status akaun'), const SizedBox(height: 12),
@@ -268,7 +275,9 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
 // Kept inside the existing guarded staff detail, not a separate Navigator route.
 class _AccountAdministrationPanel extends StatefulWidget {
   final String userId;
-  const _AccountAdministrationPanel({super.key, required this.userId});
+  final Map<String, String> actorNames;
+  const _AccountAdministrationPanel({super.key, required this.userId,
+    required this.actorNames});
 
   @override
   State<_AccountAdministrationPanel> createState() => _AccountAdministrationPanelState();
@@ -304,6 +313,90 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
     'deactivate' => 'Nyahaktif akaun',
     _ => code,
   };
+
+  String _auditTime(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return 'Masa tidak tersedia';
+    const months = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun',
+      'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    final second = date.second.toString().padLeft(2, '0');
+    return '${date.day} ${months[date.month - 1]} ${date.year} · $hour:$minute:$second (waktu tempatan)';
+  }
+
+  Widget _auditValue(String label, String value) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: theme.textTheme.labelMedium),
+        const SizedBox(height: 6),
+        Text(value, style: theme.textTheme.bodyMedium),
+      ]),
+    );
+  }
+
+  Widget _auditCard(Map<String, dynamic> row) {
+    final theme = Theme.of(context);
+    final operation = row['operation']?.toString() ?? '';
+    final actorId = row['actor_user_id']?.toString() ?? '';
+    final actorName = widget.actorNames[actorId] ??
+        (actorId.isNotEmpty && actorId == _actor
+            ? 'Akaun anda (nama profil belum tersedia)'
+            : 'Nama pelaksana tidak tersedia');
+    final hasRoles = row['old_roles'] is List && row['new_roles'] is List;
+    final hasStatus = row['old_status'] != null && row['new_status'] != null;
+    String statusLabel(dynamic value) =>
+        UserAccessStatus.fromCode(value.toString())?.label ?? value.toString();
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(12),
+        color: theme.colorScheme.surface,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(operation == 'change_roles' ? Icons.security : Icons.history,
+            color: theme.colorScheme.primary),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_operation(operation), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(_auditTime(row['created_at']), style: theme.textTheme.bodySmall),
+          ])),
+        ]),
+        if (hasRoles || hasStatus) ...[
+          const Divider(height: 24),
+          _auditValue('Sebelum perubahan', hasRoles
+              ? _roleList(row['old_roles']) : statusLabel(row['old_status'])),
+          Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Icon(Icons.arrow_downward, color: theme.colorScheme.primary)),
+          _auditValue('Selepas perubahan', hasRoles
+              ? _roleList(row['new_roles']) : statusLabel(row['new_status'])),
+        ] else ...[
+          const SizedBox(height: 12),
+          Text('Butiran sebelum dan selepas tidak direkodkan untuk aktiviti ini.',
+            style: theme.textTheme.bodySmall),
+        ],
+        const Divider(height: 24),
+        Text('Dilaksanakan oleh', style: theme.textTheme.labelMedium),
+        const SizedBox(height: 4),
+        Text(actorName, style: theme.textTheme.bodyMedium),
+        if (actorId.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          SelectableText('ID pelaksana: $actorId', style: theme.textTheme.bodySmall),
+        ],
+      ]),
+    );
+  }
 
   Future<void> _load({String? notice}) async {
     if (!_current || _busy) return;
@@ -431,17 +524,8 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
         const Text('Sehingga 50 rekod terkini.'),
         if (_auditNotice != null) Text(_auditNotice!),
         if (_history?.isEmpty == true) const Text('Tiada rekod aktiviti.'),
-        for (final row in _history ?? <Map<String, dynamic>>[]) ...[
-          const Divider(),
-          Text(_operation(row['operation'].toString()), style: Theme.of(context).textTheme.titleSmall),
-          Text(DateTime.tryParse(row['created_at'].toString())?.toLocal().toString() ?? 'Masa tidak tersedia'),
-          Text('ID pelaksana: ${row['actor_user_id']}'),
-          if (row['old_status'] != null) Text('Status: ${row['old_status']} → ${row['new_status']}'),
-          if (row['old_roles'] != null) ...[
-            Text('Peranan asal: ${_roleList(row['old_roles'])}'),
-            Text('Peranan baharu: ${_roleList(row['new_roles'])}'),
-          ],
-        ],
+        for (final row in _history ?? <Map<String, dynamic>>[])
+          _auditCard(row),
       ],
     ]);
   }
