@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'staff_registration_form.dart';
 
 import '../core/models/user_access_profile.dart';
 import '../core/services/supabase_service.dart';
@@ -45,6 +46,7 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
   bool _loading = true;
   bool _busy = false;
   bool _failed = false;
+  bool _registrationOpen = false;
 
   @override
   void initState() { super.initState(); _load(); }
@@ -200,6 +202,12 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_registrationOpen && widget.canManage) {
+      return StaffRegistrationForm(
+        positions: _positions.where((p) => p['is_active'] == true).toList(),
+        onBack: () => setState(() => _registrationOpen = false),
+      );
+    }
     final dark = Theme.of(context).brightness == Brightness.dark;
     final query = _search.text.trim().toLowerCase();
     final filtered = _staff.where((row) => (_status == 'all' || row['status'] == _status) &&
@@ -226,7 +234,11 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
           const SizedBox(height: 12),
           AppDropdown<String>(label: 'Status akaun', initialValue: _status, items: [const DropdownMenuItem(value: 'all', child: Text('Semua status')), for (final s in UserAccessStatus.values) DropdownMenuItem(value: s.code, child: Text(s.label))], onChanged: (v) => setState(() => _status = v ?? 'all')),
           const SizedBox(height: 12), AppButton(label: 'Muat Semula', icon: Icons.refresh, type: AppButtonType.secondary, onPressed: _busy ? null : () => _load()),
-          if (widget.canManage) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Pendaftaran baharu masih ditutup sementara semakan keselamatan diselesaikan.')),
+          if (widget.canManage) ...[
+            const SizedBox(height: 12),
+            AppButton(label: 'Daftar Kakitangan Baharu', icon: Icons.person_add, onPressed: _busy ? null : () => setState(() => _registrationOpen = true)),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Borang dalam mod semakan. Penghantaran jemputan masih ditutup.')),
+          ],
           if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Tiada rekod sepadan.')),
           for (final row in filtered) ...[
             const SizedBox(height: 10), AppCard(onTap: _busy ? null : () => _select(row), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
