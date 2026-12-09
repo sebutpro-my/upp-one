@@ -68,10 +68,18 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   bool _completed = false;
   bool _confirmInvite = false;
   String? _pilotSessionId;
-  bool get _pilotProfile => _value('full_name') == 'UPP ONE UI Pilot' &&
-      _value('display_name') == 'UI Pilot' && _position == 'pj' &&
-      _role == 'technical_officer' &&
-      ['official_email', 'phone_number', 'position_grade'].every((k) => _value(k).isEmpty);
+  List<String> get _pilotProfileIssues => [
+    if (_value('full_name') != 'UPP ONE UI Pilot')
+      'Nama penuh mesti tepat: UPP ONE UI Pilot.',
+    if (_value('display_name') != 'UI Pilot')
+      'Nama paparan mesti tepat: UI Pilot.',
+    if (_position != 'pj') 'Jawatan mesti Penolong Jurutera.',
+    if (_role != 'technical_officer') 'Peranan mesti Pegawai teknikal.',
+    if (_value('official_email').isNotEmpty) 'Kosongkan E-mel rasmi.',
+    if (_value('phone_number').isNotEmpty) 'Kosongkan Nombor telefon.',
+    if (_value('position_grade').isNotEmpty) 'Kosongkan Gred jawatan.',
+  ];
+  bool get _pilotProfile => _pilotProfileIssues.isEmpty;
 
   int _roleRevision = 0;
   int _positionRevision = 0;
@@ -345,7 +353,21 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
         _verified = true;
         _pilotReady = pilot && _pilotProfile && requestId == _pilotId && sessionId != null && SupabaseSessionIdentityService.currentSessionId == sessionId;
         _pilotSessionId = _pilotReady ? sessionId : null;
-        _message = 'Format maklumat disahkan oleh pelayan. Tiada akaun dicipta atau e-mel dihantar. Semakan ini tidak mengesahkan e-mel belum berdaftar.';
+        final reasons = <String>[
+          if (data['version'] != _pilotVersion) 'Versi pelayan tidak sepadan.',
+          if (data['pilot_enabled'] != true) 'Pilot belum aktif pada pelayan.',
+          if (data['pilot_request_id'] != _pilotId) 'ID pilot daripada pelayan tidak sepadan.',
+          ..._pilotProfileIssues,
+          if (requestId != _pilotId) 'Semakan menggunakan ID biasa, bukan ID pilot.',
+          if (sessionId == null || SupabaseSessionIdentityService.currentSessionId != sessionId)
+            'Identiti sesi tidak dapat disahkan atau telah berubah.',
+          if (_attempted) 'Percubaan penghantaran sudah dibuat. Semak status, jangan hantar semula.',
+        ];
+        final readiness = _pilotReady && !_attempted
+            ? 'Pilot sedia untuk pengesahan penghantaran.'
+            : 'Penghantaran pilot dikunci:\n${reasons.join('\n')}';
+        _message = 'Format maklumat disahkan. Tiada akaun dicipta atau e-mel dihantar. '
+            'Semakan ini tidak mengesahkan e-mel belum berdaftar.\n\n$readiness';
       });
     } catch (_) {
       if (mounted) setState(() => _message = 'Semakan tidak dapat disahkan. Semak sambungan dan kebenaran akses. Tiada permintaan pendaftaran dihantar.');
@@ -429,6 +451,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
           Text('Daftar Kakitangan Baharu', style: AppTypography.headingLarge(dark)),
           const SizedBox(height: 8),
           const Text('Pendaftaran umum dikunci. Penghantaran hanya untuk pilot yang diaktifkan pada pelayan.'),
+          const Text('UI Pilot R3 — Diagnostik FIX-2'),
           const SizedBox(height: 12),
           AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('Draf pelayan (pilihan). Untuk ujian, gunakan data rekaan sahaja. Salinan boleh dipulihkan selama 24 jam selepas disimpan.'),
