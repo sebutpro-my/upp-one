@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/services/supabase_service.dart';
+import '../core/models/registration_draft.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../widgets/app_button.dart';
@@ -14,8 +15,9 @@ import '../widgets/app_text_field.dart';
 class StaffRegistrationForm extends StatefulWidget {
   final List<Map<String, dynamic>> positions;
   final VoidCallback onBack;
+  final RegistrationDraft draft;
 
-  const StaffRegistrationForm({super.key, required this.positions, required this.onBack});
+  const StaffRegistrationForm({super.key, required this.positions, required this.onBack, required this.draft});
 
   @override
   State<StaffRegistrationForm> createState() => _StaffRegistrationFormState();
@@ -57,6 +59,40 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   bool _busy = false;
   bool _verified = false;
   int _roleRevision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final entry in _controllers.entries) {
+      entry.value.text = widget.draft.fields[entry.key] ?? '';
+    }
+    if (widget.positions.any((p) => p['code'] == widget.draft.position)) {
+      _position = widget.draft.position;
+      _role = _roles.containsKey(widget.draft.role) ? widget.draft.role : null;
+    }
+    widget.draft.position = _position;
+    widget.draft.role = _role;
+  }
+
+  void _saveDraft() {
+    for (final entry in _controllers.entries) {
+      widget.draft.fields[entry.key] = entry.value.text;
+    }
+    widget.draft.position = _position;
+    widget.draft.role = _role;
+  }
+
+  void _leaveForm() {
+    if (!widget.draft.hasChanges) {
+      widget.onBack();
+      return;
+    }
+    setState(() {
+      _confirmDiscard = true;
+    });
+  }
+
+  bool _confirmDiscard = false;
 
   @override
   void dispose() {
@@ -160,7 +196,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       keyboardType: field.endsWith('email') ? TextInputType.emailAddress :
         field == 'phone_number' ? TextInputType.phone : TextInputType.text,
       validator: (v) => _validate(field, v),
-      onChanged: (_) => setState(_clearResult)),
+      onChanged: (_) => setState(() { _saveDraft(); _clearResult(); })),
   );
 
   @override
@@ -171,7 +207,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
         constraints: const BoxConstraints(maxWidth: 760),
         child: ListView(padding: const EdgeInsets.all(20), children: [
           Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            onPressed: _busy ? null : widget.onBack,
+            onPressed: _busy ? null : _leaveForm,
             icon: const Icon(Icons.arrow_back), label: const Text('Pengurusan Kakitangan'))),
           Text('Daftar Kakitangan Baharu', style: AppTypography.headingLarge(dark)),
           const SizedBox(height: 8),
@@ -187,13 +223,13 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               AppDropdown<String>(label: 'Jawatan', isRequired: true, enabled: !_busy,
                 initialValue: _position,
                 items: [for (final p in widget.positions) DropdownMenuItem(value: p['code'] as String, child: Text(p['label'] as String))],
-                onChanged: (v) => setState(() { _position = v; _role = _suggestions[v]; _roleRevision++; _clearResult(); })),
+                onChanged: (v) => setState(() { _position = v; _role = _suggestions[v]; _roleRevision++; _saveDraft(); _clearResult(); })),
               _field('position_grade'),
               const SizedBox(height: 12),
               AppDropdown<String>(key: ValueKey(_roleRevision), label: 'Peranan sistem', isRequired: true,
                 enabled: !_busy, initialValue: _role,
                 items: [for (final entry in _roles.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value))],
-                onChanged: (v) => setState(() { _role = v; _clearResult(); })),
+                onChanged: (v) => setState(() { _role = v; _saveDraft(); _clearResult(); })),
               const SizedBox(height: 12),
               const Text('Peranan dicadangkan berdasarkan jawatan dan boleh disemak sebelum pendaftaran.'),
               const Divider(height: 32),
@@ -204,7 +240,14 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               const SizedBox(height: 8),
               const AppButton(label: 'Hantar Jemputan (Belum Dibuka)', onPressed: null),
               const SizedBox(height: 8),
-              AppButton(label: 'Batal', type: AppButtonType.secondary, onPressed: _busy ? null : widget.onBack),
+              AppButton(label: 'Batal', type: AppButtonType.secondary, onPressed: _busy ? null : _leaveForm),
+              if (_confirmDiscard) ...[
+                const SizedBox(height: 12),
+                const Text('Buang maklumat yang belum disimpan?'),
+                AppButton(label: 'Buang Draf', onPressed: _busy ? null : widget.onBack),
+                AppButton(label: 'Sambung Pengisian', type: AppButtonType.secondary,
+                  onPressed: () => setState(() => _confirmDiscard = false)),
+              ],
             ],
           ))),
         ]),

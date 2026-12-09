@@ -7,6 +7,7 @@ import '../core/controllers/inactivity_controller.dart';
 import '../core/controllers/session_coordinator.dart';
 import '../core/controllers/session_lifecycle_controller.dart';
 import '../core/models/auth_session_info.dart';
+import '../core/models/registration_draft.dart';
 import '../core/models/sign_out_result.dart';
 import '../core/services/supabase_auth_state_service.dart';
 import '../core/services/supabase_session_identity_service.dart';
@@ -89,6 +90,7 @@ class _ManagedSessionPageState
 
   bool _accessRetrying = false;
   bool _staffOpen = false;
+  final _registrationDraft = RegistrationDraft();
   
   bool _accessTerminationStarted = false;
 
@@ -403,6 +405,8 @@ void _beginAccessTermination() {
   }
 
   _accessTerminationStarted = true;
+  _registrationDraft.clear();
+  _staffOpen = false;
 
   _stopAccessProfileRuntime();
 }
@@ -413,6 +417,11 @@ void _beginAccessTermination() {
   }
 
   final coordinator = _coordinator;
+
+  if (_boundSessionId != null && !_identityMatches) {
+    _registrationDraft.clear();
+    _staffOpen = false;
+  }
 
   if (coordinator?.isTerminationPending == true ||
       coordinator?.isEnded == true ||
@@ -813,7 +822,7 @@ final processing = _busy ||
   }
 
   Widget _buildAccessGuard(
-  Widget Function(bool canView, bool canManage, bool canUpdate) contentBuilder,
+  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate) contentBuilder,
 ) {
   final runtime = _accessProfileRuntime;
 
@@ -871,6 +880,32 @@ final processing = _busy ||
         },
       );
 
+      // Temporary idle/loading states must not erase working input.
+      // Definitive denial, errors or loss of permission discard it.
+      if (result.hasError || !_identityMatches ||
+          (result.isReady && !controller.policy.allows(
+            module: AccessModule.dashboard, action: AccessAction.view,
+          ))) {
+        _registrationDraft.clear();
+        _staffOpen = false;
+      } else if (result.isReady) {
+        final canView = controller.policy.allows(
+          module: AccessModule.accounts, action: AccessAction.view,
+        );
+        final canManage = controller.policy.allows(
+          module: AccessModule.accounts, action: AccessAction.manage,
+        );
+        final canCreate = controller.policy.allows(
+          module: AccessModule.accounts, action: AccessAction.create,
+        );
+        if (!canView || !canManage || !canCreate) {
+          _registrationDraft.clear();
+        }
+        if (!canView) {
+          _staffOpen = false;
+        }
+      }
+
       return AccessGuard(
         result: result,
         policy: controller.policy,
@@ -890,6 +925,7 @@ final processing = _busy ||
           controller.policy.allows(module: AccessModule.accounts, action: AccessAction.view),
           controller.policy.allows(module: AccessModule.accounts, action: AccessAction.manage),
           controller.policy.allows(module: AccessModule.accounts, action: AccessAction.update),
+          controller.policy.allows(module: AccessModule.accounts, action: AccessAction.create),
         ),
       );
     },
@@ -944,12 +980,17 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              (canView, canManage, canUpdate) => _staffOpen && canView
+              (canView, canManage, canUpdate, canCreate) => _staffOpen && canView
                 ? StaffManagementPage(
-                    key: ValueKey('staff-$canManage-$canUpdate'),
+                    key: ValueKey('staff-$canManage-$canUpdate-$canCreate'),
+                    registrationDraft: _registrationDraft,
+                    canCreate: canCreate,
                     canManage: canManage,
                     canUpdate: canUpdate && canManage,
-                    onBack: () => setState(() => _staffOpen = false),
+                    onBack: () => setState(() {
+                      _registrationDraft.clear();
+                      _staffOpen = false;
+                    }),
                   )
                 : AuthenticationSuccessPage(
                 onOpenStaff: canView && !_usesCustomSession
@@ -976,6 +1017,7 @@ final processing = _busy ||
 
   @override
   void dispose() {
+    _registrationDraft.clear();
     _dismissLogoutDialog();
     
     _stopAccessProfileRuntime();
