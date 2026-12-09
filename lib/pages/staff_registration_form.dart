@@ -62,6 +62,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   int _roleRevision = 0;
   int _positionRevision = 0;
   bool _confirmServerDelete = false;
+  bool _confirmServerRestore = false;
   String? _draftMessage;
   static const _draftService = FormDraftService();
   static const _draftKind = 'staff_registration';
@@ -88,9 +89,21 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     widget.draft.role = _role;
   }
 
-  Future<void> _serverDraft(String action) async {
+  Future<void> _requestRestore() async {
     if (_busy) return;
-    if (action == 'load' && widget.draft.hasChanges) return;
+    if (widget.draft.hasChanges) {
+      setState(() {
+        _confirmServerRestore = true;
+        _confirmServerDelete = false;
+      });
+      return;
+    }
+    await _serverDraft('load');
+  }
+
+  Future<void> _serverDraft(String action, {bool replaceLocal = false}) async {
+    if (_busy) return;
+    if (action == 'load' && widget.draft.hasChanges && !replaceLocal) return;
     if (action == 'save' && !widget.draft.hasChanges) return;
     if (action == 'delete' && widget.draft.serverRevision == null) return;
     _saveDraft();
@@ -99,7 +112,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       'position_code': _position,
       'role_code': _role,
     };
-    setState(() { _busy = true; _draftMessage = null; _confirmServerDelete = false; });
+    setState(() { _busy = true; _draftMessage = null; _confirmServerDelete = false; _confirmServerRestore = false; });
     try {
       final result = await _draftService.execute(
         action: action,
@@ -110,7 +123,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       if (!mounted) return;
       final status = result['status'];
       if (status == 'conflict') {
-        setState(() => _draftMessage = 'Salinan pelayan berubah atau tamat tempoh. Tiada draf ditindih. Salin maklumat yang diperlukan secara selamat sebelum menutup borang dan memulihkan salinan pelayan.');
+        setState(() => _draftMessage = 'Salinan pelayan berubah atau tamat tempoh. Tiada draf ditindih. Gunakan Pulihkan Draf Tersimpan untuk mendapatkan versi terkini. Maklumat pada borang masih kekal sehingga anda mengesahkan pemulihan yang berjaya.');
         return;
       }
       if (action == 'load' && status == 'empty') {
@@ -195,6 +208,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   String _value(String field) => _controllers[field]!.text.trim();
 
   void _clearResult() {
+    _confirmServerRestore = false;
     _verified = false;
     _message = null;
   }
@@ -307,14 +321,22 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
             const Text('Draf pelayan (pilihan). Untuk ujian, gunakan data rekaan sahaja. Salinan boleh dipulihkan selama 24 jam selepas disimpan.'),
             const SizedBox(height: 8),
             AppButton(label: 'Pulihkan Draf Tersimpan', type: AppButtonType.secondary,
-              onPressed: _busy || widget.draft.hasChanges ? null : () => _serverDraft('load')),
+              onPressed: _busy ? null : _requestRestore),
+            if (_confirmServerRestore) ...[
+              const SizedBox(height: 8),
+              const Text('Pulihkan versi terkini daripada pelayan? Maklumat pada borang akan digantikan jika pemulihan berjaya.'),
+              AppButton(label: 'Sahkan Pulih Draf', type: AppButtonType.secondary,
+                onPressed: _busy ? null : () => _serverDraft('load', replaceLocal: true)),
+              AppButton(label: 'Batal Pemulihan', type: AppButtonType.secondary,
+                onPressed: _busy ? null : () => setState(() => _confirmServerRestore = false)),
+            ],
             const SizedBox(height: 8),
             AppButton(label: 'Simpan Draf', type: AppButtonType.secondary,
               onPressed: _busy || !widget.draft.hasChanges ? null : () => _serverDraft('save')),
             if (widget.draft.serverRevision != null) ...[
               const SizedBox(height: 8),
               AppButton(label: 'Padam Salinan Pelayan', type: AppButtonType.danger,
-                onPressed: _busy ? null : () => setState(() => _confirmServerDelete = true)),
+                onPressed: _busy ? null : () => setState(() { _confirmServerDelete = true; _confirmServerRestore = false; })),
               if (_confirmServerDelete) ...[
                 const Text('Padam salinan pelayan? Maklumat pada borang tidak dipadam.'),
                 AppButton(label: 'Sahkan Padam Salinan', type: AppButtonType.danger,
