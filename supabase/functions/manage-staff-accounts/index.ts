@@ -1,13 +1,9 @@
-
-
-
-
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-const VERSION = "1.5B-ONBOARDING-PILOT-R2";
+const VERSION = "1.5C-UI-PILOT-R3";
 const REGISTRATION_ENABLED = false;
-const PILOT_REQUEST_ID = "45e0cc28-1306-4077-9703-ab36d20c396e";
-const PILOT_EMAIL = (Deno.env.get("UPP_ONE_PILOT_EMAIL") ?? "").trim().toLowerCase();
+const PILOT_REQUEST_ID = "9c913e38-8b69-4bce-8c8c-f41dd9d9a8c2";
+const PILOT_EMAIL = (Deno.env.get("UPP_ONE_UI_PILOT_EMAIL") ?? "").trim().toLowerCase();
 const ORIGIN = "https://sebutpro-my.github.io";
 const REDIRECT = `${ORIGIN}/upp-one/`;
 
@@ -18,7 +14,7 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Pilot is closed unless explicitly armed in server-side secrets.
-const PILOT_ENABLED = Deno.env.get("UPP_ONE_PILOT_ARMED") === "true" &&
+const PILOT_ENABLED = Deno.env.get("UPP_ONE_UI_PILOT_ARMED") === "true" &&
   PILOT_EMAIL.length <= 254 && EMAIL.test(PILOT_EMAIL);
 
 // Bound outbound calls, including response-body reads. Never log credentials.
@@ -340,8 +336,8 @@ Deno.serve(async (req) => {
         if (!pilot || pilot.email !== PILOT_EMAIL ||
             pilot.role !== "technical_officer" ||
             pilot.profile.position_code !== "pj" ||
-            pilot.profile.full_name !== "UPP ONE Test Staff" ||
-            pilot.profile.display_name !== "Test Staff" ||
+            pilot.profile.full_name !== "UPP ONE UI Pilot" ||
+            pilot.profile.display_name !== "UI Pilot" ||
             Object.keys(pilot.profile).length !== 3) {
           return reply(403, "PILOT_SCOPE_DENIED");
         }
