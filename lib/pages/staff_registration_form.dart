@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/services/supabase_service.dart';
+import '../core/services/form_draft_service.dart';
 import '../core/models/registration_draft.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
@@ -59,6 +60,11 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   bool _busy = false;
   bool _verified = false;
   int _roleRevision = 0;
+  int _positionRevision = 0;
+  bool _confirmServerDelete = false;
+  String? _draftMessage;
+  static const _draftService = FormDraftService();
+  static const _draftKind = 'staff_registration';
 
   @override
   void initState() {
@@ -80,6 +86,90 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     }
     widget.draft.position = _position;
     widget.draft.role = _role;
+  }
+
+  Future<void> _serverDraft(String action) async {
+    if (_busy) return;
+    if (action == 'load' && widget.draft.hasChanges) return;
+    if (action == 'save' && !widget.draft.hasChanges) return;
+    if (action == 'delete' && widget.draft.serverRevision == null) return;
+    _saveDraft();
+    final payload = <String, dynamic>{
+      for (final entry in _controllers.entries) entry.key: entry.value.text,
+      'position_code': _position,
+      'role_code': _role,
+    };
+    setState(() { _busy = true; _draftMessage = null; _confirmServerDelete = false; });
+    try {
+      final result = await _draftService.execute(
+        action: action,
+        kind: _draftKind,
+        revision: action == 'load' ? null : widget.draft.serverRevision,
+        payload: action == 'save' ? payload : null,
+      );
+      if (!mounted) return;
+      final status = result['status'];
+      if (status == 'conflict') {
+        setState(() => _draftMessage = 'Salinan pelayan berubah atau tamat tempoh. Tiada draf ditindih. Salin maklumat yang diperlukan secara selamat sebelum menutup borang dan memulihkan salinan pelayan.');
+        return;
+      }
+      if (action == 'load' && status == 'empty') {
+        setState(() { widget.draft.serverRevision = null; _draftMessage = 'Tiada draf tersimpan yang masih sah.'; });
+        return;
+      }
+      if (action == 'load' && status == 'found') {
+        final saved = result['payload'];
+        final revision = result['revision'];
+        if (saved is! Map || revision is! String || revision.isEmpty) {
+          throw StateError('Invalid draft');
+        }
+        final fields = <String, String>{};
+        for (final field in _labels.keys) {
+          final value = saved[field];
+          if (value != null && (value is! String || value.length > _limits[field]!)) {
+            throw StateError('Invalid draft field');
+          }
+          fields[field] = value as String? ?? '';
+        }
+        final position = saved['position_code'];
+        final role = saved['role_code'];
+        setState(() {
+          for (final entry in fields.entries) {
+            _controllers[entry.key]!.text = entry.value;
+          }
+          _position = position is String && widget.positions.any((p) => p['code'] == position) ? position : null;
+          _role = _position != null && role is String && _roles.containsKey(role) ? role : null;
+          _positionRevision++;
+          _roleRevision++;
+          widget.draft.serverRevision = revision;
+          _saveDraft();
+          _clearResult();
+          _draftMessage = 'Draf dipulihkan. Semak maklumat sebelum meneruskan.';
+        });
+        return;
+      }
+      if (action == 'save' && status == 'saved' && result['revision'] is String) {
+        setState(() {
+          widget.draft.serverRevision = result['revision'] as String;
+          _draftMessage = 'Draf disimpan pada pelayan. Boleh dipulihkan selama 24 jam. Tiada jemputan dihantar.';
+        });
+        return;
+      }
+      if (action == 'delete' && status == 'deleted') {
+        setState(() {
+          widget.draft.serverRevision = null;
+          _draftMessage = 'Salinan pelayan dipadam. Maklumat yang sedang diisi masih kekal pada borang.';
+        });
+        return;
+      }
+      throw StateError('Unexpected draft response');
+    } catch (_) {
+      if (mounted) {
+        setState(() => _draftMessage = 'Operasi draf tidak dapat disahkan. Semak sambungan dan akses. Jangan anggap salinan pelayan telah disimpan atau dipadam.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _leaveForm() {
@@ -212,6 +302,29 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
           Text('Daftar Kakitangan Baharu', style: AppTypography.headingLarge(dark)),
           const SizedBox(height: 8),
           const Text('Mod semakan sahaja. Penghantaran jemputan belum dibuka.'),
+          const SizedBox(height: 12),
+          AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Draf pelayan (pilihan). Untuk ujian, gunakan data rekaan sahaja. Salinan boleh dipulihkan selama 24 jam selepas disimpan.'),
+            const SizedBox(height: 8),
+            AppButton(label: 'Pulihkan Draf Tersimpan', type: AppButtonType.secondary,
+              onPressed: _busy || widget.draft.hasChanges ? null : () => _serverDraft('load')),
+            const SizedBox(height: 8),
+            AppButton(label: 'Simpan Draf', type: AppButtonType.secondary,
+              onPressed: _busy || !widget.draft.hasChanges ? null : () => _serverDraft('save')),
+            if (widget.draft.serverRevision != null) ...[
+              const SizedBox(height: 8),
+              AppButton(label: 'Padam Salinan Pelayan', type: AppButtonType.danger,
+                onPressed: _busy ? null : () => setState(() => _confirmServerDelete = true)),
+              if (_confirmServerDelete) ...[
+                const Text('Padam salinan pelayan? Maklumat pada borang tidak dipadam.'),
+                AppButton(label: 'Sahkan Padam Salinan', type: AppButtonType.danger,
+                  onPressed: _busy ? null : () => _serverDraft('delete')),
+                AppButton(label: 'Batal Padam', type: AppButtonType.secondary,
+                  onPressed: _busy ? null : () => setState(() => _confirmServerDelete = false)),
+              ],
+            ],
+            if (_draftMessage != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_draftMessage!)),
+          ])),
           const SizedBox(height: 16),
           AppCard(child: Form(key: _form, child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -220,7 +333,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               const Divider(height: 32),
               Text('Maklumat Perjawatan', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
-              AppDropdown<String>(label: 'Jawatan', isRequired: true, enabled: !_busy,
+              AppDropdown<String>(key: ValueKey(_positionRevision), label: 'Jawatan', isRequired: true, enabled: !_busy,
                 initialValue: _position,
                 items: [for (final p in widget.positions) DropdownMenuItem(value: p['code'] as String, child: Text(p['label'] as String))],
                 onChanged: (v) => setState(() { _position = v; _role = _suggestions[v]; _roleRevision++; _saveDraft(); _clearResult(); })),
@@ -243,7 +356,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               AppButton(label: 'Batal', type: AppButtonType.secondary, onPressed: _busy ? null : _leaveForm),
               if (_confirmDiscard) ...[
                 const SizedBox(height: 12),
-                const Text('Buang maklumat yang belum disimpan?'),
+                const Text('Buang maklumat dalam borang? Salinan pelayan, jika ada, tidak dipadam. Gunakan Padam Salinan Pelayan untuk memadamnya.'),
                 AppButton(label: 'Buang Draf', onPressed: _busy ? null : widget.onBack),
                 AppButton(label: 'Sambung Pengisian', type: AppButtonType.secondary,
                   onPressed: () => setState(() => _confirmDiscard = false)),
