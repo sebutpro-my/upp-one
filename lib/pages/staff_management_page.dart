@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'staff_registration_form.dart';
+import '../core/models/user_role.dart';
 
 import '../core/models/user_access_profile.dart';
 import '../core/models/registration_draft.dart';
@@ -185,6 +186,10 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
             'p_data': {'position_code': _position, 'supervisor_user_id': _supervisor.isEmpty ? null : _supervisor}});
         }),
       ],
+      if (widget.canManage) ...[
+        const Divider(height: 32),
+        _AccountAdministrationPanel(key: ValueKey('account-admin-$id'), userId: id),
+      ],
       if (widget.canManage && !self && hasProfile) ...[
         const Divider(height: 32), const Text('Pengurusan status akaun'), const SizedBox(height: 12),
         if (status != 'active') AppButton(label: 'Aktifkan Akaun', onPressed: _busy ? null : () => setState(() => _confirmation = 'activate')),
@@ -223,7 +228,7 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
       constraints: const BoxConstraints(maxWidth: 760), child: ListView(padding: const EdgeInsets.all(20), children: [
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _busy ? null : widget.onBack, icon: const Icon(Icons.arrow_back), label: const Text('Kembali ke Dashboard'))),
         Text('Pengurusan Kakitangan', style: AppTypography.headingLarge(dark)),
-        const SizedBox(height: 8), Text(widget.canManage ? 'Urus profil, jawatan dan status akaun.' : 'Direktori kakitangan — paparan sahaja.'),
+        const SizedBox(height: 8), Text(widget.canManage ? 'Urus profil, jawatan, peranan dan status akaun.' : 'Direktori kakitangan — paparan sahaja.'),
         if (_message != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_message!)),
         const SizedBox(height: 12),
         if (_loading || _busy) const LinearProgressIndicator(),
@@ -257,5 +262,185 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
         ],
       ]),
     ))));
+  }
+}
+
+// Kept inside the existing guarded staff detail, not a separate Navigator route.
+class _AccountAdministrationPanel extends StatefulWidget {
+  final String userId;
+  const _AccountAdministrationPanel({super.key, required this.userId});
+
+  @override
+  State<_AccountAdministrationPanel> createState() => _AccountAdministrationPanelState();
+}
+
+class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel> {
+  final String? _actor = SupabaseService.client.auth.currentUser?.id;
+  Map<String, dynamic>? _details;
+  List<Map<String, dynamic>>? _history;
+  Set<String> _selectedRoles = {};
+  bool _busy = false;
+  bool _confirm = false;
+  bool _opened = false;
+  String? _notice;
+  String? _auditNotice;
+
+  bool get _current => mounted && _actor != null &&
+      SupabaseService.client.auth.currentUser?.id == _actor;
+  List<String> get _roles => List<String>.from(_details?['roles'] as List? ?? const []);
+  bool get _editable => _details?['editable'] == true;
+  bool get _changed => _selectedRoles.length != _roles.length ||
+      !_selectedRoles.containsAll(_roles);
+  String _roleLabel(String code) => UserRole.fromCode(code)?.label ?? code;
+  String _roleList(dynamic value) => value is List
+      ? value.map((item) => _roleLabel(item.toString())).join(', ') : '—';
+  String _operation(String code) => switch (code) {
+    'create' => 'Pendaftaran akaun',
+    'update' => 'Kemas kini profil',
+    'change_position' => 'Perubahan jawatan / penyelia',
+    'change_roles' => 'Perubahan peranan',
+    'activate' => 'Pengaktifan akaun',
+    'suspend' => 'Penggantungan akaun',
+    'deactivate' => 'Nyahaktif akaun',
+    _ => code,
+  };
+
+  Future<void> _load({String? notice}) async {
+    if (!_current || _busy) return;
+    setState(() {
+      _busy = true;
+      _opened = true;
+      _details = null;
+      _history = null;
+      _selectedRoles = {};
+      _confirm = false;
+      _notice = notice;
+      _auditNotice = null;
+    });
+    try {
+      final result = await SupabaseService.client.rpc('get_account_role_details',
+          params: {'p_user_id': widget.userId});
+      final details = Map<String, dynamic>.from(result as Map);
+      final roles = List<String>.from(details['roles'] as List);
+      if (!_current) return;
+      setState(() {
+        _details = details;
+        _selectedRoles = roles.toSet();
+      });
+      try {
+        final history = await SupabaseService.client.rpc('list_account_activity',
+            params: {'p_user_id': widget.userId, 'p_limit': 50});
+        if (!_current) return;
+        setState(() => _history = (history as List)
+            .map((row) => Map<String, dynamic>.from(row as Map)).toList());
+      } catch (_) {
+        if (_current) {
+          setState(() => _auditNotice = 'Sejarah tidak dapat dimuatkan. Semak akses atau sambungan.');
+        }
+      }
+    } catch (_) {
+      if (_current) {
+        setState(() => _notice = 'Butiran peranan tidak dapat dimuatkan. Semak akses atau sambungan.');
+      }
+    } finally {
+      if (_current) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_current || _busy || !_editable || !_changed || !_confirm ||
+        _selectedRoles.isEmpty || widget.userId == _actor) return;
+    final expected = _roles..sort();
+    final proposed = _selectedRoles.toList()..sort();
+    setState(() { _busy = true; _confirm = false; _notice = null; });
+    String notice;
+    try {
+      final response = await SupabaseService.client.rpc('manage_account_roles', params: {
+        'p_user_id': widget.userId,
+        'p_expected_roles': expected,
+        'p_new_roles': proposed,
+      });
+      final result = Map<String, dynamic>.from(response as Map);
+      notice = switch (result['status']) {
+        'updated' => 'Peranan disimpan. Kakitangan perlu log masuk semula.',
+        'unchanged' => 'Tiada perubahan peranan.',
+        'conflict' => 'Konflik peranan. Semak pilihan terkini sebelum mencuba semula.',
+        _ => 'Keputusan tidak dapat disahkan. Semak rekod terkini.',
+      };
+    } catch (_) {
+      notice = 'Perubahan tidak dapat disahkan. Semak rekod terkini sebelum mencuba semula.';
+    }
+    if (!_current) return;
+    setState(() => _busy = false);
+    await _load(notice: notice);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final details = _details;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Pentadbiran akaun', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      AppButton(label: _opened ? 'Muat Semula Peranan dan Sejarah' : 'Peranan, Kebenaran dan Sejarah',
+        type: AppButtonType.secondary, onPressed: _busy ? null : () => _load()),
+      if (_busy) const LinearProgressIndicator(),
+      if (_notice != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_notice!)),
+      if (details != null) ...[
+        const SizedBox(height: 12),
+        Text('Peranan Sistem', style: Theme.of(context).textTheme.titleMedium),
+        Text(_editable ? 'Pilih sekurang-kurangnya satu peranan.' : 'Akaun atau peranan ini dilindungi / tidak boleh diubah.'),
+        for (final role in UserRole.values)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(role.label),
+            value: _selectedRoles.contains(role.code),
+            onChanged: !_editable || _busy || _confirm ||
+                role == UserRole.systemAdmin || role == UserRole.unitHead
+                ? null : (value) => setState(() {
+                  if (value == true) {
+                    _selectedRoles.add(role.code);
+                  } else {
+                    _selectedRoles.remove(role.code);
+                  }
+                }),
+          ),
+        if (_editable) AppButton(label: 'Simpan Peranan',
+          onPressed: _busy || _confirm || !_changed || _selectedRoles.isEmpty
+              ? null : () => setState(() => _confirm = true)),
+        if (_confirm) ...[
+          const SizedBox(height: 8),
+          Text('Sebelum: ${_roleList(_roles)}'),
+          Text('Selepas: ${_roleList(_selectedRoles.toList()..sort())}'),
+          const Text('Sesi lama dan draf pelayan kakitangan akan dibersihkan. Kakitangan perlu log masuk semula.'),
+          AppButton(label: 'Sahkan Perubahan Peranan', onPressed: _busy ? null : _save),
+          AppButton(label: 'Batal', type: AppButtonType.secondary,
+            onPressed: _busy ? null : () => setState(() => _confirm = false)),
+        ],
+        const Divider(height: 32),
+        Text('Kebenaran Akses', style: Theme.of(context).textTheme.titleMedium),
+        const Text('Kebenaran berdasarkan peranan yang telah disimpan, bukan pilihan belum disahkan.'),
+        if ((details['permissions'] as List).isEmpty) const Text('Tiada kebenaran dipetakan.'),
+        for (final permission in details['permissions'] as List)
+          ListTile(contentPadding: EdgeInsets.zero,
+            title: Text(permission['code'].toString()),
+            subtitle: Text(permission['description']?.toString() ?? '')),
+        const Divider(height: 32),
+        Text('Sejarah Aktiviti Akaun', style: Theme.of(context).textTheme.titleMedium),
+        const Text('Sehingga 50 rekod terkini.'),
+        if (_auditNotice != null) Text(_auditNotice!),
+        if (_history?.isEmpty == true) const Text('Tiada rekod aktiviti.'),
+        for (final row in _history ?? <Map<String, dynamic>>[]) ...[
+          const Divider(),
+          Text(_operation(row['operation'].toString()), style: Theme.of(context).textTheme.titleSmall),
+          Text(DateTime.tryParse(row['created_at'].toString())?.toLocal().toString() ?? 'Masa tidak tersedia'),
+          Text('ID pelaksana: ${row['actor_user_id']}'),
+          if (row['old_status'] != null) Text('Status: ${row['old_status']} → ${row['new_status']}'),
+          if (row['old_roles'] != null) ...[
+            Text('Peranan asal: ${_roleList(row['old_roles'])}'),
+            Text('Peranan baharu: ${_roleList(row['new_roles'])}'),
+          ],
+        ],
+      ],
+    ]);
   }
 }
