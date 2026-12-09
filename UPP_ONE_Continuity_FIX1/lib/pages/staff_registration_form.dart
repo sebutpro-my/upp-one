@@ -1,0 +1,256 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/services/supabase_service.dart';
+import '../core/models/registration_draft.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_typography.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_card.dart';
+import '../widgets/app_dropdown.dart';
+import '../widgets/app_text_field.dart';
+
+/// Validation-only form. No registration mutation is sent by this version.
+class StaffRegistrationForm extends StatefulWidget {
+  final List<Map<String, dynamic>> positions;
+  final VoidCallback onBack;
+  final RegistrationDraft draft;
+
+  const StaffRegistrationForm({super.key, required this.positions, required this.onBack, required this.draft});
+
+  @override
+  State<StaffRegistrationForm> createState() => _StaffRegistrationFormState();
+}
+
+class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
+  static const _labels = <String, String>{
+    'full_name': 'Nama penuh',
+    'display_name': 'Nama paparan',
+    'login_email': 'E-mel log masuk',
+    'official_email': 'E-mel rasmi',
+    'phone_number': 'Nombor telefon',
+    'position_grade': 'Gred jawatan',
+  };
+  static const _limits = <String, int>{
+    'full_name': 200, 'display_name': 100, 'login_email': 254,
+    'official_email': 254, 'phone_number': 30, 'position_grade': 30,
+  };
+  static const _roles = <String, String>{
+    'management': 'Pengurusan',
+    'technical_officer': 'Pegawai teknikal',
+    'administration': 'Pentadbiran',
+    'finance': 'Kewangan',
+    'operational_support': 'Sokongan operasi',
+    'viewer': 'Pemerhati',
+  };
+  static const _suggestions = <String, String>{
+    'ppp': 'management', 'jurutera': 'technical_officer',
+    'pj': 'technical_officer', 'ptk': 'technical_officer',
+    'pt': 'administration', 'ps': 'operational_support', 'pk': 'finance',
+  };
+  final _form = GlobalKey<FormState>();
+  final _controllers = <String, TextEditingController>{
+    for (final field in _labels.keys) field: TextEditingController(),
+  };
+  String? _position;
+  String? _role;
+  String? _message;
+  bool _busy = false;
+  bool _verified = false;
+  int _roleRevision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final entry in _controllers.entries) {
+      entry.value.text = widget.draft.fields[entry.key] ?? '';
+    }
+    if (widget.positions.any((p) => p['code'] == widget.draft.position)) {
+      _position = widget.draft.position;
+      _role = _roles.containsKey(widget.draft.role) ? widget.draft.role : null;
+    }
+    widget.draft.position = _position;
+    widget.draft.role = _role;
+  }
+
+  void _saveDraft() {
+    for (final entry in _controllers.entries) {
+      widget.draft.fields[entry.key] = entry.value.text;
+    }
+    widget.draft.position = _position;
+    widget.draft.role = _role;
+  }
+
+  void _leaveForm() {
+    if (!widget.draft.hasChanges) {
+      widget.onBack();
+      return;
+    }
+    setState(() {
+      _confirmDiscard = true;
+    });
+  }
+
+  bool _confirmDiscard = false;
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  String _value(String field) => _controllers[field]!.text.trim();
+
+  void _clearResult() {
+    _verified = false;
+    _message = null;
+  }
+
+  String? _validate(String field, String? raw) {
+    final value = (raw ?? '').trim();
+    if ((field == 'full_name' || field == 'login_email') && value.isEmpty) {
+      return 'Maklumat wajib diisi.';
+    }
+    if (value.length > _limits[field]!) return 'Terlalu panjang.';
+    if ((field == 'login_email' || field == 'official_email') &&
+        value.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value)) {
+      return 'E-mel tidak sah.';
+    }
+    if (field == 'phone_number' && value.isNotEmpty &&
+        !RegExp(r'^[+]?[0-9][0-9 ()-]*$').hasMatch(value)) {
+      return 'Nombor telefon tidak sah.';
+    }
+    return null;
+  }
+
+  String _newRequestId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  Future<void> _check() async {
+    if (_busy || _form.currentState?.validate() != true ||
+        _position == null || !_roles.containsKey(_role) ||
+        !widget.positions.any((p) => p['code'] == _position)) {
+      return;
+    }
+    setState(() { _busy = true; _clearResult(); });
+    try {
+      final client = SupabaseService.client;
+      final session = client.auth.currentSession;
+      if (session == null) throw StateError('No session');
+      final headers = {'Authorization': 'Bearer ${session.accessToken}'};
+      final gate = await client.functions.invoke('manage-staff-accounts',
+        headers: headers, body: {'operation': 'check_access'}).timeout(const Duration(seconds: 30));
+      final data = gate.data;
+      if (gate.status != 200 || data is! Map || data['code'] != 'AUTHORIZED' ||
+          data['permission'] != 'accounts.create' || data['authorized'] != true ||
+          data['account_mutations_enabled'] != false || data['pilot_enabled'] != false) {
+        throw StateError('Gate not confirmed');
+      }
+      if (!mounted || client.auth.currentSession?.user.id != session.user.id) return;
+      final requestId = _newRequestId();
+      final response = await client.functions.invoke('manage-staff-accounts', headers: headers,
+        body: {
+          'operation': 'validate_registration',
+          'request_id': requestId,
+          'login_email': _value('login_email').toLowerCase(),
+          'role_code': _role,
+          'profile': {
+            'full_name': _value('full_name'),
+            'position_code': _position,
+            for (final key in ['display_name', 'official_email', 'phone_number', 'position_grade'])
+              if (_value(key).isNotEmpty) key: _value(key),
+          },
+        }).timeout(const Duration(seconds: 30));
+      if (!mounted || client.auth.currentSession?.user.id != session.user.id) return;
+      final result = response.data;
+      if (response.status != 200 || result is! Map ||
+          result['code'] != 'REGISTRATION_DATA_VALID' ||
+          result['request_id'] != requestId || result['account_mutations_enabled'] != false) {
+        throw StateError('Validation not confirmed');
+      }
+      setState(() {
+        _verified = true;
+        _message = 'Format maklumat disahkan oleh pelayan. Tiada akaun dicipta atau e-mel dihantar. Semakan ini tidak mengesahkan e-mel belum berdaftar.';
+      });
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Semakan tidak dapat disahkan. Semak sambungan dan kebenaran akses. Tiada permintaan pendaftaran dihantar.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _field(String field) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: AppTextField(label: _labels[field]!, controller: _controllers[field],
+      maxLength: _limits[field], enabled: !_busy,
+      isRequired: field == 'full_name' || field == 'login_email',
+      keyboardType: field.endsWith('email') ? TextInputType.emailAddress :
+        field == 'phone_number' ? TextInputType.phone : TextInputType.text,
+      validator: (v) => _validate(field, v),
+      onChanged: (_) => setState(() { _saveDraft(); _clearResult(); })),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(backgroundColor: AppColors.background(dark),
+      body: SafeArea(child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView(padding: const EdgeInsets.all(20), children: [
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: _busy ? null : _leaveForm,
+            icon: const Icon(Icons.arrow_back), label: const Text('Pengurusan Kakitangan'))),
+          Text('Daftar Kakitangan Baharu', style: AppTypography.headingLarge(dark)),
+          const SizedBox(height: 8),
+          const Text('Mod semakan sahaja. Penghantaran jemputan belum dibuka.'),
+          const SizedBox(height: 16),
+          AppCard(child: Form(key: _form, child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Maklumat Peribadi', style: Theme.of(context).textTheme.titleMedium),
+              for (final field in ['full_name', 'display_name', 'login_email', 'official_email', 'phone_number']) _field(field),
+              const Divider(height: 32),
+              Text('Maklumat Perjawatan', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 12),
+              AppDropdown<String>(label: 'Jawatan', isRequired: true, enabled: !_busy,
+                initialValue: _position,
+                items: [for (final p in widget.positions) DropdownMenuItem(value: p['code'] as String, child: Text(p['label'] as String))],
+                onChanged: (v) => setState(() { _position = v; _role = _suggestions[v]; _roleRevision++; _saveDraft(); _clearResult(); })),
+              _field('position_grade'),
+              const SizedBox(height: 12),
+              AppDropdown<String>(key: ValueKey(_roleRevision), label: 'Peranan sistem', isRequired: true,
+                enabled: !_busy, initialValue: _role,
+                items: [for (final entry in _roles.entries) DropdownMenuItem(value: entry.key, child: Text(entry.value))],
+                onChanged: (v) => setState(() { _role = v; _saveDraft(); _clearResult(); })),
+              const SizedBox(height: 12),
+              const Text('Peranan dicadangkan berdasarkan jawatan dan boleh disemak sebelum pendaftaran.'),
+              const Divider(height: 32),
+              if (_message != null) Padding(padding: const EdgeInsets.only(bottom: 12),
+                child: Text(_message!, style: Theme.of(context).textTheme.bodyMedium)),
+              AppButton(label: _verified ? 'Semak Semula Maklumat' : 'Semak Maklumat',
+                isLoading: _busy, onPressed: _busy ? null : _check),
+              const SizedBox(height: 8),
+              const AppButton(label: 'Hantar Jemputan (Belum Dibuka)', onPressed: null),
+              const SizedBox(height: 8),
+              AppButton(label: 'Batal', type: AppButtonType.secondary, onPressed: _busy ? null : _leaveForm),
+              if (_confirmDiscard) ...[
+                const SizedBox(height: 12),
+                const Text('Buang maklumat yang belum disimpan?'),
+                AppButton(label: 'Buang Draf', onPressed: _busy ? null : widget.onBack),
+                AppButton(label: 'Sambung Pengisian', type: AppButtonType.secondary,
+                  onPressed: () => setState(() => _confirmDiscard = false)),
+              ],
+            ],
+          ))),
+        ]),
+      ))));
+  }
+}
