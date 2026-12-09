@@ -349,7 +349,9 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
 
   Future<void> _save() async {
     if (!_current || _busy || !_editable || !_changed || !_confirm ||
-        _selectedRoles.isEmpty || widget.userId == _actor) return;
+        _selectedRoles.isEmpty || widget.userId == _actor) {
+      return;
+    }
     final expected = _roles..sort();
     final proposed = _selectedRoles.toList()..sort();
     setState(() { _busy = true; _confirm = false; _notice = null; });
