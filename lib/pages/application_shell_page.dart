@@ -5,6 +5,7 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../widgets/navigation/app_header.dart';
 import '../widgets/navigation/app_sidebar.dart';
+import '../widgets/navigation/app_mobile_navigation.dart';
 
 class ApplicationShellPage extends StatelessWidget {
   final List<AppNavigationItem> items;
@@ -130,6 +131,16 @@ class ApplicationShellPage extends StatelessWidget {
               ],
             ),
           ),
+          bottomNavigationBar: isDesktop
+              ? null
+              : Builder(
+                  builder: (context) => AppMobileNavigation(
+                    items: items,
+                    selected: selected,
+                    onSelect: _selectDestination,
+                    onOpenMenu: () => Scaffold.of(context).openDrawer(),
+                  ),
+                ),
           drawer: isDesktop
               ? null
               : Drawer(
