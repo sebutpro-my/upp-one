@@ -1012,10 +1012,14 @@ final processing = _busy ||
                   if (!mounted || !_canConfirmLogout ||
                       _accessTerminationStarted || runtime == null ||
                       !runtime.isHealthy || !runtime.allowsProtectedContent ||
-                      !runtime.controller.result.isReady) return;
+                      !runtime.controller.result.isReady) {
+                    return;
+                  }
                   final policy = runtime.controller.policy;
                   if (!policy.allows(module: AccessModule.dashboard,
-                      action: AccessAction.view)) return;
+                      action: AccessAction.view)) {
+                    return;
+                  }
                   final allowed = AppNavigationItem.items.any((item) {
                     final permission = UserPermission.fromCode(item.permissionCode);
                     return item.destination == destination && item.available &&
