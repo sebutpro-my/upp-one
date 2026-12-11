@@ -29,6 +29,8 @@ import '../widgets/session_lifecycle_observer.dart';
 import 'authentication_success_page.dart';
 import 'staff_management_page.dart';
 import 'my_profile_page.dart';
+import 'application_shell_page.dart';
+import '../core/models/app_navigation_item.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -826,7 +828,7 @@ final processing = _busy ||
   }
 
   Widget _buildAccessGuard(
-  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate) contentBuilder,
+  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items) contentBuilder,
 ) {
   final runtime = _accessProfileRuntime;
 
@@ -931,6 +933,12 @@ final processing = _busy ||
           controller.policy.allows(module: AccessModule.accounts, action: AccessAction.manage),
           controller.policy.allows(module: AccessModule.accounts, action: AccessAction.update),
           controller.policy.allows(module: AccessModule.accounts, action: AccessAction.create),
+          AppNavigationItem.visibleItems((code) {
+            final permission = UserPermission.fromCode(code);
+            return result.isReady && permission != null &&
+                controller.policy.allows(module: permission.module,
+                    action: permission.action);
+          }),
         ),
       );
     },
@@ -985,42 +993,87 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              (canView, canManage, canUpdate, canCreate) => _profileOpen && !_usesCustomSession
-                ? MyProfilePage(
+              (canView, canManage, canUpdate, canCreate, items) {
+                if (_usesCustomSession) {
+                  return AuthenticationSuccessPage(
+                    email: session?.email ?? '',
+                    logoutLabel: 'Log Keluar',
+                    onToggleTheme: widget.onToggleTheme,
+                    onEndSession: () => unawaited(_confirmLogout()),
+                  );
+                }
+                final selected = _profileOpen
+                    ? AppDestination.profile
+                    : _staffOpen && canView
+                        ? AppDestination.staff
+                        : AppDestination.dashboard;
+                void select(AppDestination destination) {
+                  final runtime = _accessProfileRuntime;
+                  if (!mounted || !_canConfirmLogout ||
+                      _accessTerminationStarted || runtime == null ||
+                      !runtime.isHealthy || !runtime.allowsProtectedContent ||
+                      !runtime.controller.result.isReady) return;
+                  final policy = runtime.controller.policy;
+                  if (!policy.allows(module: AccessModule.dashboard,
+                      action: AccessAction.view)) return;
+                  final allowed = AppNavigationItem.items.any((item) {
+                    final permission = UserPermission.fromCode(item.permissionCode);
+                    return item.destination == destination && item.available &&
+                        permission != null && policy.allows(
+                          module: permission.module, action: permission.action);
+                  });
+                  if (!allowed || selected == destination) return;
+                  setState(() {
+                    if (_staffOpen) _registrationDraft.clear();
+                    _staffOpen = destination == AppDestination.staff;
+                    _profileOpen = destination == AppDestination.profile;
+                  });
+                }
+                final Widget content;
+                if (selected == AppDestination.profile) {
+                  content = MyProfilePage(
                     key: ValueKey('my-profile-$_boundSessionId'),
-                    onBack: () => setState(() => _profileOpen = false),
-                  )
-                : _staffOpen && canView
-                ? StaffManagementPage(
+                    onBack: () => select(AppDestination.dashboard),
+                  );
+                } else if (selected == AppDestination.staff) {
+                  content = StaffManagementPage(
                     key: ValueKey('staff-$canManage-$canUpdate-$canCreate'),
                     registrationDraft: _registrationDraft,
                     canCreate: canCreate,
                     canManage: canManage,
                     canUpdate: canUpdate && canManage,
-                    onBack: () => setState(() {
-                      _registrationDraft.clear();
-                      _staffOpen = false;
-                    }),
-                  )
-                : AuthenticationSuccessPage(
-                onOpenProfile: !_usesCustomSession
-                    ? () => setState(() {
-                        _staffOpen = false;
-                        _profileOpen = true;
-                      }) : null,
-                onOpenStaff: canView && !_usesCustomSession
-                    ? () => setState(() {
-                        _profileOpen = false;
-                        _staffOpen = true;
-                      }) : null,
-                email: session?.email ?? '',
-                logoutLabel: 'Log Keluar',
-                onToggleTheme:
-                    widget.onToggleTheme,
-                onEndSession: () {
-                  unawaited(_confirmLogout());
-                },
-              ),
+                    onBack: () => select(AppDestination.dashboard),
+                  );
+                } else {
+                  final isDark = Theme.of(context).brightness == Brightness.dark;
+                  content = ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      Text('Dashboard', style: AppTypography.headingLarge(isDark)),
+                      const SizedBox(height: 12),
+                      AppCard(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Selamat datang ke UPP ONE',
+                            style: AppTypography.headingSmall(isDark)),
+                          const SizedBox(height: 8),
+                          Text('Dashboard mengikut peranan akan dibangunkan dalam modul seterusnya.',
+                            style: AppTypography.bodyMedium(isDark)),
+                        ],
+                      )),
+                    ],
+                  );
+                }
+                return ApplicationShellPage(
+                  key: ValueKey('shell-$_boundSessionId'),
+                  items: items,
+                  selected: selected,
+                  onSelect: select,
+                  onLogout: () => unawaited(_confirmLogout()),
+                  onToggleTheme: widget.onToggleTheme,
+                  content: content,
+                );
+              },
             ),
           ),
         ),
