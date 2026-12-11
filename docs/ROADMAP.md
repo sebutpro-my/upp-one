@@ -1,776 +1,629 @@
-# UPP ONE — MASTER ROADMAP V2.0
-
-## MAKLUMAT DOKUMEN
-
-- Nama sistem: UPP ONE
-- Versi roadmap: 2.0
-- Tarikh kelulusan skop: 30 November 2026
-- Status: Dalam pembangunan
-- Pemilik projek: Unit Pembangunan dan Penyelenggaraan
-- Jabatan: Jabatan Agama Islam Negeri Johor
-- Sasaran kos pembangunan awal: RM0
-
+UPP ONE — MASTER ROADMAP V2.0
+MAKLUMAT DOKUMEN
+Nama sistem: UPP ONE
+Versi roadmap: 2.0
+Tarikh kemas kini checkpoint: 11 Disember 2026
+Tarikh kelulusan skop: 30 November 2026
+Status: Dalam pembangunan
+Pemilik projek: Unit Pembangunan dan Penyelenggaraan
+Jabatan: Jabatan Agama Islam Negeri Johor
+Sasaran kos pembangunan awal: RM0
 Slogan:
 Satu Sistem. Satu Pusat Data. Satu Pengurusan.
-
 ---
-
-## 1. KETETAPAN PINDAAN V2.0
-
+1. KETETAPAN PINDAAN V2.0
 Master Roadmap V2.0 menggantikan ketetapan
 skop dalam roadmap versi terdahulu.
-
 UPP ONE merupakan sistem pengurusan
 bersepadu khusus untuk pentadbiran dan
 pengurusan dalaman kakitangan UPP.
-
 Sistem Pengurusan Sekolah Agama Johor
 diasingkan daripada skop pembangunan
 utama UPP ONE dan akan dipertimbangkan
 sebagai projek berasingan pada masa hadapan.
-
 Pembangunan sistem sekolah tidak menjadi
 prasyarat kepada penyiapan UPP ONE.
-
 Tiada perubahan kepada komponen aplikasi
 yang telah dibangunkan dan disahkan lulus.
-
 ---
-
-## 2. OBJEKTIF SISTEM
-
-- Memusatkan pengurusan pentadbiran UPP.
-- Mendigitalkan rekod surat-menyurat.
-- Memudahkan pengurusan dokumen dan fail.
-- Memantau tugasan kakitangan.
-- Memantau projek dan kontrak.
-- Memantau peruntukan dan kewangan.
-- Merekod aktiviti unit.
-- Merekod aduan dan permohonan baik pulih.
-- Memudahkan penyediaan laporan pengurusan.
-- Mengurangkan pengulangan kemasukan data.
-- Meningkatkan kebolehkesanan rekod.
-- Menyediakan kawalan akses mengikut peranan.
-
+2. OBJEKTIF SISTEM
+Memusatkan pengurusan pentadbiran UPP.
+Mendigitalkan rekod surat-menyurat.
+Memudahkan pengurusan dokumen dan fail.
+Memantau tugasan kakitangan.
+Memantau projek dan kontrak.
+Memantau peruntukan dan kewangan.
+Merekod aktiviti unit.
+Merekod aduan dan permohonan baik pulih.
+Memudahkan penyediaan laporan pengurusan.
+Mengurangkan pengulangan kemasukan data.
+Meningkatkan kebolehkesanan rekod.
+Menyediakan kawalan akses mengikut peranan.
 ---
-
-## 3. SKOP PENGGUNA
-
+3. SKOP PENGGUNA
 Pengguna awal terdiri daripada 16 kakitangan
 UPP yang diberi kebenaran.
-
-| Jawatan | Bilangan |
-|---|---:|
-| Penolong Pengarah Pembangunan | 1 |
-| Jurutera | 0 |
-| Penolong Jurutera | 9 |
-| Pembantu Teknikal/Kemahiran | 0 |
-| Kerani/Pembantu Tadbir | 3 |
-| Penghantar Surat/Pembantu Am | 2 |
-| Pembantu Kewangan | 1 |
-| Jumlah | 16 |
-
+Jawatan	Bilangan
+Penolong Pengarah Pembangunan	1
+Jurutera	0
+Penolong Jurutera	9
+Pembantu Teknikal/Kemahiran	0
+Kerani/Pembantu Tadbir	3
+Penghantar Surat/Pembantu Am	2
+Pembantu Kewangan	1
+Jumlah	16
 Struktur peranan turut menyediakan ruang
 untuk jawatan yang belum diisi.
-
 Tiada pendaftaran akaun terbuka kepada
 orang awam.
-
 Akaun pihak sekolah, PPID dan Bahagian
 Pendidikan Islam tidak termasuk dalam
 skop pembangunan semasa.
-
 ---
-
-## 4. TEKNOLOGI PEMBANGUNAN
-
-- Flutter Web.
-- Progressive Web App (PWA).
-- GitHub Repository.
-- GitHub Actions.
-- GitHub Pages.
-- Supabase Database (dirancang).
-- Supabase Authentication (dirancang).
-- Row Level Security (dirancang).
-- Google Drive/OneDrive melalui pautan
-  dokumen dengan kawalan akses (dirancang).
-
+4. TEKNOLOGI PEMBANGUNAN
+Flutter Web.
+Progressive Web App (PWA).
+GitHub Repository.
+GitHub Actions.
+GitHub Pages.
+Supabase Database (digunakan dalam pembangunan).
+Supabase Authentication (digunakan dalam pembangunan).
+Row Level Security (dilaksanakan dalam skop akaun dan akses semasa).
+Google Drive/OneDrive melalui pautan
+dokumen dengan kawalan akses (dirancang).
 Pembangunan mengutamakan penggunaan
 perkhidmatan percuma dalam had kuota
 yang dibenarkan.
-
 Penggunaan infrastruktur sebenar kerajaan
 tertakluk kepada kelulusan dan semakan ICT.
-
 ---
-
-## 5. MASTER ROADMAP V2.0
-
-| Fasa | Skop | Status |
-|---|---|---|
-| 0 | Perancangan dan seni bina | Selesai |
-| 1 | Asas sistem, akaun dan dashboard | Dalam pembangunan |
-| 2 | Pengurusan surat-menyurat | Belum mula |
-| 3 | Pengurusan dokumen dan fail | Belum mula |
-| 4 | Pengurusan tugasan kakitangan | Belum mula |
-| 5 | Pengurusan projek dan kontrak | Belum mula |
-| 6 | Pengurusan peruntukan dan kewangan | Belum mula |
-| 7 | Pengurusan aktiviti unit | Belum mula |
-| 8 | Dashboard analitik dan laporan | Belum mula |
-| 9 | Integrasi dan keselamatan sistem | Belum mula |
-| 10 | Pelaksanaan rintis dalaman UPP | Belum mula |
-| 11 | Pelaksanaan rasmi UPP ONE | Belum mula |
-
+5. MASTER ROADMAP V2.0
+Fasa	Skop	Status
+0	Perancangan dan seni bina	Selesai
+1	Asas sistem, akaun dan dashboard	Dalam pembangunan
+2	Pengurusan surat-menyurat	Belum mula
+3	Pengurusan dokumen dan fail	Belum mula
+4	Pengurusan tugasan kakitangan	Belum mula
+5	Pengurusan projek dan kontrak	Belum mula
+6	Pengurusan peruntukan dan kewangan	Belum mula
+7	Pengurusan aktiviti unit	Belum mula
+8	Dashboard analitik dan laporan	Belum mula
+9	Integrasi dan keselamatan sistem	Belum mula
+10	Pelaksanaan rintis dalaman UPP	Belum mula
+11	Pelaksanaan rasmi UPP ONE	Belum mula
 ---
-
-## FASA 0 — PERANCANGAN DAN SENI BINA
-
+FASA 0 — PERANCANGAN DAN SENI BINA
 Status: SELESAI
-
-- [x] 0.1 Penetapan objektif sistem
-- [x] 0.2 Nama dan identiti sistem
-- [x] 0.3 Penentuan skop pembangunan
-- [x] 0.4 Struktur organisasi dan pengguna
-- [x] 0.5 Polisi pengurusan arkib
-- [x] 0.6 Tahap akses pengguna
-- [x] 0.7 Pemilihan teknologi
-- [x] 0.8 Infrastruktur pembangunan
-- [x] 0.9 Akaun pembangunan
-- [x] 0.10 Repositori GitHub
-- [x] 0.11 Konfigurasi deployment
-
+[x] 0.1 Penetapan objektif sistem
+[x] 0.2 Nama dan identiti sistem
+[x] 0.3 Penentuan skop pembangunan
+[x] 0.4 Struktur organisasi dan pengguna
+[x] 0.5 Polisi pengurusan arkib
+[x] 0.6 Tahap akses pengguna
+[x] 0.7 Pemilihan teknologi
+[x] 0.8 Infrastruktur pembangunan
+[x] 0.9 Akaun pembangunan
+[x] 0.10 Repositori GitHub
+[x] 0.11 Konfigurasi deployment
 Skop Fasa 0 tertakluk kepada pindaan
 Master Roadmap V2.0.
-
 ---
-
-## FASA 1 — ASAS SISTEM DAN DASHBOARD
-
+FASA 1 — ASAS SISTEM DAN DASHBOARD
 Status: DALAM PEMBANGUNAN
-
-### 1.1 Identiti visual dan PWA
-
-- [x] Aset logo rasmi
-- [x] Logo utama
-- [x] Logo horizontal
-- [x] Logo monogram
-- [x] Logo Light/Dark Mode
-- [x] Favicon
-- [x] PWA manifest
-- [x] Pengujian aset logo
-
-### 1.2 UPP ONE Design System
-
-- [x] 1.2A Sistem warna berpusat
-- [x] 1.2B Font dan tipografi
-- [x] 1.2C Konfigurasi tema
-- [x] 1.2D Komponen logo
-- [x] 1.2E Komponen butang dan kad
-- [x] 1.2F Komponen borang
-- [ ] 1.2G Komponen status dan notifikasi
-- [ ] 1.2H Penyimpanan pilihan tema
-- [ ] 1.2I Halaman khas Design System
-- [ ] 1.2J Ujian regresi akhir
-
-### 1.2G Status dan notifikasi
-
-- [x] 1.2G-1 AppStatusBadge
-- [x] 1.2G-2 AppPriorityBadge
-- [x] 1.2G-3 AppAlert
-- [x] 1.2G-4 AppNotificationCard
-- [x] 1.2G-5 AppEmptyState
-- [x] 1.2G-6 AppLoadingState
-- [x] 1.2G-7 AppErrorState
-- [x] 1.2G-8A Pembinaan StatusPreview
-- [x] 1.2G-8B Integrasi StatusPreview
-- [x] 1.2G-9A Ujian Light Mode
-- [x] 1.2G-9B Ujian Dark Mode
-- [x] 1.2G-10A Ujian Badge
-- [x] 1.2G-10B Ujian AppAlert
-- [x] 1.2G-10C Ujian AppNotificationCard
-- [x] 1.2G-10D Ujian AppEmptyState
-- [x] 1.2G-10E Ujian AppLoadingState
-- [ ] 1.2G-10F Ujian AppErrorState
-- [ ] 1.2G-10G Ujian integrasi StatusPreview
-
-### 1.2H Penyimpanan pilihan tema
-
-- [ ] Mekanisme penyimpanan tema
-- [ ] Penyimpanan Light Mode
-- [ ] Penyimpanan Dark Mode
-- [ ] Pengesahan selepas refresh
-- [ ] Pengesahan selepas aplikasi ditutup
-- [ ] Ujian automatik
-
-### 1.2I Halaman Design System
-
-- [ ] Halaman khas Design System
-- [ ] Pengujian logo
-- [ ] Warna dan tipografi
-- [ ] Komponen butang dan kad
-- [ ] Komponen borang
-- [ ] Komponen status dan notifikasi
-- [ ] Navigasi kategori komponen
-- [ ] Ujian responsif
-
-### 1.2J Ujian akhir Design System
-
-- [ ] Pengujian keseluruhan komponen
-- [ ] Pengujian Light/Dark Mode
-- [ ] Pengujian kebolehcapaian
-- [ ] Pengujian responsif
-- [ ] Ujian regresi keseluruhan
-
-### 1.3 Splash Screen dan Log Masuk
-
-- [ ] 1.3.1 Splash screen rasmi
-- [ ] 1.3.2 Animasi pembukaan
-- [ ] 1.3.3 Halaman log masuk
-- [ ] 1.3.4 Input e-mel dan kata laluan
-- [ ] 1.3.5 Papar/sembunyi kata laluan
-- [ ] 1.3.6 Pengesahan input
-- [ ] 1.3.7 Lupa kata laluan
-- [ ] 1.3.8 Loading dan ralat
-- [ ] 1.3.9 Ujian responsif
-- [ ] 1.3.10 Ujian regresi
-
-### 1.4 Authentication dan Supabase
-
-- [ ] 1.4.1 Penyediaan Supabase
-- [ ] 1.4.2 Konfigurasi pangkalan data
-- [ ] 1.4.3 Integrasi Flutter dan Supabase
-- [ ] 1.4.4 Pengesahan pengguna
-- [ ] 1.4.5 Session management
-- [ ] 1.4.6 Log masuk dan log keluar
-- [ ] 1.4.7 Tetapan semula kata laluan
-- [ ] 1.4.8 Kawalan halaman
-- [ ] 1.4.9 Row Level Security
-- [ ] 1.4.10 Ujian keselamatan
-
-### 1.5 Pengurusan Akaun dan Peranan
-
-- [ ] 1.5.1 Pangkalan data profil
-- [ ] 1.5.2 Peranan pengguna
-- [ ] 1.5.3 Hierarki organisasi
-- [ ] 1.5.4 Pendaftaran oleh pentadbir
-- [ ] 1.5.5 Pengaktifan akaun
-- [ ] 1.5.6 Kebenaran mengikut peranan
-- [ ] 1.5.7 Pertukaran jawatan
-- [ ] 1.5.8 Kawalan akses pentadbir
-- [ ] 1.5.9 Rekod aktiviti akaun
-- [ ] 1.5.10 Ujian akses pengguna
-
-### 1.6 hingga 1.18
-
-- [ ] 1.6 Profil kakitangan
-- [ ] 1.7 Navigasi utama
-- [ ] 1.8 Dashboard Ketua Unit
-- [ ] 1.9 Dashboard kakitangan teknikal
-- [ ] 1.10 Dashboard Pembantu Tadbir
-- [ ] 1.11 Dashboard Penghantar Surat
-- [ ] 1.12 Dashboard Pembantu Kewangan
-- [ ] 1.13 Dashboard Pentadbir Sistem
-- [ ] 1.14 Pusat notifikasi
-- [ ] 1.15 Tetapan aplikasi
-- [ ] 1.16 Paparan responsif
-- [ ] 1.17 Pengoptimuman PWA
-- [ ] 1.18 Ujian regresi Fasa 1
-
+1.1 Identiti visual dan PWA
+[x] Aset logo rasmi
+[x] Logo utama
+[x] Logo horizontal
+[x] Logo monogram
+[x] Logo Light/Dark Mode
+[x] Favicon
+[x] PWA manifest
+[x] Pengujian aset logo
+1.2 UPP ONE Design System
+[x] 1.2A Sistem warna berpusat
+[x] 1.2B Font dan tipografi
+[x] 1.2C Konfigurasi tema
+[x] 1.2D Komponen logo
+[x] 1.2E Komponen butang dan kad
+[x] 1.2F Komponen borang
+[x] 1.2G Komponen status dan notifikasi
+[x] 1.2H Penyimpanan pilihan tema
+[x] 1.2I Halaman khas Design System
+[x] 1.2J Ujian regresi akhir
+1.2G Status dan notifikasi
+[x] 1.2G-1 AppStatusBadge
+[x] 1.2G-2 AppPriorityBadge
+[x] 1.2G-3 AppAlert
+[x] 1.2G-4 AppNotificationCard
+[x] 1.2G-5 AppEmptyState
+[x] 1.2G-6 AppLoadingState
+[x] 1.2G-7 AppErrorState
+[x] 1.2G-8A Pembinaan StatusPreview
+[x] 1.2G-8B Integrasi StatusPreview
+[x] 1.2G-9A Ujian Light Mode
+[x] 1.2G-9B Ujian Dark Mode
+[x] 1.2G-10A Ujian Badge
+[x] 1.2G-10B Ujian AppAlert
+[x] 1.2G-10C Ujian AppNotificationCard
+[x] 1.2G-10D Ujian AppEmptyState
+[x] 1.2G-10E Ujian AppLoadingState
+[x] 1.2G-10F Ujian AppErrorState
+[x] 1.2G-10G Ujian integrasi StatusPreview
+1.2H Penyimpanan pilihan tema
+[x] Mekanisme penyimpanan tema
+[x] Penyimpanan Light Mode
+[x] Penyimpanan Dark Mode
+[x] Pengesahan selepas refresh
+[x] Pengesahan selepas aplikasi ditutup
+[x] Ujian automatik
+1.2I Halaman Design System
+[x] Halaman khas Design System
+[x] Pengujian logo
+[x] Warna dan tipografi
+[x] Komponen butang dan kad
+[x] Komponen borang
+[x] Komponen status dan notifikasi
+[x] Navigasi kategori komponen
+[x] Ujian responsif
+1.2J Ujian akhir Design System
+[x] Pengujian keseluruhan komponen
+[x] Pengujian Light/Dark Mode
+[x] Pengujian kebolehcapaian
+[x] Pengujian responsif
+[x] Ujian regresi keseluruhan
+1.3 Splash Screen dan Log Masuk
+[x] 1.3.1 Splash screen rasmi
+[x] 1.3.2 Animasi pembukaan
+[x] 1.3.3 Halaman log masuk
+[x] 1.3.4 Input e-mel dan kata laluan
+[x] 1.3.5 Papar/sembunyi kata laluan
+[x] 1.3.6 Pengesahan input
+[x] 1.3.7 Lupa kata laluan
+[x] 1.3.8 Loading dan ralat
+[x] 1.3.9 Ujian responsif
+[x] 1.3.10 Ujian regresi
+1.4 Authentication dan Supabase
+[x] 1.4.1 Penyediaan Supabase
+[x] 1.4.2 Konfigurasi pangkalan data
+[x] 1.4.3 Integrasi Flutter dan Supabase
+[x] 1.4.4 Pengesahan pengguna
+[x] 1.4.5 Session management
+[x] 1.4.6 Log masuk dan log keluar
+[x] 1.4.7 Tetapan semula kata laluan
+[x] 1.4.8 Kawalan halaman
+[x] 1.4.9 Row Level Security
+[x] 1.4.10 Ujian keselamatan (skop pembangunan)
+1.5 Pengurusan Akaun dan Peranan
+Status: SELESAI DALAM SKOP PEMBANGUNAN — 11 Disember 2026.
+Pendaftaran biasa kakitangan kekal dikunci; penutupan ini bukan kelulusan penggunaan rasmi. Pengujian staging dan release gates masih tertunggak.
+Rujukan: MODULE_1_5_CLOSURE.md.
+[x] 1.5.1 Pangkalan data profil
+[x] 1.5.2 Peranan pengguna
+[x] 1.5.3 Hierarki organisasi
+[x] 1.5.4 Pendaftaran oleh pentadbir (Pilot R2/R3; pendaftaran biasa masih dikunci)
+[x] 1.5.5 Pengaktifan akaun
+[x] 1.5.6 Kebenaran mengikut peranan
+[x] 1.5.7 Pertukaran jawatan
+[x] 1.5.8 Kawalan akses pentadbir
+[x] 1.5.9 Rekod aktiviti akaun
+[x] 1.5.10 Ujian akses pengguna (skop semasa; ujian staging tertunggak)
+1.6 hingga 1.18
+[ ] 1.6 Profil kakitangan
+[ ] 1.7 Navigasi utama
+[ ] 1.8 Dashboard Ketua Unit
+[ ] 1.9 Dashboard kakitangan teknikal
+[ ] 1.10 Dashboard Pembantu Tadbir
+[ ] 1.11 Dashboard Penghantar Surat
+[ ] 1.12 Dashboard Pembantu Kewangan
+[ ] 1.13 Dashboard Pentadbir Sistem
+[ ] 1.14 Pusat notifikasi
+[ ] 1.15 Tetapan aplikasi
+[ ] 1.16 Paparan responsif
+[ ] 1.17 Pengoptimuman PWA
+[ ] 1.18 Ujian regresi Fasa 1
 ---
-
-## FASA 2 — PENGURUSAN SURAT-MENYURAT
-
+FASA 2 — PENGURUSAN SURAT-MENYURAT
 Status: BELUM MULA
-
-- [ ] 2.1 Pangkalan data surat
-- [ ] 2.2 Pendaftaran surat masuk
-- [ ] 2.3 Semakan dan minit Ketua Unit
-- [ ] 2.4 Penetapan PIC
-- [ ] 2.5 Notifikasi surat masuk
-- [ ] 2.6 Pengesahan bacaan surat
-- [ ] 2.7 Pemantauan tindakan surat
-- [ ] 2.8 Pendaftaran surat keluar
-- [ ] 2.9 Semakan dan rekod tandatangan
-- [ ] 2.10 Rekod penghantaran surat
-- [ ] 2.11 Hubungan surat dan jawapan
-- [ ] 2.12 Folder surat kakitangan
-- [ ] 2.13 Import nombor fail sedia ada
-- [ ] 2.14 Carian dan penapisan
-- [ ] 2.15 Pengurusan arkib
-- [ ] 2.16 Statistik surat-menyurat
-- [ ] 2.17 Rekod audit
-- [ ] 2.18 Ujian keseluruhan modul
-
+[ ] 2.1 Pangkalan data surat
+[ ] 2.2 Pendaftaran surat masuk
+[ ] 2.3 Semakan dan minit Ketua Unit
+[ ] 2.4 Penetapan PIC
+[ ] 2.5 Notifikasi surat masuk
+[ ] 2.6 Pengesahan bacaan surat
+[ ] 2.7 Pemantauan tindakan surat
+[ ] 2.8 Pendaftaran surat keluar
+[ ] 2.9 Semakan dan rekod tandatangan
+[ ] 2.10 Rekod penghantaran surat
+[ ] 2.11 Hubungan surat dan jawapan
+[ ] 2.12 Folder surat kakitangan
+[ ] 2.13 Import nombor fail sedia ada
+[ ] 2.14 Carian dan penapisan
+[ ] 2.15 Pengurusan arkib
+[ ] 2.16 Statistik surat-menyurat
+[ ] 2.17 Rekod audit
+[ ] 2.18 Ujian keseluruhan modul
 ---
-
-## FASA 3 — PENGURUSAN DOKUMEN DAN FAIL
-
+FASA 3 — PENGURUSAN DOKUMEN DAN FAIL
 Status: BELUM MULA
-
-- [ ] 3.1 Pangkalan data dokumen
-- [ ] 3.2 Kategori fail
-- [ ] 3.3 Pendaftaran nombor fail
-- [ ] 3.4 Hubungan dokumen dengan surat
-- [ ] 3.5 Hubungan dokumen dengan projek
-- [ ] 3.6 Pautan Google Drive/OneDrive
-- [ ] 3.7 Folder mengikut kategori
-- [ ] 3.8 Dokumen mengikut daerah
-- [ ] 3.9 Dokumen mengikut institusi
-- [ ] 3.10 Pengurusan versi dokumen
-- [ ] 3.11 Carian dokumen
-- [ ] 3.12 Kawalan akses
-- [ ] 3.13 Arkib dokumen
-- [ ] 3.14 Rekod audit
-- [ ] 3.15 Ujian keseluruhan modul
-
+[ ] 3.1 Pangkalan data dokumen
+[ ] 3.2 Kategori fail
+[ ] 3.3 Pendaftaran nombor fail
+[ ] 3.4 Hubungan dokumen dengan surat
+[ ] 3.5 Hubungan dokumen dengan projek
+[ ] 3.6 Pautan Google Drive/OneDrive
+[ ] 3.7 Folder mengikut kategori
+[ ] 3.8 Dokumen mengikut daerah
+[ ] 3.9 Dokumen mengikut institusi
+[ ] 3.10 Pengurusan versi dokumen
+[ ] 3.11 Carian dokumen
+[ ] 3.12 Kawalan akses
+[ ] 3.13 Arkib dokumen
+[ ] 3.14 Rekod audit
+[ ] 3.15 Ujian keseluruhan modul
 ---
-
-## FASA 4 — PENGURUSAN TUGASAN
-
+FASA 4 — PENGURUSAN TUGASAN
 Status: BELUM MULA
-
-- [ ] 4.1 Pangkalan data tugasan
-- [ ] 4.2 Penciptaan tugasan
-- [ ] 4.3 Penetapan PIC
-- [ ] 4.4 Tarikh mula dan akhir
-- [ ] 4.5 Tahap keutamaan
-- [ ] 4.6 Tugasan daripada surat
-- [ ] 4.7 Tugasan daripada arahan
-- [ ] 4.8 Tugasan berkaitan projek
-- [ ] 4.9 Kemas kini kemajuan
-- [ ] 4.10 Catatan dan maklum balas
-- [ ] 4.11 Peringatan tugasan
-- [ ] 4.12 Pengesanan tugasan lewat
-- [ ] 4.13 Pengesahan penyelesaian
-- [ ] 4.14 Kalendar dan Kanban
-- [ ] 4.15 Statistik beban kerja
-- [ ] 4.16 Ujian keseluruhan modul
-
+[ ] 4.1 Pangkalan data tugasan
+[ ] 4.2 Penciptaan tugasan
+[ ] 4.3 Penetapan PIC
+[ ] 4.4 Tarikh mula dan akhir
+[ ] 4.5 Tahap keutamaan
+[ ] 4.6 Tugasan daripada surat
+[ ] 4.7 Tugasan daripada arahan
+[ ] 4.8 Tugasan berkaitan projek
+[ ] 4.9 Kemas kini kemajuan
+[ ] 4.10 Catatan dan maklum balas
+[ ] 4.11 Peringatan tugasan
+[ ] 4.12 Pengesanan tugasan lewat
+[ ] 4.13 Pengesahan penyelesaian
+[ ] 4.14 Kalendar dan Kanban
+[ ] 4.15 Statistik beban kerja
+[ ] 4.16 Ujian keseluruhan modul
 ---
-
-## FASA 5 — PENGURUSAN PROJEK DAN KONTRAK
-
+FASA 5 — PENGURUSAN PROJEK DAN KONTRAK
 Status: BELUM MULA
-
-### 5A Pendaftaran dan perancangan
-
-- [ ] 5.1 Pangkalan data projek
-- [ ] 5.2 Pendaftaran projek
-- [ ] 5.3 Kategori projek
-- [ ] 5.4 Lokasi dan daerah
-- [ ] 5.5 Bangunan atau institusi
-- [ ] 5.6 Tahun projek
-- [ ] 5.7 Skop dan objektif
-- [ ] 5.8 Anggaran kos
-- [ ] 5.9 Sumber peruntukan
-- [ ] 5.10 Penetapan PIC
-
-### 5B Perolehan dan kontrak
-
-- [ ] 5.11 Kaedah perolehan
-- [ ] 5.12 Rekod kontraktor
-- [ ] 5.13 Pendaftaran kontraktor
-- [ ] 5.14 Rekod sebut harga/tender
-- [ ] 5.15 Pelantikan kontraktor
-- [ ] 5.16 Surat Setuju Terima
-- [ ] 5.17 Inden Kerajaan/Inden Kerja
-- [ ] 5.18 Harga kontrak
-- [ ] 5.19 Tempoh kontrak
-- [ ] 5.20 Penyerahan tapak
-
-### 5C Pemantauan projek
-
-- [ ] 5.21 Jadual pelaksanaan
-- [ ] 5.22 Kemajuan fizikal
-- [ ] 5.23 Kemajuan kewangan
-- [ ] 5.24 Pemeriksaan tapak
-- [ ] 5.25 Laporan tapak
-- [ ] 5.26 Gambar kemajuan
-- [ ] 5.27 Arahan tapak
-- [ ] 5.28 Isu dan risiko
-- [ ] 5.29 APK/VO
-- [ ] 5.30 Lanjutan Masa (EOT)
-- [ ] 5.31 Pemantauan kelewatan
-- [ ] 5.32 Rekod LAD
-
-### 5D Penyiapan dan penutupan
-
-- [ ] 5.33 Pemeriksaan akhir
-- [ ] 5.34 Perakuan Siap Kerja
-- [ ] 5.35 Perakuan Bayaran/Muktamad
-- [ ] 5.36 Kos muktamad
-- [ ] 5.37 Tempoh tanggungan kecacatan
-- [ ] 5.38 Aduan kecacatan
-- [ ] 5.39 Pengesahan pembaikan
-- [ ] 5.40 Sasaran dan outcome
-- [ ] 5.41 Penutupan projek
-- [ ] 5.42 Arkib sejarah projek
-- [ ] 5.43 Laporan projek
-- [ ] 5.44 Ujian keseluruhan modul
-
-### 5E Aduan dan baik pulih dalaman
-
+5A Pendaftaran dan perancangan
+[ ] 5.1 Pangkalan data projek
+[ ] 5.2 Pendaftaran projek
+[ ] 5.3 Kategori projek
+[ ] 5.4 Lokasi dan daerah
+[ ] 5.5 Bangunan atau institusi
+[ ] 5.6 Tahun projek
+[ ] 5.7 Skop dan objektif
+[ ] 5.8 Anggaran kos
+[ ] 5.9 Sumber peruntukan
+[ ] 5.10 Penetapan PIC
+5B Perolehan dan kontrak
+[ ] 5.11 Kaedah perolehan
+[ ] 5.12 Rekod kontraktor
+[ ] 5.13 Pendaftaran kontraktor
+[ ] 5.14 Rekod sebut harga/tender
+[ ] 5.15 Pelantikan kontraktor
+[ ] 5.16 Surat Setuju Terima
+[ ] 5.17 Inden Kerajaan/Inden Kerja
+[ ] 5.18 Harga kontrak
+[ ] 5.19 Tempoh kontrak
+[ ] 5.20 Penyerahan tapak
+5C Pemantauan projek
+[ ] 5.21 Jadual pelaksanaan
+[ ] 5.22 Kemajuan fizikal
+[ ] 5.23 Kemajuan kewangan
+[ ] 5.24 Pemeriksaan tapak
+[ ] 5.25 Laporan tapak
+[ ] 5.26 Gambar kemajuan
+[ ] 5.27 Arahan tapak
+[ ] 5.28 Isu dan risiko
+[ ] 5.29 APK/VO
+[ ] 5.30 Lanjutan Masa (EOT)
+[ ] 5.31 Pemantauan kelewatan
+[ ] 5.32 Rekod LAD
+5D Penyiapan dan penutupan
+[ ] 5.33 Pemeriksaan akhir
+[ ] 5.34 Perakuan Siap Kerja
+[ ] 5.35 Perakuan Bayaran/Muktamad
+[ ] 5.36 Kos muktamad
+[ ] 5.37 Tempoh tanggungan kecacatan
+[ ] 5.38 Aduan kecacatan
+[ ] 5.39 Pengesahan pembaikan
+[ ] 5.40 Sasaran dan outcome
+[ ] 5.41 Penutupan projek
+[ ] 5.42 Arkib sejarah projek
+[ ] 5.43 Laporan projek
+[ ] 5.44 Ujian keseluruhan modul
+5E Aduan dan baik pulih dalaman
 Pecahan kerja bagi skop dalaman yang
 dikekalkan dalam Master Roadmap V2.0.
-
-- [ ] Rekod aduan diterima
-- [ ] Rekod permohonan baik pulih
-- [ ] Saluran penerimaan aduan
-- [ ] Kategori kerosakan
-- [ ] Maklumat asas lokasi
-- [ ] Tahap keutamaan
-- [ ] Penetapan PIC
-- [ ] Pemeriksaan tapak
-- [ ] Penilaian teknikal
-- [ ] Anggaran kos pembaikan
-- [ ] Pemantauan tindakan
-- [ ] Penukaran kepada rekod projek
-- [ ] Pengesahan kerja selesai
-- [ ] Sejarah pembaikan
-- [ ] Ujian keseluruhan
-
+[ ] Rekod aduan diterima
+[ ] Rekod permohonan baik pulih
+[ ] Saluran penerimaan aduan
+[ ] Kategori kerosakan
+[ ] Maklumat asas lokasi
+[ ] Tahap keutamaan
+[ ] Penetapan PIC
+[ ] Pemeriksaan tapak
+[ ] Penilaian teknikal
+[ ] Anggaran kos pembaikan
+[ ] Pemantauan tindakan
+[ ] Penukaran kepada rekod projek
+[ ] Pengesahan kerja selesai
+[ ] Sejarah pembaikan
+[ ] Ujian keseluruhan
 Semua rekod dimasukkan dan diuruskan
 oleh kakitangan UPP sahaja.
-
 Tiada portal permohonan terus daripada
 pihak sekolah dalam skop semasa.
-
-### Cadangan pengembangan memo projek
-
-- Memo SST dan Inden Kerajaan.
-- Memo Perakuan Siap dan Bayaran/Muktamad.
-- Memo APK.
-- Memo EOT.
-- Memo surat-menyurat.
-
+Cadangan pengembangan memo projek
+Memo SST dan Inden Kerajaan.
+Memo Perakuan Siap dan Bayaran/Muktamad.
+Memo APK.
+Memo EOT.
+Memo surat-menyurat.
 Pelaksanaan penjanaan memo automatik
 tertakluk kepada persetujuan skop terperinci.
-
 ---
-
-## FASA 6 — PERUNTUKAN DAN KEWANGAN
-
+FASA 6 — PERUNTUKAN DAN KEWANGAN
 Status: BELUM MULA
-
-- [ ] 6.1 Pangkalan data peruntukan
-- [ ] 6.2 Peruntukan tahunan
-- [ ] 6.3 Sumber peruntukan
-- [ ] 6.4 Agihan mengikut daerah
-- [ ] 6.5 Agihan mengikut projek
-- [ ] 6.6 Komitmen kewangan
-- [ ] 6.7 Rekod harga kontrak
-- [ ] 6.8 Implikasi kewangan APK
-- [ ] 6.9 Tuntutan kontraktor
-- [ ] 6.10 Bayaran kemajuan
-- [ ] 6.11 Bayaran muktamad
-- [ ] 6.12 Baki peruntukan
-- [ ] 6.13 Pemantauan perbelanjaan
-- [ ] 6.14 Amaran peruntukan
-- [ ] 6.15 Pindaan peruntukan
-- [ ] 6.16 Laporan kewangan
-- [ ] 6.17 Eksport laporan
-- [ ] 6.18 Ujian keseluruhan modul
-
+[ ] 6.1 Pangkalan data peruntukan
+[ ] 6.2 Peruntukan tahunan
+[ ] 6.3 Sumber peruntukan
+[ ] 6.4 Agihan mengikut daerah
+[ ] 6.5 Agihan mengikut projek
+[ ] 6.6 Komitmen kewangan
+[ ] 6.7 Rekod harga kontrak
+[ ] 6.8 Implikasi kewangan APK
+[ ] 6.9 Tuntutan kontraktor
+[ ] 6.10 Bayaran kemajuan
+[ ] 6.11 Bayaran muktamad
+[ ] 6.12 Baki peruntukan
+[ ] 6.13 Pemantauan perbelanjaan
+[ ] 6.14 Amaran peruntukan
+[ ] 6.15 Pindaan peruntukan
+[ ] 6.16 Laporan kewangan
+[ ] 6.17 Eksport laporan
+[ ] 6.18 Ujian keseluruhan modul
 Modul ini merupakan sistem pemantauan
 dalaman dan bukan pengganti sistem
 perakaunan rasmi kerajaan.
-
 ---
-
-## FASA 7 — PENGURUSAN AKTIVITI UNIT
-
+FASA 7 — PENGURUSAN AKTIVITI UNIT
 Status: BELUM MULA
-
-- [ ] 7.1 Kalendar aktiviti
-- [ ] 7.2 Pendaftaran mesyuarat
-- [ ] 7.3 Lawatan tapak
-- [ ] 7.4 Program dan lawatan rasmi
-- [ ] 7.5 Jadual pemeriksaan
-- [ ] 7.6 Kakitangan terlibat
-- [ ] 7.7 Notifikasi dan peringatan
-- [ ] 7.8 Rekod kehadiran
-- [ ] 7.9 Catatan dan minit mesyuarat
-- [ ] 7.10 Tindakan susulan
-- [ ] 7.11 Sejarah aktiviti
-- [ ] 7.12 Laporan aktiviti
-- [ ] 7.13 Ujian keseluruhan modul
-
+[ ] 7.1 Kalendar aktiviti
+[ ] 7.2 Pendaftaran mesyuarat
+[ ] 7.3 Lawatan tapak
+[ ] 7.4 Program dan lawatan rasmi
+[ ] 7.5 Jadual pemeriksaan
+[ ] 7.6 Kakitangan terlibat
+[ ] 7.7 Notifikasi dan peringatan
+[ ] 7.8 Rekod kehadiran
+[ ] 7.9 Catatan dan minit mesyuarat
+[ ] 7.10 Tindakan susulan
+[ ] 7.11 Sejarah aktiviti
+[ ] 7.12 Laporan aktiviti
+[ ] 7.13 Ujian keseluruhan modul
 ---
-
-## FASA 8 — ANALITIK DAN LAPORAN
-
+FASA 8 — ANALITIK DAN LAPORAN
 Status: BELUM MULA
-
-- [ ] 8.1 Integrasi data semua modul
-- [ ] 8.2 Statistik surat
-- [ ] 8.3 Statistik tindakan surat
-- [ ] 8.4 Statistik tugasan
-- [ ] 8.5 Statistik projek tahunan
-- [ ] 8.6 Statistik projek daerah
-- [ ] 8.7 Kemajuan fizikal
-- [ ] 8.8 Kemajuan kewangan
-- [ ] 8.9 Pemantauan projek lewat
-- [ ] 8.10 Statistik aduan dalaman
-- [ ] 8.11 Analisis peruntukan
-- [ ] 8.12 Penapisan laporan
-- [ ] 8.13 Laporan Ketua Unit
-- [ ] 8.14 Laporan Dato' Pengarah
-- [ ] 8.15 Eksport PDF dan Excel
-- [ ] 8.16 Ujian ketepatan data
-
+[ ] 8.1 Integrasi data semua modul
+[ ] 8.2 Statistik surat
+[ ] 8.3 Statistik tindakan surat
+[ ] 8.4 Statistik tugasan
+[ ] 8.5 Statistik projek tahunan
+[ ] 8.6 Statistik projek daerah
+[ ] 8.7 Kemajuan fizikal
+[ ] 8.8 Kemajuan kewangan
+[ ] 8.9 Pemantauan projek lewat
+[ ] 8.10 Statistik aduan dalaman
+[ ] 8.11 Analisis peruntukan
+[ ] 8.12 Penapisan laporan
+[ ] 8.13 Laporan Ketua Unit
+[ ] 8.14 Laporan Dato' Pengarah
+[ ] 8.15 Eksport PDF dan Excel
+[ ] 8.16 Ujian ketepatan data
 ---
-
-## FASA 9 — INTEGRASI DAN KESELAMATAN
-
+FASA 9 — INTEGRASI DAN KESELAMATAN
 Status: BELUM MULA
-
-- [ ] 9.1 Integrasi surat dan tugasan
-- [ ] 9.2 Integrasi tugasan dan projek
-- [ ] 9.3 Integrasi projek dan kewangan
-- [ ] 9.4 Integrasi aduan dalaman
-- [ ] 9.5 Integrasi dokumen
-- [ ] 9.6 Integrasi notifikasi
-- [ ] 9.7 Semakan polisi RLS
-- [ ] 9.8 Ujian akses antara peranan
-- [ ] 9.9 Semakan keselamatan akaun
-- [ ] 9.10 Perlindungan data dan dokumen
-- [ ] 9.11 Rekod audit keseluruhan
-- [ ] 9.12 Backup dan pemulihan data
-- [ ] 9.13 Pengujian prestasi
-- [ ] 9.14 Semakan kuota infrastruktur
-- [ ] 9.15 Pengujian pelbagai peranti
-- [ ] 9.16 Ujian regresi menyeluruh
-
+[ ] 9.1 Integrasi surat dan tugasan
+[ ] 9.2 Integrasi tugasan dan projek
+[ ] 9.3 Integrasi projek dan kewangan
+[ ] 9.4 Integrasi aduan dalaman
+[ ] 9.5 Integrasi dokumen
+[ ] 9.6 Integrasi notifikasi
+[ ] 9.7 Semakan polisi RLS
+[ ] 9.8 Ujian akses antara peranan
+[ ] 9.9 Semakan keselamatan akaun
+[ ] 9.10 Perlindungan data dan dokumen
+[ ] 9.11 Rekod audit keseluruhan
+[ ] 9.12 Backup dan pemulihan data
+[ ] 9.13 Pengujian prestasi
+[ ] 9.14 Semakan kuota infrastruktur
+[ ] 9.15 Pengujian pelbagai peranti
+[ ] 9.16 Ujian regresi menyeluruh
 Keselamatan perlu dilaksanakan sejak
 peringkat pembangunan awal, bukan
 hanya selepas mencapai Fasa 9.
-
 ---
-
-## FASA 10 — PELAKSANAAN RINTIS DALAMAN
-
+FASA 10 — PELAKSANAAN RINTIS DALAMAN
 Status: BELUM MULA
-
-- [ ] 10.1 Persekitaran pengujian
-- [ ] 10.2 Pengujian data simulasi
-- [ ] 10.3 Manual pengguna
-- [ ] 10.4 Kelulusan penggunaan data
-- [ ] 10.5 Penyediaan akaun kakitangan
-- [ ] 10.6 Import data yang dibenarkan
-- [ ] 10.7 Latihan pengguna
-- [ ] 10.8 User Acceptance Test
-- [ ] 10.9 Maklum balas pengguna
-- [ ] 10.10 Pembetulan kelemahan
-- [ ] 10.11 Penilaian keberkesanan
-- [ ] 10.12 Laporan pelaksanaan rintis
-
+[ ] 10.1 Persekitaran pengujian
+[ ] 10.2 Pengujian data simulasi
+[ ] 10.3 Manual pengguna
+[ ] 10.4 Kelulusan penggunaan data
+[ ] 10.5 Penyediaan akaun kakitangan
+[ ] 10.6 Import data yang dibenarkan
+[ ] 10.7 Latihan pengguna
+[ ] 10.8 User Acceptance Test
+[ ] 10.9 Maklum balas pengguna
+[ ] 10.10 Pembetulan kelemahan
+[ ] 10.11 Penilaian keberkesanan
+[ ] 10.12 Laporan pelaksanaan rintis
 Penggunaan data sebenar hendaklah
 mendapat kebenaran yang bersesuaian.
-
 ---
-
-## FASA 11 — PELAKSANAAN RASMI
-
+FASA 11 — PELAKSANAAN RASMI
 Status: BELUM MULA
-
-- [ ] 11.1 Kertas cadangan rasmi
-- [ ] 11.2 Pembentangan kepada Ketua Unit
-- [ ] 11.3 Pembentangan kepada Pengarah
-- [ ] 11.4 Semakan bersama Unit ICT
-- [ ] 11.5 Kelulusan penggunaan rasmi
-- [ ] 11.6 Pemilikan dan tadbir urus
-- [ ] 11.7 Penilaian hosting rasmi
-- [ ] 11.8 Penilaian domain rasmi
-- [ ] 11.9 Pelaksanaan dalam UPP
-- [ ] 11.10 Penyelenggaraan sistem
-- [ ] 11.11 Penambahbaikan berterusan
-
+[ ] 11.1 Kertas cadangan rasmi
+[ ] 11.2 Pembentangan kepada Ketua Unit
+[ ] 11.3 Pembentangan kepada Pengarah
+[ ] 11.4 Semakan bersama Unit ICT
+[ ] 11.5 Kelulusan penggunaan rasmi
+[ ] 11.6 Pemilikan dan tadbir urus
+[ ] 11.7 Penilaian hosting rasmi
+[ ] 11.8 Penilaian domain rasmi
+[ ] 11.9 Pelaksanaan dalam UPP
+[ ] 11.10 Penyelenggaraan sistem
+[ ] 11.11 Penambahbaikan berterusan
 Pelaksanaan rasmi tertakluk kepada
 kelulusan pihak berkuasa berkaitan.
-
 ---
-
-## 6. PENGEMBANGAN MASA HADAPAN
-
-### Sistem Pengurusan Sekolah Agama Johor
-
+6. PENGEMBANGAN MASA HADAPAN
+Sistem Pengurusan Sekolah Agama Johor
 Status: PROJEK BERASINGAN — DITANGGUHKAN
-
 Skop cadangan:
-
-- Pusat data sekolah agama.
-- Profil lengkap sekolah.
-- Maklumat pentadbiran sekolah.
-- Maklumat tanah dan bangunan.
-- Inventori kemudahan.
-- Akaun pihak sekolah.
-- Akaun PPID.
-- Akaun Bahagian Pendidikan Islam.
-- Aduan kecemasan dalam talian.
-- Permohonan baik pulih dalam talian.
-- Pemantauan status permohonan.
-- Sejarah pembangunan sekolah.
-- Sejarah penyelenggaraan.
-- Statistik dan laporan sekolah.
-
+Pusat data sekolah agama.
+Profil lengkap sekolah.
+Maklumat pentadbiran sekolah.
+Maklumat tanah dan bangunan.
+Inventori kemudahan.
+Akaun pihak sekolah.
+Akaun PPID.
+Akaun Bahagian Pendidikan Islam.
+Aduan kecemasan dalam talian.
+Permohonan baik pulih dalam talian.
+Pemantauan status permohonan.
+Sejarah pembangunan sekolah.
+Sejarah penyelenggaraan.
+Statistik dan laporan sekolah.
 Sistem ini tidak termasuk dalam
 12 fasa utama pembangunan UPP ONE.
-
 Integrasi terkawal antara kedua-dua
 sistem boleh dipertimbangkan selepas
 UPP ONE mencapai tahap stabil.
-
 Seni bina, pangkalan data, API dan
 mekanisme perkongsian data sistem
 kedua akan ditentukan kemudian.
-
 ---
-
-## 7. PRINSIP PEMBANGUNAN
-
-1. Mengutamakan penggunaan dalaman UPP.
-2. Menggunakan komponen yang boleh
-   digunakan semula.
-3. Mengekalkan konsistensi Design System.
-4. Mengutamakan pembangunan kos minimum.
-5. Melaksanakan pembangunan berperingkat.
-6. Menguji setiap perubahan.
-7. Mengelakkan regresi fungsi sedia ada.
-8. Melindungi data dan akses pengguna.
-9. Mengekalkan dokumentasi pembangunan.
-10. Mendapatkan kelulusan sebelum
-    perubahan skop utama.
-11. Tidak menyimpan kata laluan, rahsia
-    sistem atau data rasmi kerajaan
-    dalam repositori awam.
-12. Menggunakan data simulasi sehingga
-    kebenaran penggunaan data sebenar
-    dan kawalan keselamatan disahkan.
-
+7. PRINSIP PEMBANGUNAN
+Mengutamakan penggunaan dalaman UPP.
+Menggunakan komponen yang boleh
+digunakan semula.
+Mengekalkan konsistensi Design System.
+Mengutamakan pembangunan kos minimum.
+Melaksanakan pembangunan berperingkat.
+Menguji setiap perubahan.
+Mengelakkan regresi fungsi sedia ada.
+Melindungi data dan akses pengguna.
+Mengekalkan dokumentasi pembangunan.
+Mendapatkan kelulusan sebelum
+perubahan skop utama.
+Tidak menyimpan kata laluan, rahsia
+sistem atau data rasmi kerajaan
+dalam repositori awam.
+Menggunakan data simulasi sehingga
+kebenaran penggunaan data sebenar
+dan kawalan keselamatan disahkan.
 ---
-
-## 8. CHECKPOINT PEMBANGUNAN
-
-Tarikh: 30 November 2026
-
-Status berdasarkan pengesahan
-pengujian oleh pemilik projek.
-
-- [x] Fasa 0 selesai
-- [x] Modul 1.1 selesai
-- [x] Modul 1.2A hingga 1.2F selesai
-- [x] Modul 1.2G-10E lulus
-- [x] Master Roadmap V2.0 diluluskan
-- [ ] Master Roadmap V2.0 disimpan di GitHub
-- [ ] Modul 1.2G-10F
-- [ ] Modul 1.2G-10G
-
-Rekod pengujian:
-
-| Perkara | Keputusan |
-|---|---|
-| Ujian automatik | 177/177 lulus |
-| Ujian manual borang | 37/37 lulus |
-| Ujian status Light Mode | 25/25 lulus |
-| Ujian status Dark Mode | 25/25 lulus |
-| Workflow terakhir | Hijau |
-| Kos pembangunan dilaporkan | RM0 |
-
-Modul seterusnya:
-
-1.2G-10F — Ujian Automatik AppErrorState.
-
+8. CHECKPOINT PEMBANGUNAN
+Tarikh: 11 Disember 2026
+Status berdasarkan pengesahan pengujian oleh pemilik projek.
+[x] Fasa 0 selesai
+[x] Modul 1.1 selesai
+[x] Modul 1.2 selesai
+[x] Modul 1.3 selesai dalam skop pembangunan
+[x] Modul 1.4 selesai dalam skop pembangunan
+[x] Modul 1.5 selesai dalam skop pembangunan
+[x] Master Roadmap V2.0 diluluskan dan disimpan di GitHub
+[x] Dokumentasi penutupan Modul 1.5 disimpan di GitHub
+[ ] Modul 1.6 — Profil kakitangan
+Rekod pengujian terkini
+Perkara	Keputusan
+Design System — ujian automatik akhir	350/350 lulus
+Design System — pengesahan regresi	20/20 lulus
+Modul 1.5 — Final Transaction Integrity Audit	22/22 lulus
+Modul 1.5 — Cron Execution Verification	8/8 lulus
+Modul 1.5 — Final Fixture Cleanup	6/6 lulus
+Modul 1.5 — Security Configuration Regression	18/18 lulus
+Modul 1.5 — Final Application Regression	20/20 lulus
+Modul 1.5 — Final Regression	38/38 lulus (gabungan dua baris sebelumnya)
+Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
+Kawalan pelepasan Modul 1.5
+Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
+Pilot kekal disarmed (`UPP_ONE_UI_PILOT_ARMED = false`).
+5D-2C — Concurrent Authorization Revocation masih ditangguhkan.
+Ujian kegagalan jemputan luaran, kehilangan respons HTTP, kegagalan merekod recovery, pemulihan dengan identiti Auth sah dan baki liputan authentication binding masih tertunggak.
+Penemuan semakan Edge Function dan prosedur rekonsiliasi perlu ditangani sebelum pembukaan pendaftaran biasa kakitangan.
+Rujuk dokumen penutupan Modul 1.5 untuk butiran dan release gates.
+Penutupan modul dalam skop pembangunan tidak bermaksud semua ujian keselamatan lulus atau penggunaan rasmi diluluskan. Pendaftaran orang awam kekal di luar skop.
+Modul seterusnya
+1.6 — Profil Kakitangan.
+Gunakan semula pangkalan data profil, jawatan, peranan, hierarki, permission dan audit yang tersedia daripada Modul 1.5. Sediakan paparan profil pengguna dan pengemaskinian mengikut kebenaran tanpa membina semula fungsi sedia ada. Skop pelaksanaan terperinci tertakluk kepada semakan kod semasa.
+Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
-
-## 9. PAUTAN PEMBANGUNAN
-
+9. PAUTAN PEMBANGUNAN
 Repositori:
 https://github.com/sebutpro-my/upp-one
-
 GitHub Actions:
 https://github.com/sebutpro-my/upp-one/actions
-
 Aplikasi pengujian:
 https://sebutpro-my.github.io/upp-one/
-
 ---
-
-## 10. REKOD PINDAAN
-
-| Versi | Tarikh | Perubahan |
-|---|---|---|
-| 1.0 | November 2026 | Perancangan awal UPP ONE |
-| 2.0 | 30 November 2026 | Pengkhususan skop dalaman UPP dan pengasingan sistem sekolah agama |
-
+10. REKOD PINDAAN
+Versi	Tarikh	Perubahan
+1.0	November 2026	Perancangan awal UPP ONE
+2.0	30 November 2026	Pengkhususan skop dalaman UPP dan pengasingan sistem sekolah agama
+2.0 (checkpoint)	11 Disember 2026	Kemas kini pencapaian sehingga Modul 1.5, release gates dan checkpoint Modul 1.6; tiada pindaan skop
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
-
 Sebarang kandungan roadmap terdahulu
 selepas bahagian ini hendaklah dianggap
 sebagai rekod sejarah perancangan.
-
 ---
-
-# ARKIB ROADMAP VERSI TERDAHULU
-
+ARKIB ROADMAP VERSI TERDAHULU
 Kandungan selepas tajuk ini dikekalkan
 sebagai rekod sejarah dan tidak mengatasi
 ketetapan Master Roadmap V2.0.
-
 ---
 
-
-
-# UPP ONE
-
-## Development Roadmap
-
-### Phase 0 - System Planning
-- [x] 0.1 Objectives, Vision and Scope
-- [x] 0.2 Branding and Visual Identity
-- [x] 0.3 Platform and Account Preparation
-- [x] 0.4 User Roles and Organisation
-- [x] 0.5 Access Control Planning
-- [x] 0.6 Database Architecture
-- [x] 0.7 Document Storage Architecture
-- [x] 0.8 Notification Architecture
-- [x] 0.9 Security, Backup and Migration Planning
-- [ ] 0.10 Repository and Development Setup
-- [ ] 0.11 Final Architecture Review
-
-### Phase 1 - Application Foundation
-- Authentication
-- User Profiles
-- Role-Based Dashboards
-- Navigation
-- Notification Centre
-- Responsive Interface
-- PWA Installation
-
-### Future Development
-- Phase 2: Correspondence Management
-- Phase 3: Document Management
-- Phase 4: Task Management
-- Phase 5: Project Management
-- Phase 6: Budget Management
-- Phase 7: Calendar and Activities
-- Phase 8: Analytics and Reporting
-- Phase 9: School Management Integration
-
-## Development Principles
-
-- Modular architecture
-- Minimum development cost
-- Centralised database
-- Role-based access control
-- Secure document storage
-- Audit trail
-- Data portability
-- Incremental development and testing
-- Synthetic data only during prototyping
-
-## Project Status
-
+UPP ONE
+Development Roadmap
 Phase 0 - System Planning
-
+[x] 0.1 Objectives, Vision and Scope
+[x] 0.2 Branding and Visual Identity
+[x] 0.3 Platform and Account Preparation
+[x] 0.4 User Roles and Organisation
+[x] 0.5 Access Control Planning
+[x] 0.6 Database Architecture
+[x] 0.7 Document Storage Architecture
+[x] 0.8 Notification Architecture
+[x] 0.9 Security, Backup and Migration Planning
+[ ] 0.10 Repository and Development Setup
+[ ] 0.11 Final Architecture Review
+Phase 1 - Application Foundation
+Authentication
+User Profiles
+Role-Based Dashboards
+Navigation
+Notification Centre
+Responsive Interface
+PWA Installation
+Future Development
+Phase 2: Correspondence Management
+Phase 3: Document Management
+Phase 4: Task Management
+Phase 5: Project Management
+Phase 6: Budget Management
+Phase 7: Calendar and Activities
+Phase 8: Analytics and Reporting
+Phase 9: School Management Integration
+Development Principles
+Modular architecture
+Minimum development cost
+Centralised database
+Role-based access control
+Secure document storage
+Audit trail
+Data portability
+Incremental development and testing
+Synthetic data only during prototyping
+Project Status
+Phase 0 - System Planning
 Status: In Progress
