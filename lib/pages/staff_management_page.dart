@@ -306,6 +306,7 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
   String _operation(String code) => switch (code) {
     'create' => 'Pendaftaran akaun',
     'update' => 'Kemas kini profil',
+    'update_self_profile' => 'Kemas kini profil sendiri',
     'change_position' => 'Perubahan jawatan / penyelia',
     'change_roles' => 'Perubahan peranan',
     'activate' => 'Pengaktifan akaun',
