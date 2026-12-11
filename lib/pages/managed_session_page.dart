@@ -28,6 +28,7 @@ import '../widgets/logout_confirmation_dialog.dart';
 import '../widgets/session_lifecycle_observer.dart';
 import 'authentication_success_page.dart';
 import 'staff_management_page.dart';
+import 'my_profile_page.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -90,6 +91,7 @@ class _ManagedSessionPageState
 
   bool _accessRetrying = false;
   bool _staffOpen = false;
+  bool _profileOpen = false;
   final _registrationDraft = RegistrationDraft();
   
   bool _accessTerminationStarted = false;
@@ -407,6 +409,7 @@ void _beginAccessTermination() {
   _accessTerminationStarted = true;
   _registrationDraft.clear();
   _staffOpen = false;
+  _profileOpen = false;
 
   _stopAccessProfileRuntime();
 }
@@ -421,6 +424,7 @@ void _beginAccessTermination() {
   if (_boundSessionId != null && !_identityMatches) {
     _registrationDraft.clear();
     _staffOpen = false;
+    _profileOpen = false;
   }
 
   if (coordinator?.isTerminationPending == true ||
@@ -888,6 +892,7 @@ final processing = _busy ||
           ))) {
         _registrationDraft.clear();
         _staffOpen = false;
+        _profileOpen = false;
       } else if (result.isReady) {
         final canView = controller.policy.allows(
           module: AccessModule.accounts, action: AccessAction.view,
@@ -980,7 +985,12 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              (canView, canManage, canUpdate, canCreate) => _staffOpen && canView
+              (canView, canManage, canUpdate, canCreate) => _profileOpen && !_usesCustomSession
+                ? MyProfilePage(
+                    key: ValueKey('my-profile-$_boundSessionId'),
+                    onBack: () => setState(() => _profileOpen = false),
+                  )
+                : _staffOpen && canView
                 ? StaffManagementPage(
                     key: ValueKey('staff-$canManage-$canUpdate-$canCreate'),
                     registrationDraft: _registrationDraft,
@@ -993,8 +1003,16 @@ final processing = _busy ||
                     }),
                   )
                 : AuthenticationSuccessPage(
+                onOpenProfile: !_usesCustomSession
+                    ? () => setState(() {
+                        _staffOpen = false;
+                        _profileOpen = true;
+                      }) : null,
                 onOpenStaff: canView && !_usesCustomSession
-                    ? () => setState(() => _staffOpen = true) : null,
+                    ? () => setState(() {
+                        _profileOpen = false;
+                        _staffOpen = true;
+                      }) : null,
                 email: session?.email ?? '',
                 logoutLabel: 'Log Keluar',
                 onToggleTheme:
