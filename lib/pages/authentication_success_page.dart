@@ -14,6 +14,7 @@ class AuthenticationSuccessPage extends StatelessWidget {
   final bool isEndingSession;
   final String? errorMessage;
   final VoidCallback? onOpenStaff;
+  final VoidCallback? onOpenProfile;
 
   const AuthenticationSuccessPage({
     super.key,
@@ -24,6 +25,7 @@ class AuthenticationSuccessPage extends StatelessWidget {
     this.isEndingSession = false,
     this.errorMessage,
     this.onOpenStaff,
+    this.onOpenProfile,
   });
 
   @override
@@ -65,6 +67,15 @@ class AuthenticationSuccessPage extends StatelessWidget {
 
                   const SizedBox(height: 12),
 
+                  if (onOpenProfile != null) ...[
+                    AppButton(
+                      key: const Key('open_my_profile'),
+                      label: 'Profil Saya',
+                      icon: Icons.person_outline,
+                      onPressed: onOpenProfile,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (onOpenStaff != null) ...[
                     AppButton(
                       key: const Key('open_staff_directory'),
