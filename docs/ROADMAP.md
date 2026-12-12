@@ -10,7 +10,8 @@ Jabatan: Jabatan Agama Islam Negeri Johor
 Sasaran kos pembangunan awal: RM0
 Slogan:
 Satu Sistem. Satu Pusat Data. Satu Pengurusan.
-KETETAPAN PINDAAN V2.0
+---
+1. KETETAPAN PINDAAN V2.0
 Master Roadmap V2.0 menggantikan ketetapan
 skop dalam roadmap versi terdahulu.
 UPP ONE merupakan sistem pengurusan
@@ -25,7 +26,7 @@ prasyarat kepada penyiapan UPP ONE.
 Tiada perubahan kepada komponen aplikasi
 yang telah dibangunkan dan disahkan lulus.
 ---
-OBJEKTIF SISTEM
+2. OBJEKTIF SISTEM
 Memusatkan pengurusan pentadbiran UPP.
 Mendigitalkan rekod surat-menyurat.
 Memudahkan pengurusan dokumen dan fail.
@@ -39,7 +40,7 @@ Mengurangkan pengulangan kemasukan data.
 Meningkatkan kebolehkesanan rekod.
 Menyediakan kawalan akses mengikut peranan.
 ---
-SKOP PENGGUNA
+3. SKOP PENGGUNA
 Pengguna awal terdiri daripada 16 kakitangan
 UPP yang diberi kebenaran.
 Jawatan	Bilangan
@@ -59,7 +60,7 @@ Akaun pihak sekolah, PPID dan Bahagian
 Pendidikan Islam tidak termasuk dalam
 skop pembangunan semasa.
 ---
-TEKNOLOGI PEMBANGUNAN
+4. TEKNOLOGI PEMBANGUNAN
 Flutter Web.
 Progressive Web App (PWA).
 GitHub Repository.
@@ -76,7 +77,7 @@ yang dibenarkan.
 Penggunaan infrastruktur sebenar kerajaan
 tertakluk kepada kelulusan dan semakan ICT.
 ---
-MASTER ROADMAP V2.0
+5. MASTER ROADMAP V2.0
 Fasa	Skop	Status
 0	Perancangan dan seni bina	Selesai
 1	Asas sistem, akaun dan dashboard	Dalam pembangunan
@@ -106,6 +107,7 @@ Status: SELESAI
 [x] 0.11 Konfigurasi deployment
 Skop Fasa 0 tertakluk kepada pindaan
 Master Roadmap V2.0.
+---
 FASA 1 — ASAS SISTEM DAN DASHBOARD
 Status: DALAM PEMBANGUNAN
 1.1 Identiti visual dan PWA
@@ -212,9 +214,20 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 11 Disember 2026.
 [x] 1.6C Pengemaskinian profil sendiri secara terkawal
 [x] 1.6D Ujian regresi dan penutupan
 Rujukan: MODULE_1_6_CLOSURE.md.
-1.7 hingga 1.18
-[ ] 1.7 Navigasi utama — MODUL SETERUSNYA
-[ ] 1.8 Dashboard Ketua Unit
+
+1.7 Navigasi utama
+Status: SELESAI DALAM SKOP PEMBANGUNAN — 12 Disember 2026.
+[x] 1.7A Seni bina dan pemetaan permission
+[x] 1.7B Application Shell dan sidebar
+[x] 1.7C Header dan menu pengguna
+[x] 1.7D Navigasi mudah alih
+[x] 1.7E Integrasi AccessGuard dan permission
+[x] 1.7F Identiti pengguna
+[x] 1.7G Ujian regresi (penutupan dokumentasi tertakluk kepada commit)
+Rujukan: MODULE_1_7_CLOSURE.md.
+
+1.8 hingga 1.18
+[ ] 1.8 Dashboard Ketua Unit — MODUL SETERUSNYA
 [ ] 1.9 Dashboard kakitangan teknikal
 [ ] 1.10 Dashboard Pembantu Tadbir
 [ ] 1.11 Dashboard Penghantar Surat
@@ -225,6 +238,7 @@ Rujukan: MODULE_1_6_CLOSURE.md.
 [ ] 1.16 Paparan responsif
 [ ] 1.17 Pengoptimuman PWA
 [ ] 1.18 Ujian regresi Fasa 1
+---
 FASA 2 — PENGURUSAN SURAT-MENYURAT
 Status: BELUM MULA
 [ ] 2.1 Pangkalan data surat
@@ -245,6 +259,7 @@ Status: BELUM MULA
 [ ] 2.16 Statistik surat-menyurat
 [ ] 2.17 Rekod audit
 [ ] 2.18 Ujian keseluruhan modul
+---
 FASA 3 — PENGURUSAN DOKUMEN DAN FAIL
 Status: BELUM MULA
 [ ] 3.1 Pangkalan data dokumen
@@ -262,6 +277,7 @@ Status: BELUM MULA
 [ ] 3.13 Arkib dokumen
 [ ] 3.14 Rekod audit
 [ ] 3.15 Ujian keseluruhan modul
+---
 FASA 4 — PENGURUSAN TUGASAN
 Status: BELUM MULA
 [ ] 4.1 Pangkalan data tugasan
@@ -280,6 +296,7 @@ Status: BELUM MULA
 [ ] 4.14 Kalendar dan Kanban
 [ ] 4.15 Statistik beban kerja
 [ ] 4.16 Ujian keseluruhan modul
+---
 FASA 5 — PENGURUSAN PROJEK DAN KONTRAK
 Status: BELUM MULA
 5A Pendaftaran dan perancangan
@@ -360,6 +377,7 @@ Memo EOT.
 Memo surat-menyurat.
 Pelaksanaan penjanaan memo automatik
 tertakluk kepada persetujuan skop terperinci.
+---
 FASA 6 — PERUNTUKAN DAN KEWANGAN
 Status: BELUM MULA
 [ ] 6.1 Pangkalan data peruntukan
@@ -383,6 +401,7 @@ Status: BELUM MULA
 Modul ini merupakan sistem pemantauan
 dalaman dan bukan pengganti sistem
 perakaunan rasmi kerajaan.
+---
 FASA 7 — PENGURUSAN AKTIVITI UNIT
 Status: BELUM MULA
 [ ] 7.1 Kalendar aktiviti
@@ -398,6 +417,7 @@ Status: BELUM MULA
 [ ] 7.11 Sejarah aktiviti
 [ ] 7.12 Laporan aktiviti
 [ ] 7.13 Ujian keseluruhan modul
+---
 FASA 8 — ANALITIK DAN LAPORAN
 Status: BELUM MULA
 [ ] 8.1 Integrasi data semua modul
@@ -416,6 +436,7 @@ Status: BELUM MULA
 [ ] 8.14 Laporan Dato' Pengarah
 [ ] 8.15 Eksport PDF dan Excel
 [ ] 8.16 Ujian ketepatan data
+---
 FASA 9 — INTEGRASI DAN KESELAMATAN
 Status: BELUM MULA
 [ ] 9.1 Integrasi surat dan tugasan
@@ -437,6 +458,7 @@ Status: BELUM MULA
 Keselamatan perlu dilaksanakan sejak
 peringkat pembangunan awal, bukan
 hanya selepas mencapai Fasa 9.
+---
 FASA 10 — PELAKSANAAN RINTIS DALAMAN
 Status: BELUM MULA
 [ ] 10.1 Persekitaran pengujian
@@ -453,6 +475,7 @@ Status: BELUM MULA
 [ ] 10.12 Laporan pelaksanaan rintis
 Penggunaan data sebenar hendaklah
 mendapat kebenaran yang bersesuaian.
+---
 FASA 11 — PELAKSANAAN RASMI
 Status: BELUM MULA
 [ ] 11.1 Kertas cadangan rasmi
@@ -468,7 +491,8 @@ Status: BELUM MULA
 [ ] 11.11 Penambahbaikan berterusan
 Pelaksanaan rasmi tertakluk kepada
 kelulusan pihak berkuasa berkaitan.
-PENGEMBANGAN MASA HADAPAN
+---
+6. PENGEMBANGAN MASA HADAPAN
 Sistem Pengurusan Sekolah Agama Johor
 Status: PROJEK BERASINGAN — DITANGGUHKAN
 Skop cadangan:
@@ -495,7 +519,7 @@ Seni bina, pangkalan data, API dan
 mekanisme perkongsian data sistem
 kedua akan ditentukan kemudian.
 ---
-PRINSIP PEMBANGUNAN
+7. PRINSIP PEMBANGUNAN
 Mengutamakan penggunaan dalaman UPP.
 Menggunakan komponen yang boleh
 digunakan semula.
@@ -515,8 +539,8 @@ Menggunakan data simulasi sehingga
 kebenaran penggunaan data sebenar
 dan kawalan keselamatan disahkan.
 ---
-CHECKPOINT PEMBANGUNAN
-Tarikh: 11 Disember 2026
+8. CHECKPOINT PEMBANGUNAN
+Tarikh: 12 Disember 2026
 Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Fasa 0 selesai
 [x] Modul 1.1 selesai
@@ -527,7 +551,8 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Master Roadmap V2.0 diluluskan dan disimpan di GitHub
 [x] Dokumentasi penutupan Modul 1.5 disimpan di GitHub
 [x] Modul 1.6 — Profil kakitangan selesai dalam skop pembangunan
-[ ] Modul 1.7 — Navigasi utama (seterusnya)
+[x] Modul 1.7 — Navigasi utama selesai dalam skop pembangunan
+[ ] Modul 1.8 — Dashboard Ketua Unit (seterusnya)
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -544,6 +569,13 @@ Modul 1.6 — Final Application Regression	17/17 lulus
 Modul 1.6 — Live Access Revocation Protection	11/11 lulus
 Modul 1.6 — Final Database Integrity	25/25 lulus (selepas pembetulan nombor telefon Test Staff)
 Modul 1.6 — Jumlah pengesahan terkumpul	219/219 lulus (gabungan lima baris sebelumnya; bukan ujian automatik bebas)
+Modul 1.7 — Pentadbir Sistem (iPhone)	14/14 lulus
+Modul 1.7 — Test Staff (iPhone)	17/17 lulus
+Modul 1.7 — Access Revocation & Recovery	12/12 lulus
+Modul 1.7 — User Identity & Synchronization	16/16 lulus
+Modul 1.7 — Desktop Navigation Regression	16/16 lulus
+Modul 1.7 — Identity Security Regression	10/10 lulus
+Modul 1.7 — Jumlah pengesahan manual	85/85 lulus (gabungan enam baris sebelumnya; dilaporkan pemilik projek)
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
 Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
@@ -557,12 +589,14 @@ Kawalan pelepasan Modul 1.6
 Pengemaskinian sendiri terhad kepada nama paparan dan nombor telefon.
 Pengurusan avatar, perubahan e-mel log masuk, antaramuka pengurusan kata laluan, penambahbaikan kedudukan mesej konflik, perlindungan konflik versi bagi pentadbir, ujian transaksi serentak dan pengesahan migration pada pangkalan data baharu masih tertunggak.
 Rujuk MODULE_1_6_CLOSURE.md. Release gates Modul 1.5 kekal terpakai.
+Kawalan pelepasan Modul 1.7
+Navigasi bukan pengganti penguatkuasaan akses pada server. Modul operasi belum aktif; dashboard sebenar, notifikasi, tetapan dan ujian regresi Fasa 1 kekal dalam roadmap. Ujian semua kombinasi peranan dan keadaan respons rangkaian serentak belum disahkan secara menyeluruh. Release gates Modul 1.5 dan 1.6 kekal terpakai. Rujuk MODULE_1_7_CLOSURE.md.
 Modul seterusnya
-1.7 — Navigasi utama.
-Bangunkan navigasi utama yang responsif mengikut peranan dan permission, dengan menggunakan semula Design System, kawalan sesi dan akses, serta fungsi Profil Saya dan Pengurusan Kakitangan yang tersedia. Skop pelaksanaan terperinci tertakluk kepada semakan kod semasa.
+1.8 — Dashboard Ketua Unit.
+Bangunkan dashboard Ketua Unit menggunakan Application Shell dan Design System sedia ada, dengan permission sebenar dan tanpa statistik operasi rekaan. Skop terperinci tertakluk kepada semakan kod dan sumber data.
 Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
-PAUTAN PEMBANGUNAN
+9. PAUTAN PEMBANGUNAN
 Repositori:
 https://github.com/sebutpro-my/upp-one
 GitHub Actions:
@@ -570,12 +604,13 @@ https://github.com/sebutpro-my/upp-one/actions
 Aplikasi pengujian:
 https://sebutpro-my.github.io/upp-one/
 ---
-REKOD PINDAAN
+10. REKOD PINDAAN
 Versi	Tarikh	Perubahan
 1.0	November 2026	Perancangan awal UPP ONE
 2.0	30 November 2026	Pengkhususan skop dalaman UPP dan pengasingan sistem sekolah agama
 2.0 (checkpoint)	11 Disember 2026	Kemas kini pencapaian sehingga Modul 1.5, release gates dan checkpoint Modul 1.6; tiada pindaan skop
 2.0 (checkpoint)	11 Disember 2026	Penutupan Modul 1.6 dalam skop pembangunan, 219/219 pengesahan lulus dan Modul 1.7 ditetapkan sebagai seterusnya; tiada pindaan skop
+2.0 (checkpoint)	12 Disember 2026	Penutupan teknikal Modul 1.7, 85/85 pengesahan manual lulus dan Modul 1.8 ditetapkan sebagai seterusnya; tiada pindaan skop
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
 Sebarang kandungan roadmap terdahulu
@@ -586,9 +621,49 @@ ARKIB ROADMAP VERSI TERDAHULU
 Kandungan selepas tajuk ini dikekalkan
 sebagai rekod sejarah dan tidak mengatasi
 ketetapan Master Roadmap V2.0.
+---
+
 UPP ONE
 Development Roadmap
 Phase 0 - System Planning
 [x] 0.1 Objectives, Vision and Scope
 [x] 0.2 Branding and Visual Identity
 [x] 0.3 Platform and Account Preparation
+[x] 0.4 User Roles and Organisation
+[x] 0.5 Access Control Planning
+[x] 0.6 Database Architecture
+[x] 0.7 Document Storage Architecture
+[x] 0.8 Notification Architecture
+[x] 0.9 Security, Backup and Migration Planning
+[ ] 0.10 Repository and Development Setup
+[ ] 0.11 Final Architecture Review
+Phase 1 - Application Foundation
+Authentication
+User Profiles
+Role-Based Dashboards
+Navigation
+Notification Centre
+Responsive Interface
+PWA Installation
+Future Development
+Phase 2: Correspondence Management
+Phase 3: Document Management
+Phase 4: Task Management
+Phase 5: Project Management
+Phase 6: Budget Management
+Phase 7: Calendar and Activities
+Phase 8: Analytics and Reporting
+Phase 9: School Management Integration
+Development Principles
+Modular architecture
+Minimum development cost
+Centralised database
+Role-based access control
+Secure document storage
+Audit trail
+Data portability
+Incremental development and testing
+Synthetic data only during prototyping
+Project Status
+Phase 0 - System Planning
+Status: In Progress
