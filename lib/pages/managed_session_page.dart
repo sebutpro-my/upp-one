@@ -19,6 +19,7 @@ import '../core/theme/app_typography.dart';
 import '../widgets/app_button.dart';
 import '../core/models/access_profile_result.dart';
 import '../core/models/user_permission.dart';
+import '../core/models/user_role.dart';
 import '../widgets/access_guard.dart';
 import 'access_status_page.dart';
 import '../widgets/app_card.dart';
@@ -30,6 +31,7 @@ import 'authentication_success_page.dart';
 import 'staff_management_page.dart';
 import 'my_profile_page.dart';
 import 'application_shell_page.dart';
+import 'unit_head_dashboard_page.dart';
 import '../core/models/app_navigation_item.dart';
 
 class ManagedSessionPage extends StatefulWidget {
@@ -828,7 +830,7 @@ final processing = _busy ||
   }
 
   Widget _buildAccessGuard(
-  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items) contentBuilder,
+  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead) contentBuilder,
 ) {
   final runtime = _accessProfileRuntime;
 
@@ -939,6 +941,12 @@ final processing = _busy ||
                 controller.policy.allows(module: permission.module,
                     action: permission.action);
           }),
+          result.isReady &&
+              result.profile?.hasRole(UserRole.unitHead) == true &&
+              controller.policy.allows(
+                module: AccessModule.dashboard,
+                action: AccessAction.view,
+              ),
         ),
       );
     },
@@ -993,7 +1001,7 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              (canView, canManage, canUpdate, canCreate, items) {
+              (canView, canManage, canUpdate, canCreate, items, isUnitHead) {
                 if (_usesCustomSession) {
                   return AuthenticationSuccessPage(
                     email: session?.email ?? '',
@@ -1047,6 +1055,16 @@ final processing = _busy ||
                     canManage: canManage,
                     canUpdate: canUpdate && canManage,
                     onBack: () => select(AppDestination.dashboard),
+                  );
+                } else if (isUnitHead) {
+                  content = UnitHeadDashboardPage(
+                    permissions: Set<String>.unmodifiable(
+                      items.map((item) => item.permissionCode),
+                    ),
+                    onOpenStaff: canView
+                        ? () => select(AppDestination.staff)
+                        : null,
+                    onOpenProfile: () => select(AppDestination.profile),
                   );
                 } else {
                   final isDark = Theme.of(context).brightness == Brightness.dark;
