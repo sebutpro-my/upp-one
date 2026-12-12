@@ -2,7 +2,7 @@ UPP ONE — MASTER ROADMAP V2.0
 MAKLUMAT DOKUMEN
 Nama sistem: UPP ONE
 Versi roadmap: 2.0
-Tarikh kemas kini checkpoint: 11 Disember 2026
+Tarikh kemas kini checkpoint: 12 Disember 2026
 Tarikh kelulusan skop: 30 November 2026
 Status: Dalam pembangunan
 Pemilik projek: Unit Pembangunan dan Penyelenggaraan
@@ -223,12 +223,19 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 12 Disember 2026.
 [x] 1.7D Navigasi mudah alih
 [x] 1.7E Integrasi AccessGuard dan permission
 [x] 1.7F Identiti pengguna
-[x] 1.7G Ujian regresi (penutupan dokumentasi tertakluk kepada commit)
+[x] 1.7G Ujian regresi dan penutupan dokumentasi (disahkan pemilik projek)
 Rujukan: MODULE_1_7_CLOSURE.md.
 
-1.8 hingga 1.18
-[ ] 1.8 Dashboard Ketua Unit — MODUL SETERUSNYA
-[ ] 1.9 Dashboard kakitangan teknikal
+1.8 Dashboard Ketua Unit
+Status: SELESAI DALAM SKOP PEMBANGUNAN — 12 Disember 2026.
+[x] 1.8A Seni bina dan kontrak data
+[x] 1.8B Paparan dashboard dan penggunaan semula komponen
+[x] 1.8C Integrasi peranan dan pengujian langsung
+[x] 1.8D Regresi akhir (penutupan dokumentasi tertakluk kepada commit)
+Rujukan: MODULE_1_8_CLOSURE.md.
+
+1.9 hingga 1.18
+[ ] 1.9 Dashboard kakitangan teknikal — MODUL SETERUSNYA
 [ ] 1.10 Dashboard Pembantu Tadbir
 [ ] 1.11 Dashboard Penghantar Surat
 [ ] 1.12 Dashboard Pembantu Kewangan
@@ -552,7 +559,8 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Dokumentasi penutupan Modul 1.5 disimpan di GitHub
 [x] Modul 1.6 — Profil kakitangan selesai dalam skop pembangunan
 [x] Modul 1.7 — Navigasi utama selesai dalam skop pembangunan
-[ ] Modul 1.8 — Dashboard Ketua Unit (seterusnya)
+[x] Modul 1.8 — Dashboard Ketua Unit selesai dalam skop pembangunan
+[ ] Modul 1.9 — Dashboard kakitangan teknikal (seterusnya)
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -576,6 +584,10 @@ Modul 1.7 — User Identity & Synchronization	16/16 lulus
 Modul 1.7 — Desktop Navigation Regression	16/16 lulus
 Modul 1.7 — Identity Security Regression	10/10 lulus
 Modul 1.7 — Jumlah pengesahan manual	85/85 lulus (gabungan enam baris sebelumnya; dilaporkan pemilik projek)
+Modul 1.8 — Live Dashboard Verification	18/18 lulus
+Modul 1.8 — Test Staff Role Restoration	6/6 lulus
+Modul 1.8 — Pentadbir Sistem Regression	4/4 lulus
+Modul 1.8 — Jumlah pengesahan manual	28/28 lulus (gabungan tiga baris sebelumnya; dilaporkan pemilik projek)
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
 Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
@@ -591,9 +603,11 @@ Pengurusan avatar, perubahan e-mel log masuk, antaramuka pengurusan kata laluan,
 Rujuk MODULE_1_6_CLOSURE.md. Release gates Modul 1.5 kekal terpakai.
 Kawalan pelepasan Modul 1.7
 Navigasi bukan pengganti penguatkuasaan akses pada server. Modul operasi belum aktif; dashboard sebenar, notifikasi, tetapan dan ujian regresi Fasa 1 kekal dalam roadmap. Ujian semua kombinasi peranan dan keadaan respons rangkaian serentak belum disahkan secara menyeluruh. Release gates Modul 1.5 dan 1.6 kekal terpakai. Rujuk MODULE_1_7_CLOSURE.md.
+Kawalan pelepasan Modul 1.8
+Dashboard Ketua Unit ialah asas paparan; statistik operasi belum disambungkan. Simbol — bukan nilai sifar. Aduan dan baik pulih menunggu polisi permission khusus. Penyambungan data, pilihan dashboard berbilang peranan dan liputan regresi lebih luas kekal tertunggak. Pemadatan visual telefon disasarkan dalam Modul 1.16. Polisi peranan terlindung dikekalkan; peranan sementara Test Staff dipulihkan melalui SQL pentadbiran. Release gates terdahulu kekal terpakai. Rujuk MODULE_1_8_CLOSURE.md.
 Modul seterusnya
-1.8 — Dashboard Ketua Unit.
-Bangunkan dashboard Ketua Unit menggunakan Application Shell dan Design System sedia ada, dengan permission sebenar dan tanpa statistik operasi rekaan. Skop terperinci tertakluk kepada semakan kod dan sumber data.
+1.9 — Dashboard kakitangan teknikal.
+Gunakan Application Shell dan Design System sedia ada, permission sebenar dan komponen dashboard yang telah dibangunkan tanpa statistik rekaan.
 Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
 9. PAUTAN PEMBANGUNAN
@@ -611,6 +625,7 @@ Versi	Tarikh	Perubahan
 2.0 (checkpoint)	11 Disember 2026	Kemas kini pencapaian sehingga Modul 1.5, release gates dan checkpoint Modul 1.6; tiada pindaan skop
 2.0 (checkpoint)	11 Disember 2026	Penutupan Modul 1.6 dalam skop pembangunan, 219/219 pengesahan lulus dan Modul 1.7 ditetapkan sebagai seterusnya; tiada pindaan skop
 2.0 (checkpoint)	12 Disember 2026	Penutupan teknikal Modul 1.7, 85/85 pengesahan manual lulus dan Modul 1.8 ditetapkan sebagai seterusnya; tiada pindaan skop
+2.0 (checkpoint)	12 Disember 2026	Penutupan teknikal Modul 1.8, 28/28 pengesahan manual lulus dan Modul 1.9 ditetapkan sebagai seterusnya; tiada pindaan skop
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
 Sebarang kandungan roadmap terdahulu
