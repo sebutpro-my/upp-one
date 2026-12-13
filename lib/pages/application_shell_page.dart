@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/my_staff_profile.dart';
+import '../core/models/app_notification.dart';
+import '../core/services/notification_service.dart';
+import '../core/services/supabase_service.dart';
+import '../core/services/supabase_session_identity_service.dart';
+import 'notification_centre_page.dart';
 import '../core/models/user_role.dart';
 import '../core/services/my_staff_profile_service.dart';
 
@@ -37,10 +42,112 @@ class ApplicationShellPage extends StatefulWidget {
   State<ApplicationShellPage> createState() => _ApplicationShellPageState();
 }
 
-class _ApplicationShellPageState extends State<ApplicationShellPage> {
+class _ApplicationShellPageState extends State<ApplicationShellPage> with WidgetsBindingObserver {
   final _service = const MyStaffProfileService();
   MyStaffProfile? _identity;
   int _generation = 0;
+  final _notifications = const NotificationService();
+  late final String? _userId;
+  late final String? _sessionId;
+  Timer? _notificationTimer;
+  int? _unreadCount;
+  bool _notificationsOpen = false;
+  bool _summaryBusy = false;
+  bool _foreground = true;
+  int _summaryGeneration = 0;
+  int _notificationViewGeneration = 0;
+
+  bool get _sameSession => _userId != null && _sessionId != null &&
+      SupabaseService.client.auth.currentUser?.id == _userId &&
+      SupabaseSessionIdentityService.currentSessionId == _sessionId &&
+      SupabaseSessionIdentityService.sessionExists == true;
+
+  bool get _canUseNotifications =>
+      _sameSession && _canOpen(AppDestination.dashboard);
+
+  bool get _showNotifications => _notificationsOpen && _canUseNotifications;
+
+  void _invalidateSummary() {
+    _summaryGeneration++;
+    _unreadCount = null;
+  }
+
+  Future<void> _refreshNotificationSummary() async {
+    if (!mounted || !_foreground || !_canUseNotifications ||
+        _showNotifications || _summaryBusy) return;
+    _summaryBusy = true;
+    final generation = ++_summaryGeneration;
+    try {
+      final summary = await _notifications.fetchSummary();
+      if (!mounted || generation != _summaryGeneration ||
+          !_foreground || !_canUseNotifications || _showNotifications) return;
+      setState(() => _unreadCount = summary.unreadCount);
+    } catch (_) {
+      if (mounted && generation == _summaryGeneration) {
+        setState(() => _unreadCount = null);
+      }
+    } finally {
+      _summaryBusy = false;
+      if (mounted && generation != _summaryGeneration &&
+          _foreground && _canUseNotifications && !_showNotifications) {
+        unawaited(_refreshNotificationSummary());
+      }
+    }
+  }
+
+  void _startNotificationTimer() {
+    _notificationTimer?.cancel();
+    _notificationTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (!mounted) return;
+      if (!_canUseNotifications) {
+        setState(() {
+          _notificationsOpen = false;
+          _invalidateSummary();
+        });
+        return;
+      }
+      unawaited(_refreshNotificationSummary());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) {
+      _notificationTimer?.cancel();
+      setState(_invalidateSummary);
+      return;
+    }
+    // Rebuild to recheck identity and permission on resume.
+    setState(() {
+      if (!_canUseNotifications) _notificationsOpen = false;
+      _notificationViewGeneration++;
+      _invalidateSummary();
+    });
+    _startNotificationTimer();
+    unawaited(_refreshNotificationSummary());
+  }
+
+  void _toggleNotifications() {
+    if (!_canUseNotifications) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _notificationsOpen = !_notificationsOpen;
+      _invalidateSummary();
+    });
+    if (!_notificationsOpen) {
+      unawaited(_refreshNotificationSummary());
+    }
+  }
+
+  void _onNotificationSummary(NotificationSummary? summary) {
+    if (!mounted || !_showNotifications || !_foreground) return;
+    setState(() {
+      _summaryGeneration++;
+      _unreadCount = summary?.unreadCount;
+    });
+  }
 
   List<AppNavigationItem> get items => widget.items;
   AppDestination get selected => widget.selected;
@@ -52,13 +159,29 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> {
   @override
   void initState() {
     super.initState();
+    _userId = SupabaseService.client.auth.currentUser?.id;
+    _sessionId = SupabaseSessionIdentityService.currentSessionId;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+    if (_foreground) {
+      _startNotificationTimer();
+      unawaited(_refreshNotificationSummary());
+    }
     unawaited(_loadIdentity());
   }
 
   @override
   void didUpdateWidget(covariant ApplicationShellPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!_canUseNotifications) {
+      _notificationsOpen = false;
+      _invalidateSummary();
+    }
     if (oldWidget.selected != widget.selected) {
+      _notificationsOpen = false;
+      _invalidateSummary();
+      unawaited(_refreshNotificationSummary());
       _identity = null;
       unawaited(_loadIdentity());
     }
@@ -104,6 +227,9 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> {
   @override
   void dispose() {
     _generation++;
+    _summaryGeneration++;
+    _notificationTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -112,6 +238,7 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> {
       );
 
   String get _pageTitle {
+    if (_showNotifications) return 'Pusat Notifikasi';
     for (final item in items) {
       if (item.destination == selected && item.available) {
         return item.label;
@@ -122,6 +249,13 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> {
 
   void _selectDestination(AppDestination destination) {
     if (_canOpen(destination)) {
+      if (_notificationsOpen) {
+        setState(() {
+          _notificationsOpen = false;
+          _invalidateSummary();
+        });
+        unawaited(_refreshNotificationSummary());
+      }
       onSelect(destination);
     }
   }
@@ -193,6 +327,11 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> {
                               ? null
                               : () => Scaffold.of(context).openDrawer(),
                           onToggleTheme: onToggleTheme,
+                          onOpenNotifications: _canUseNotifications
+                              ? _toggleNotifications : null,
+                          notificationsOpen: _showNotifications,
+                          unreadNotificationCount: _canUseNotifications
+                              ? _unreadCount : null,
                           onOpenProfile: _canOpen(AppDestination.profile)
                               ? () => _selectDestination(AppDestination.profile)
                               : null,
@@ -203,7 +342,26 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> {
                       Expanded(
                         child: Container(
                           key: const Key('application_shell_content'),
-                          child: _buildContent(isDark),
+                          child: IndexedStack(
+                            index: _showNotifications ? 1 : 0,
+                            sizing: StackFit.expand,
+                            children: [
+                              ExcludeFocus(
+                                excluding: _showNotifications,
+                                child: TickerMode(
+                                  enabled: !_showNotifications,
+                                  child: _buildContent(isDark),
+                                ),
+                              ),
+                              if (_showNotifications)
+                                NotificationCentrePage(
+                                  key: ValueKey('notifications-$_sessionId-$_notificationViewGeneration'),
+                                  onSummaryChanged: _onNotificationSummary,
+                                )
+                              else
+                                const SizedBox.shrink(),
+                            ],
+                          ),
                         ),
                       ),
                     ],
