@@ -74,13 +74,17 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
 
   Future<void> _refreshNotificationSummary() async {
     if (!mounted || !_foreground || !_canUseNotifications ||
-        _showNotifications || _summaryBusy) return;
+        _showNotifications || _summaryBusy) {
+      return;
+    }
     _summaryBusy = true;
     final generation = ++_summaryGeneration;
     try {
       final summary = await _notifications.fetchSummary();
       if (!mounted || generation != _summaryGeneration ||
-          !_foreground || !_canUseNotifications || _showNotifications) return;
+          !_foreground || !_canUseNotifications || _showNotifications) {
+        return;
+      }
       setState(() => _unreadCount = summary.unreadCount);
     } catch (_) {
       if (mounted && generation == _summaryGeneration) {
