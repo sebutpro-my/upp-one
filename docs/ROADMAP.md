@@ -248,11 +248,18 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.10C Pengujian fungsi, pemulihan peranan dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_10_CLOSURE.md.
 
-1.11 hingga 1.18
-[ ] 1.11 Dashboard Penghantar Surat — MODUL SETERUSNYA
-[ ] 1.12 Dashboard Pembantu Kewangan
+1.11 Dashboard Penghantar Surat
+Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
+[x] 1.11A Paparan dashboard dan pemetaan permission
+[x] 1.11B Integrasi mengikut peranan
+[x] 1.11C Pengujian fungsi, pemulihan peranan dan regresi (penutupan dokumentasi tertakluk kepada commit)
+Rujukan: MODULE_1_11_CLOSURE.md.
+
+1.12 hingga 1.18
+[ ] 1.12 Dashboard Pembantu Kewangan — MODUL SETERUSNYA
 [ ] 1.13 Dashboard Pentadbir Sistem
 [ ] 1.14 Pusat notifikasi
+    Termasuk paparan notifikasi dalam aplikasi bagi status penghantaran surat kepada penerima yang dibenarkan; pencetus sebenar di Fasa 2.
 [ ] 1.15 Tetapan aplikasi
 [ ] 1.16 Paparan responsif
 [ ] 1.17 Pengoptimuman PWA
@@ -268,8 +275,12 @@ Status: BELUM MULA
 [ ] 2.6 Pengesahan bacaan surat
 [ ] 2.7 Pemantauan tindakan surat
 [ ] 2.8 Pendaftaran surat keluar
+    Rekod pegawai penyedia surat dan PIC bertanggungjawab secara berasingan; kedua-duanya boleh merupakan orang yang sama.
 [ ] 2.9 Semakan dan rekod tandatangan
 [ ] 2.10 Rekod penghantaran surat
+    Rekod penghantar ditugaskan, status, tarikh/masa, penerima, bukti penerimaan jika berkenaan, catatan dan sebab kegagalan/kelewatan.
+    Selepas pengesahan status berjaya, gagal, tertangguh atau penghantaran semula berjaya disimpan, backend menjana notifikasi dalam aplikasi kepada Pembantu Tadbir yang berkenaan, penyedia surat dan PIC yang dibenarkan. Tiada notifikasi untuk status menunggu atau dalam penghantaran.
+    Hadkan akses kepada rekod ditugaskan dan medan penghantaran yang dibenarkan. Penerima ditentukan oleh backend, bukan pilihan bebas penghantar. Nyahpendua penerima dan cegah notifikasi berganda bagi peristiwa yang sama; semak akses ketika membuka butiran dan bukti. Push notification ditangguhkan. Keperluan ini dipersetujui pemilik projek pada Modul 1.11.
 [ ] 2.11 Hubungan surat dan jawapan
 [ ] 2.12 Folder surat kakitangan
 [ ] 2.13 Import nombor fail sedia ada
@@ -464,6 +475,7 @@ Status: BELUM MULA
 [ ] 9.4 Integrasi aduan dalaman
 [ ] 9.5 Integrasi dokumen
 [ ] 9.6 Integrasi notifikasi
+    Sahkan kawalan penerima, akses rekod dan pencegahan notifikasi berganda; kawalan asas wajib tersedia sejak Fasa 2, bukan ditangguhkan ke Fasa 9.
 [ ] 9.7 Semakan polisi RLS
 [ ] 9.8 Ujian akses antara peranan
 [ ] 9.9 Semakan keselamatan akaun
@@ -574,7 +586,8 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Modul 1.8 — Dashboard Ketua Unit selesai dalam skop pembangunan
 [x] Modul 1.9 — Dashboard kakitangan teknikal selesai dalam skop pembangunan
 [x] Modul 1.10 — Dashboard Pembantu Tadbir selesai dalam skop pembangunan
-[ ] Modul 1.11 — Dashboard Penghantar Surat (seterusnya)
+[x] Modul 1.11 — Dashboard Penghantar Surat selesai dalam skop pembangunan
+[ ] Modul 1.12 — Dashboard Pembantu Kewangan (seterusnya)
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -609,6 +622,10 @@ Modul 1.10 — Administration Dashboard Verification	16/16 lulus
 Modul 1.10 — Role Restoration	4/4 lulus
 Modul 1.10 — Admin Regression	4/4 lulus
 Modul 1.10 — Jumlah pengesahan manual	24/24 lulus (gabungan tiga baris sebelumnya; dilaporkan pemilik projek)
+Modul 1.11 — Operational Support Dashboard Verification	20/20 lulus
+Modul 1.11 — Role Restoration	4/4 lulus
+Modul 1.11 — Admin Regression	4/4 lulus
+Modul 1.11 — Jumlah pengesahan manual	28/28 lulus (gabungan tiga baris sebelumnya; dilaporkan pemilik projek)
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
 Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
@@ -630,8 +647,10 @@ Kawalan pelepasan Modul 1.9
 Dashboard Kakitangan Teknikal ialah asas paparan; statistik operasi dan penguatkuasaan skop rekod mengikut PIC pada backend belum tersedia. Keutamaan dashboard unit_head, system_admin dan technical_officer digunakan tanpa pemberian permission tambahan. Regresi khusus Ketua Unit selepas integrasi 1.9, kombinasi peranan lain dan pengujian responsif menyeluruh masih tertunggak. Release gates terdahulu kekal terpakai. Rujuk MODULE_1_9_CLOSURE.md.
 Kawalan pelepasan Modul 1.10
 Dashboard Pembantu Tadbir ialah asas paparan; statistik dan tindakan operasi belum tersedia. Keutamaan dashboard unit_head, system_admin, technical_officer dan administration tidak menambah permission. Test Staff dipulihkan kepada technical_officer melalui Pengurusan Kakitangan berdasarkan pengesahan pemilik projek. Tiada audit pangkalan data baharu atau pengujian khusus sesi lama yang dibatalkan; regresi khusus Ketua Unit masih tertunggak. Release gates terdahulu kekal terpakai. Rujuk MODULE_1_10_CLOSURE.md.
+Kawalan pelepasan Modul 1.11
+Dashboard Penghantar Surat ialah asas paparan; pengesahan penghantaran, bukti dan notifikasi sebenar belum aktif. Test Staff dipulihkan kepada technical_officer melalui Pengurusan Kakitangan berdasarkan pengesahan pemilik projek. Penyeragaman permission sebenar untuk dashboard terdahulu, regresi khusus Ketua Unit, sesi lama, kombinasi peranan dan ujian responsif menyeluruh masih tertunggak. Semua release gates terdahulu kekal terpakai. Rujuk MODULE_1_11_CLOSURE.md.
 Modul seterusnya
-1.11 — Dashboard Penghantar Surat.
+1.12 — Dashboard Pembantu Kewangan.
 Gunakan Application Shell dan Design System sedia ada, permission sebenar dan komponen dashboard yang telah dibangunkan tanpa statistik rekaan.
 Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
@@ -653,6 +672,7 @@ Versi	Tarikh	Perubahan
 2.0 (checkpoint)	12 Disember 2026	Penutupan teknikal Modul 1.8, 28/28 pengesahan manual lulus dan Modul 1.9 ditetapkan sebagai seterusnya; tiada pindaan skop
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.9, 20/20 pengesahan manual lulus dan Modul 1.10 ditetapkan sebagai seterusnya; tiada pindaan skop
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.10, 24/24 pengesahan manual lulus dan Modul 1.11 ditetapkan sebagai seterusnya; tiada pindaan skop
+2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.11, 28/28 pengesahan manual lulus; Modul 1.12 seterusnya; keperluan notifikasi penghantaran kepada penyedia surat dan PIC ditambah dalam skop dalaman sedia ada.
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
 Sebarang kandungan roadmap terdahulu
