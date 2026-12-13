@@ -34,6 +34,7 @@ import 'application_shell_page.dart';
 import 'unit_head_dashboard_page.dart';
 import 'technical_dashboard_page.dart';
 import 'administration_dashboard_page.dart';
+import 'operational_support_dashboard_page.dart';
 import '../core/models/app_navigation_item.dart';
 
 class ManagedSessionPage extends StatefulWidget {
@@ -832,7 +833,7 @@ final processing = _busy ||
   }
 
   Widget _buildAccessGuard(
-  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead, bool isTechnicalOfficer, bool isAdministration) contentBuilder,
+  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead, bool isTechnicalOfficer, bool isAdministration, bool isOperationalSupport, Set<String> operationalPermissions) contentBuilder,
 ) {
   final runtime = _accessProfileRuntime;
 
@@ -920,6 +921,7 @@ final processing = _busy ||
       final technicalRole = UserRole.fromCode('technical_officer');
       final adminRole = UserRole.fromCode('system_admin');
       final administrationRole = UserRole.fromCode('administration');
+      final operationalRole = UserRole.fromCode('operational_support');
 
       return AccessGuard(
         result: result,
@@ -971,6 +973,22 @@ final processing = _busy ||
                 module: AccessModule.dashboard,
                 action: AccessAction.view,
               ),
+          result.isReady &&
+              operationalRole != null &&
+              adminRole != null &&
+              result.profile?.hasRole(operationalRole) == true &&
+              result.profile?.hasRole(adminRole) == false &&
+              controller.policy.allows(
+                module: AccessModule.dashboard,
+                action: AccessAction.view,
+              ),
+          Set<String>.unmodifiable({
+            if (result.isReady)
+              for (final module in AccessModule.values)
+                for (final action in AccessAction.values)
+                  if (controller.policy.allows(module: module, action: action))
+                    '${module.code}.${action.code}',
+          }),
         ),
       );
     },
@@ -1025,7 +1043,7 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              (canView, canManage, canUpdate, canCreate, items, isUnitHead, isTechnicalOfficer, isAdministration) {
+              (canView, canManage, canUpdate, canCreate, items, isUnitHead, isTechnicalOfficer, isAdministration, isOperationalSupport, operationalPermissions) {
                 if (_usesCustomSession) {
                   return AuthenticationSuccessPage(
                     email: session?.email ?? '',
@@ -1102,6 +1120,11 @@ final processing = _busy ||
                     permissions: Set<String>.unmodifiable(
                       items.map((item) => item.permissionCode),
                     ),
+                    onOpenProfile: () => select(AppDestination.profile),
+                  );
+                } else if (isOperationalSupport) {
+                  content = OperationalSupportDashboardPage(
+                    permissions: operationalPermissions,
                     onOpenProfile: () => select(AppDestination.profile),
                   );
                 } else {
