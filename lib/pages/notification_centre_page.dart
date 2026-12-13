@@ -11,7 +11,7 @@ import '../widgets/app_stat_card.dart';
 
 /// Mount only inside the protected application shell, keyed by session.
 class NotificationCentrePage extends StatefulWidget {
-  final ValueChanged<NotificationSummary>? onSummaryChanged;
+  final ValueChanged<NotificationSummary?>? onSummaryChanged;
 
   const NotificationCentrePage({super.key, this.onSummaryChanged});
 
@@ -46,7 +46,7 @@ class _NotificationCentrePageState extends State<NotificationCentrePage> {
     super.initState();
     _userId = SupabaseService.client.auth.currentUser?.id;
     _sessionId = SupabaseSessionIdentityService.currentSessionId;
-    _load();
+    _load(notifyLoading: false);
   }
 
   @override
@@ -69,9 +69,10 @@ class _NotificationCentrePageState extends State<NotificationCentrePage> {
       _failed = true;
       _notice = notice;
     });
+    widget.onSummaryChanged?.call(null);
   }
 
-  Future<void> _load({bool append = false, String? notice}) async {
+  Future<void> _load({bool append = false, String? notice, bool notifyLoading = true}) async {
     if (!mounted || _busy || !_sameSession) return;
     final cursor = append ? _cursor : null;
     if (append && cursor == null) return;
@@ -82,6 +83,7 @@ class _NotificationCentrePageState extends State<NotificationCentrePage> {
       _notice = notice;
       if (!append) _clear();
     });
+    if (notifyLoading) widget.onSummaryChanged?.call(null);
     await _fetch(generation, cursor: cursor, append: append);
   }
 
@@ -130,6 +132,7 @@ class _NotificationCentrePageState extends State<NotificationCentrePage> {
       _busy = true;
       _notice = null;
     });
+    widget.onSummaryChanged?.call(null);
     try {
       if (id == null) {
         await _service.markAllAsRead();
