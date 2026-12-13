@@ -255,11 +255,18 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.11C Pengujian fungsi, pemulihan peranan dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_11_CLOSURE.md.
 
-1.12 hingga 1.18
-[ ] 1.12 Dashboard Pembantu Kewangan — MODUL SETERUSNYA
-[ ] 1.13 Dashboard Pentadbir Sistem
+1.12 Dashboard Pembantu Kewangan
+Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
+[x] 1.12A Paparan dashboard dan pemetaan permission, termasuk asas Inden dan EFT
+[x] 1.12B Integrasi mengikut peranan
+[x] 1.12C Pengujian fungsi, pemulihan peranan dan regresi (penutupan dokumentasi tertakluk kepada commit)
+Rujukan: MODULE_1_12_CLOSURE.md.
+
+1.13 hingga 1.18
+[ ] 1.13 Dashboard Pentadbir Sistem — MODUL SETERUSNYA
 [ ] 1.14 Pusat notifikasi
     Termasuk paparan notifikasi dalam aplikasi bagi status penghantaran surat kepada penerima yang dibenarkan; pencetus sebenar di Fasa 2.
+    Termasuk notifikasi Inden Kerja dan EFT tersedia kepada PIC projek; pencetus sebenar di Fasa 6.
 [ ] 1.15 Tetapan aplikasi
 [ ] 1.16 Paparan responsif
 [ ] 1.17 Pengoptimuman PWA
@@ -298,6 +305,7 @@ Status: BELUM MULA
 [ ] 3.4 Hubungan dokumen dengan surat
 [ ] 3.5 Hubungan dokumen dengan projek
 [ ] 3.6 Pautan Google Drive/OneDrive
+    Inden dan EFT memerlukan penyimpanan dokumen terhad, pengesahan identiti serta kawalan akses muat turun; tiada pautan awam. Kaedah penyimpanan tertakluk kepada kelulusan dan pengesahan keselamatan.
 [ ] 3.7 Folder mengikut kategori
 [ ] 3.8 Dokumen mengikut daerah
 [ ] 3.9 Dokumen mengikut institusi
@@ -348,6 +356,7 @@ Status: BELUM MULA
 [ ] 5.15 Pelantikan kontraktor
 [ ] 5.16 Surat Setuju Terima
 [ ] 5.17 Inden Kerajaan/Inden Kerja
+    Pantau dokumen kontraktor selepas SST (insurans kerja, akuan sumpah, penyata bank dan dokumen berkaitan), penerimaan, semakan kelengkapan dan status inden. Pendaftaran inden rasmi dan notifikasi PIC di Fasa 6.
 [ ] 5.18 Harga kontrak
 [ ] 5.19 Tempoh kontrak
 [ ] 5.20 Penyerahan tapak
@@ -428,6 +437,14 @@ Status: BELUM MULA
 [ ] 6.16 Laporan kewangan
 [ ] 6.17 Eksport laporan
 [ ] 6.18 Ujian keseluruhan modul
+Keperluan tambahan Modul 1.12 (dipersetujui pemilik projek):
+[ ] Pendaftaran Inden Kerja rasmi: projek, nombor, tarikh, nilai, kontraktor, dokumen dan PIC daripada rekod projek; peringatan inden belum tersedia selepas dokumen lengkap.
+[ ] Rekod EFT bagi setiap bayaran kemajuan atau muktamad: rujukan, tarikh, amaun, rekod bayaran berkaitan dan dokumen rasmi. Sokong beberapa bayaran dan sejarah versi tanpa menimpa rekod terdahulu atau mengira bayaran dua kali. Status bayaran dilepaskan mesti disahkan daripada sumber rasmi, bukan sekadar muat naik EFT.
+[ ] Notifikasi dalam aplikasi kepada PIC selepas rekod Inden/EFT dan dokumen sah tersedia; penerima ditentukan backend, nyahpendua peristiwa dan penerima. Status bacaan PIC berasingan daripada status rasmi inden atau bayaran.
+[ ] Panel Dokumen & Bayaran Projek Saya untuk PIC: semak dan muat turun Inden/EFT projek ditugaskan; serahan EFT kepada kontraktor oleh PIC melalui saluran dibenarkan. Tiada akaun kontraktor dalam skop semasa.
+[ ] Kawalan akses backend bagi kewangan, PIC dan Ketua Unit mengikut skop diluluskan; audit muat naik, pindaan, penggantian dan muat turun. Uji akses silang projek dan kegagalan notifikasi sebelum pelepasan.
+[ ] Bezakan baki selepas bayaran, baki komitmen dan peruntukan belum dikomitmen; formula dimuktamadkan mengikut rekod rasmi, pelarasan dan APK. Kod peruntukan tidak di-hardcode.
+Penjanaan Inden dan EFT serta pembayaran kekal melalui sistem rasmi sedia ada; UPP ONE hanya merekod, memantau dan menyediakan akses terkawal.
 Modul ini merupakan sistem pemantauan
 dalaman dan bukan pengganti sistem
 perakaunan rasmi kerajaan.
@@ -461,6 +478,7 @@ Status: BELUM MULA
 [ ] 8.9 Pemantauan projek lewat
 [ ] 8.10 Statistik aduan dalaman
 [ ] 8.11 Analisis peruntukan
+    Termasuk laporan status Inden Kerja, EFT dan pembayaran berdasarkan rekod yang disahkan.
 [ ] 8.12 Penapisan laporan
 [ ] 8.13 Laporan Ketua Unit
 [ ] 8.14 Laporan Dato' Pengarah
@@ -480,6 +498,7 @@ Status: BELUM MULA
 [ ] 9.8 Ujian akses antara peranan
 [ ] 9.9 Semakan keselamatan akaun
 [ ] 9.10 Perlindungan data dan dokumen
+    Uji akses silang projek, kawalan muat turun Inden/EFT, audit dokumen dan notifikasi PIC; kawalan asas wajib tersedia sejak modul operasi berkaitan.
 [ ] 9.11 Rekod audit keseluruhan
 [ ] 9.12 Backup dan pemulihan data
 [ ] 9.13 Pengujian prestasi
@@ -587,7 +606,8 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Modul 1.9 — Dashboard kakitangan teknikal selesai dalam skop pembangunan
 [x] Modul 1.10 — Dashboard Pembantu Tadbir selesai dalam skop pembangunan
 [x] Modul 1.11 — Dashboard Penghantar Surat selesai dalam skop pembangunan
-[ ] Modul 1.12 — Dashboard Pembantu Kewangan (seterusnya)
+[x] Modul 1.12 — Dashboard Pembantu Kewangan selesai dalam skop pembangunan
+[ ] Modul 1.13 — Dashboard Pentadbir Sistem (seterusnya)
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -626,6 +646,10 @@ Modul 1.11 — Operational Support Dashboard Verification	20/20 lulus
 Modul 1.11 — Role Restoration	4/4 lulus
 Modul 1.11 — Admin Regression	4/4 lulus
 Modul 1.11 — Jumlah pengesahan manual	28/28 lulus (gabungan tiga baris sebelumnya; dilaporkan pemilik projek)
+Modul 1.12 — Finance Dashboard Verification	27/27 lulus
+Modul 1.12 — Role Restoration	4/4 lulus
+Modul 1.12 — Admin Regression	4/4 lulus
+Modul 1.12 — Jumlah pengesahan manual	35/35 lulus (gabungan tiga baris sebelumnya; dilaporkan pemilik projek)
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
 Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
@@ -649,8 +673,10 @@ Kawalan pelepasan Modul 1.10
 Dashboard Pembantu Tadbir ialah asas paparan; statistik dan tindakan operasi belum tersedia. Keutamaan dashboard unit_head, system_admin, technical_officer dan administration tidak menambah permission. Test Staff dipulihkan kepada technical_officer melalui Pengurusan Kakitangan berdasarkan pengesahan pemilik projek. Tiada audit pangkalan data baharu atau pengujian khusus sesi lama yang dibatalkan; regresi khusus Ketua Unit masih tertunggak. Release gates terdahulu kekal terpakai. Rujuk MODULE_1_10_CLOSURE.md.
 Kawalan pelepasan Modul 1.11
 Dashboard Penghantar Surat ialah asas paparan; pengesahan penghantaran, bukti dan notifikasi sebenar belum aktif. Test Staff dipulihkan kepada technical_officer melalui Pengurusan Kakitangan berdasarkan pengesahan pemilik projek. Penyeragaman permission sebenar untuk dashboard terdahulu, regresi khusus Ketua Unit, sesi lama, kombinasi peranan dan ujian responsif menyeluruh masih tertunggak. Semua release gates terdahulu kekal terpakai. Rujuk MODULE_1_11_CLOSURE.md.
+Kawalan pelepasan Modul 1.12
+Dashboard Pembantu Kewangan ialah asas paparan; Inden, EFT, muat naik/muat turun, notifikasi, data sebenar dan akses rekod belum aktif. Test Staff dipulihkan kepada technical_officer berdasarkan pengesahan pemilik projek. Tiada audit pangkalan data baharu; regresi sesi lama, Ketua Unit, kombinasi peranan dan penyeragaman permission terdahulu masih tertunggak. Semua release gates terdahulu kekal terpakai. Rujuk MODULE_1_12_CLOSURE.md.
 Modul seterusnya
-1.12 — Dashboard Pembantu Kewangan.
+1.13 — Dashboard Pentadbir Sistem.
 Gunakan Application Shell dan Design System sedia ada, permission sebenar dan komponen dashboard yang telah dibangunkan tanpa statistik rekaan.
 Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
@@ -673,6 +699,7 @@ Versi	Tarikh	Perubahan
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.9, 20/20 pengesahan manual lulus dan Modul 1.10 ditetapkan sebagai seterusnya; tiada pindaan skop
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.10, 24/24 pengesahan manual lulus dan Modul 1.11 ditetapkan sebagai seterusnya; tiada pindaan skop
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.11, 28/28 pengesahan manual lulus; Modul 1.12 seterusnya; keperluan notifikasi penghantaran kepada penyedia surat dan PIC ditambah dalam skop dalaman sedia ada.
+2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.12, 35/35 pengesahan manual lulus; Modul 1.13 seterusnya; keperluan Inden Kerja, EFT dan notifikasi PIC ditambah dalam skop dalaman.
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
 Sebarang kandungan roadmap terdahulu
