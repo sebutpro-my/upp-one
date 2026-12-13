@@ -32,6 +32,7 @@ import 'staff_management_page.dart';
 import 'my_profile_page.dart';
 import 'application_shell_page.dart';
 import 'unit_head_dashboard_page.dart';
+import 'technical_dashboard_page.dart';
 import '../core/models/app_navigation_item.dart';
 
 class ManagedSessionPage extends StatefulWidget {
@@ -830,7 +831,7 @@ final processing = _busy ||
   }
 
   Widget _buildAccessGuard(
-  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead) contentBuilder,
+  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead, bool isTechnicalOfficer) contentBuilder,
 ) {
   final runtime = _accessProfileRuntime;
 
@@ -915,6 +916,9 @@ final processing = _busy ||
         }
       }
 
+      final technicalRole = UserRole.fromCode('technical_officer');
+      final adminRole = UserRole.fromCode('system_admin');
+
       return AccessGuard(
         result: result,
         policy: controller.policy,
@@ -943,6 +947,15 @@ final processing = _busy ||
           }),
           result.isReady &&
               result.profile?.hasRole(UserRole.unitHead) == true &&
+              controller.policy.allows(
+                module: AccessModule.dashboard,
+                action: AccessAction.view,
+              ),
+          result.isReady &&
+              technicalRole != null &&
+              adminRole != null &&
+              result.profile?.hasRole(technicalRole) == true &&
+              result.profile?.hasRole(adminRole) == false &&
               controller.policy.allows(
                 module: AccessModule.dashboard,
                 action: AccessAction.view,
@@ -1001,7 +1014,7 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              (canView, canManage, canUpdate, canCreate, items, isUnitHead) {
+              (canView, canManage, canUpdate, canCreate, items, isUnitHead, isTechnicalOfficer) {
                 if (_usesCustomSession) {
                   return AuthenticationSuccessPage(
                     email: session?.email ?? '',
@@ -1064,6 +1077,13 @@ final processing = _busy ||
                     onOpenStaff: canView
                         ? () => select(AppDestination.staff)
                         : null,
+                    onOpenProfile: () => select(AppDestination.profile),
+                  );
+                } else if (isTechnicalOfficer) {
+                  content = TechnicalDashboardPage(
+                    permissions: Set<String>.unmodifiable(
+                      items.map((item) => item.permissionCode),
+                    ),
                     onOpenProfile: () => select(AppDestination.profile),
                   );
                 } else {
