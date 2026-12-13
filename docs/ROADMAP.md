@@ -262,9 +262,15 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.12C Pengujian fungsi, pemulihan peranan dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_12_CLOSURE.md.
 
-1.13 hingga 1.18
-[ ] 1.13 Dashboard Pentadbir Sistem — MODUL SETERUSNYA
-[ ] 1.14 Pusat notifikasi
+1.13 Dashboard Pentadbir Sistem
+Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
+[x] 1.13A Paparan dashboard dan pemetaan permission
+[x] 1.13B Integrasi mengikut peranan
+[x] 1.13C Pengujian fungsi dan regresi (penutupan dokumentasi tertakluk kepada commit)
+Rujukan: MODULE_1_13_CLOSURE.md.
+
+1.14 hingga 1.18
+[ ] 1.14 Pusat notifikasi — MODUL SETERUSNYA
     Termasuk paparan notifikasi dalam aplikasi bagi status penghantaran surat kepada penerima yang dibenarkan; pencetus sebenar di Fasa 2.
     Termasuk notifikasi Inden Kerja dan EFT tersedia kepada PIC projek; pencetus sebenar di Fasa 6.
 [ ] 1.15 Tetapan aplikasi
@@ -607,7 +613,8 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Modul 1.10 — Dashboard Pembantu Tadbir selesai dalam skop pembangunan
 [x] Modul 1.11 — Dashboard Penghantar Surat selesai dalam skop pembangunan
 [x] Modul 1.12 — Dashboard Pembantu Kewangan selesai dalam skop pembangunan
-[ ] Modul 1.13 — Dashboard Pentadbir Sistem (seterusnya)
+[x] Modul 1.13 — Dashboard Pentadbir Sistem selesai dalam skop pembangunan
+[ ] Modul 1.14 — Pusat Notifikasi (seterusnya)
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -650,6 +657,10 @@ Modul 1.12 — Finance Dashboard Verification	27/27 lulus
 Modul 1.12 — Role Restoration	4/4 lulus
 Modul 1.12 — Admin Regression	4/4 lulus
 Modul 1.12 — Jumlah pengesahan manual	35/35 lulus (gabungan tiga baris sebelumnya; dilaporkan pemilik projek)
+Modul 1.13 — System Admin Dashboard Verification	20/20 lulus
+Modul 1.13 — Technical Officer Regression	6/6 lulus
+Modul 1.13 — Jumlah pengesahan manual	26/26 lulus (gabungan dua baris sebelumnya; dilaporkan pemilik projek)
+Modul 1.8 hingga 1.13 — Jumlah pengesahan manual dashboard	161/161 lulus (jumlah terkumpul enam modul, bukan ujian regresi serentak)
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
 Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
@@ -675,9 +686,11 @@ Kawalan pelepasan Modul 1.11
 Dashboard Penghantar Surat ialah asas paparan; pengesahan penghantaran, bukti dan notifikasi sebenar belum aktif. Test Staff dipulihkan kepada technical_officer melalui Pengurusan Kakitangan berdasarkan pengesahan pemilik projek. Penyeragaman permission sebenar untuk dashboard terdahulu, regresi khusus Ketua Unit, sesi lama, kombinasi peranan dan ujian responsif menyeluruh masih tertunggak. Semua release gates terdahulu kekal terpakai. Rujuk MODULE_1_11_CLOSURE.md.
 Kawalan pelepasan Modul 1.12
 Dashboard Pembantu Kewangan ialah asas paparan; Inden, EFT, muat naik/muat turun, notifikasi, data sebenar dan akses rekod belum aktif. Test Staff dipulihkan kepada technical_officer berdasarkan pengesahan pemilik projek. Tiada audit pangkalan data baharu; regresi sesi lama, Ketua Unit, kombinasi peranan dan penyeragaman permission terdahulu masih tertunggak. Semua release gates terdahulu kekal terpakai. Rujuk MODULE_1_12_CLOSURE.md.
+Kawalan pelepasan Modul 1.13
+Dashboard Pentadbir Sistem menggunakan fungsi pengurusan kakitangan dan profil sedia ada. Statistik langsung, pemantauan sesi dan keselamatan menyeluruh serta pusat audit keseluruhan belum tersedia. Tiada pertukaran peranan dalam pengujian. Penyeragaman permission dashboard terdahulu, kombinasi peranan, regresi Ketua Unit dan sesi lama, responsif menyeluruh serta release gates terdahulu kekal tertunggak. Rujuk MODULE_1_13_CLOSURE.md.
 Modul seterusnya
-1.13 — Dashboard Pentadbir Sistem.
-Gunakan Application Shell dan Design System sedia ada, permission sebenar dan komponen dashboard yang telah dibangunkan tanpa statistik rekaan.
+1.14 — Pusat Notifikasi.
+Gunakan Application Shell dan Design System sedia ada. Asas notifikasi dalam aplikasi perlu membezakan rekod belum tersedia daripada tiada notifikasi; pencetus operasi sebenar dibangunkan dalam fasa berkaitan, dengan kawalan penerima pada backend dan pencegahan pendua.
 Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
 9. PAUTAN PEMBANGUNAN
@@ -700,6 +713,7 @@ Versi	Tarikh	Perubahan
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.10, 24/24 pengesahan manual lulus dan Modul 1.11 ditetapkan sebagai seterusnya; tiada pindaan skop
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.11, 28/28 pengesahan manual lulus; Modul 1.12 seterusnya; keperluan notifikasi penghantaran kepada penyedia surat dan PIC ditambah dalam skop dalaman sedia ada.
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.12, 35/35 pengesahan manual lulus; Modul 1.13 seterusnya; keperluan Inden Kerja, EFT dan notifikasi PIC ditambah dalam skop dalaman.
+2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.13, 26/26 pengesahan manual lulus; enam dashboard telah diuji secara berperingkat; Modul 1.14 seterusnya; tiada pindaan skop.
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
 Sebarang kandungan roadmap terdahulu
