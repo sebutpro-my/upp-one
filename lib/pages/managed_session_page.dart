@@ -35,6 +35,7 @@ import 'unit_head_dashboard_page.dart';
 import 'technical_dashboard_page.dart';
 import 'administration_dashboard_page.dart';
 import 'operational_support_dashboard_page.dart';
+import 'finance_dashboard_page.dart';
 import '../core/models/app_navigation_item.dart';
 
 class ManagedSessionPage extends StatefulWidget {
@@ -833,7 +834,7 @@ final processing = _busy ||
   }
 
   Widget _buildAccessGuard(
-  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead, bool isTechnicalOfficer, bool isAdministration, bool isOperationalSupport, Set<String> operationalPermissions) contentBuilder,
+  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead, bool isTechnicalOfficer, bool isAdministration, bool isOperationalSupport, bool isFinance, Set<String> operationalPermissions) contentBuilder,
 ) {
   final runtime = _accessProfileRuntime;
 
@@ -922,6 +923,7 @@ final processing = _busy ||
       final adminRole = UserRole.fromCode('system_admin');
       final administrationRole = UserRole.fromCode('administration');
       final operationalRole = UserRole.fromCode('operational_support');
+      final financeRole = UserRole.fromCode('finance');
 
       return AccessGuard(
         result: result,
@@ -977,6 +979,15 @@ final processing = _busy ||
               operationalRole != null &&
               adminRole != null &&
               result.profile?.hasRole(operationalRole) == true &&
+              result.profile?.hasRole(adminRole) == false &&
+              controller.policy.allows(
+                module: AccessModule.dashboard,
+                action: AccessAction.view,
+              ),
+          result.isReady &&
+              financeRole != null &&
+              adminRole != null &&
+              result.profile?.hasRole(financeRole) == true &&
               result.profile?.hasRole(adminRole) == false &&
               controller.policy.allows(
                 module: AccessModule.dashboard,
@@ -1043,7 +1054,7 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              (canView, canManage, canUpdate, canCreate, items, isUnitHead, isTechnicalOfficer, isAdministration, isOperationalSupport, operationalPermissions) {
+              (canView, canManage, canUpdate, canCreate, items, isUnitHead, isTechnicalOfficer, isAdministration, isOperationalSupport, isFinance, operationalPermissions) {
                 if (_usesCustomSession) {
                   return AuthenticationSuccessPage(
                     email: session?.email ?? '',
@@ -1124,6 +1135,11 @@ final processing = _busy ||
                   );
                 } else if (isOperationalSupport) {
                   content = OperationalSupportDashboardPage(
+                    permissions: operationalPermissions,
+                    onOpenProfile: () => select(AppDestination.profile),
+                  );
+                } else if (isFinance) {
+                  content = FinanceDashboardPage(
                     permissions: operationalPermissions,
                     onOpenProfile: () => select(AppDestination.profile),
                   );
