@@ -36,6 +36,7 @@ import 'technical_dashboard_page.dart';
 import 'administration_dashboard_page.dart';
 import 'operational_support_dashboard_page.dart';
 import 'finance_dashboard_page.dart';
+import 'system_admin_dashboard_page.dart';
 import '../core/models/app_navigation_item.dart';
 
 class ManagedSessionPage extends StatefulWidget {
@@ -834,7 +835,7 @@ final processing = _busy ||
   }
 
   Widget _buildAccessGuard(
-  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead, bool isTechnicalOfficer, bool isAdministration, bool isOperationalSupport, bool isFinance, Set<String> operationalPermissions) contentBuilder,
+  Widget Function(bool canView, bool canManage, bool canUpdate, bool canCreate, List<AppNavigationItem> items, bool isUnitHead, bool isSystemAdmin, bool isTechnicalOfficer, bool isAdministration, bool isOperationalSupport, bool isFinance, Set<String> operationalPermissions) contentBuilder,
 ) {
   final runtime = _accessProfileRuntime;
 
@@ -958,6 +959,13 @@ final processing = _busy ||
                 action: AccessAction.view,
               ),
           result.isReady &&
+              adminRole != null &&
+              result.profile?.hasRole(adminRole) == true &&
+              controller.policy.allows(
+                module: AccessModule.dashboard,
+                action: AccessAction.view,
+              ),
+          result.isReady &&
               technicalRole != null &&
               adminRole != null &&
               result.profile?.hasRole(technicalRole) == true &&
@@ -1054,7 +1062,7 @@ final processing = _busy ||
           child: ExcludeFocus(
             excluding: lifecycle.isChecking,
             child: _buildAccessGuard(
-              (canView, canManage, canUpdate, canCreate, items, isUnitHead, isTechnicalOfficer, isAdministration, isOperationalSupport, isFinance, operationalPermissions) {
+              (canView, canManage, canUpdate, canCreate, items, isUnitHead, isSystemAdmin, isTechnicalOfficer, isAdministration, isOperationalSupport, isFinance, operationalPermissions) {
                 if (_usesCustomSession) {
                   return AuthenticationSuccessPage(
                     email: session?.email ?? '',
@@ -1114,6 +1122,14 @@ final processing = _busy ||
                     permissions: Set<String>.unmodifiable(
                       items.map((item) => item.permissionCode),
                     ),
+                    onOpenStaff: canView
+                        ? () => select(AppDestination.staff)
+                        : null,
+                    onOpenProfile: () => select(AppDestination.profile),
+                  );
+                } else if (isSystemAdmin) {
+                  content = SystemAdminDashboardPage(
+                    permissions: operationalPermissions,
                     onOpenStaff: canView
                         ? () => select(AppDestination.staff)
                         : null,
