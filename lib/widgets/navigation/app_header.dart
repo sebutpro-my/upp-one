@@ -12,6 +12,9 @@ class AppHeader extends StatefulWidget {
   final VoidCallback? onOpenProfile;
   final VoidCallback onLogout;
   final bool showSettings;
+  final VoidCallback? onOpenNotifications;
+  final int? unreadNotificationCount;
+  final bool notificationsOpen;
 
   const AppHeader({
     super.key,
@@ -23,6 +26,9 @@ class AppHeader extends StatefulWidget {
     this.onToggleTheme,
     this.onOpenProfile,
     this.showSettings = false,
+    this.onOpenNotifications,
+    this.unreadNotificationCount,
+    this.notificationsOpen = false,
   });
 
   @override
@@ -84,6 +90,44 @@ class _AppHeaderState extends State<AppHeader> {
                   style: AppTypography.bodySmall(isDark).copyWith(color: Colors.white70)),
               ],
             )),
+            if (widget.onOpenNotifications != null)
+              IconButton(
+                key: const Key('shell_notifications'),
+                tooltip: widget.notificationsOpen
+                    ? 'Kembali ke halaman asal'
+                    : widget.unreadNotificationCount == null
+                        ? 'Notifikasi — bilangan belum tersedia'
+                        : 'Notifikasi — ${widget.unreadNotificationCount} belum dibaca',
+                onPressed: () => _choose(widget.onOpenNotifications!),
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(widget.notificationsOpen
+                        ? Icons.notifications_active
+                        : Icons.notifications_none,
+                        color: AppColors.gold),
+                    if ((widget.unreadNotificationCount ?? 0) > 0)
+                      Positioned(
+                        top: -6,
+                        right: -8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: AppColors.gold,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            widget.unreadNotificationCount! > 99
+                                ? '99+'
+                                : '${widget.unreadNotificationCount}',
+                            style: const TextStyle(color: AppColors.navy,
+                                fontSize: 10, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             if (widget.onToggleTheme != null)
               IconButton(key: const Key('shell_theme_toggle'),
                 tooltip: isDark ? 'Tukar kepada Light Mode' : 'Tukar kepada Dark Mode',
