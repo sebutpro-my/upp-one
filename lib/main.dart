@@ -1,3 +1,4 @@
+
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_colors.dart';
@@ -9,6 +10,7 @@ import 'core/models/supabase_startup_result.dart';
 import 'core/controllers/supabase_startup_controller.dart';
 import 'core/services/supabase_service.dart';
 import 'widgets/app_logo.dart';
+import 'widgets/app_update_gate.dart';
 import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
 import 'widgets/status_preview.dart';
@@ -24,12 +26,17 @@ const String _appVersion = String.fromEnvironment(
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final enableAppUpdates =
+      AppUpdateGate.isSafeUpdateUri(Uri.base);
+
   SupabaseService.captureStartupUri(Uri.base);
 
   runApp(
-    const MyApp(
+    MyApp(
       showDesignPreview: false,
       enableSupabase: true,
+      enableAppUpdates: enableAppUpdates,
     ),
   );
 }
@@ -37,11 +44,13 @@ void main() {
 class MyApp extends StatefulWidget {
   final bool showDesignPreview;
   final bool enableSupabase;
+  final bool enableAppUpdates;
 
   const MyApp({
     super.key,
     this.showDesignPreview = false,
     this.enableSupabase = false,
+    this.enableAppUpdates = false,
   });
 
   @override
@@ -155,7 +164,12 @@ class _MyAppState extends State<MyApp> {
         mode: _themeMode,
         onChangeMode: _changeThemeMode,
         appVersion: _appVersion,
-        child: child ?? const SizedBox.shrink(),
+        child: widget.enableAppUpdates &&
+                _requiresSupabase
+            ? AppUpdateGate(
+                child: child ?? const SizedBox.shrink(),
+              )
+            : child ?? const SizedBox.shrink(),
       ),
       home: widget.showDesignPreview
           ? Builder(
