@@ -1,4 +1,6 @@
+
 {
+    "id": "/upp-one/",
     "name": "UPP ONE",
     "short_name": "UPP ONE",
     "start_url": "./",
@@ -9,6 +11,12 @@
     "description": "Sistem Pengurusan Bersepadu UPP",
     "orientation": "any",
     "lang": "ms-MY",
+    "dir": "ltr",
+    "categories": [
+        "business",
+        "productivity",
+        "utilities"
+    ],
     "prefer_related_applications": false,
     "icons": [
         {
