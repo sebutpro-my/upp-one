@@ -1,8 +1,8 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/responsive/app_breakpoints.dart';
-import '../lib/core/responsive/app_responsive.dart';
+import 'package:upp_one/core/responsive/app_breakpoints.dart';
+import 'package:upp_one/core/responsive/app_responsive.dart';
 
 void main() {
   group('Centralized Breakpoints', () {
