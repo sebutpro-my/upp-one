@@ -289,8 +289,12 @@ Rujukan: MODULE_1_14_CLOSURE.md.
 [x] 1.15E Pengujian fungsi, tema, sesi dan integriti akses
 [x] 1.15F Dokumentasi penutupan dan kemas kini roadmap (tertakluk kepada commit roadmap)
 Rujukan: MODULE_1_15_CLOSURE.md.
-[ ] 1.16 Paparan responsif — MODUL SETERUSNYA
-[ ] 1.17 Pengoptimuman PWA
+[x] 1.16 Paparan responsif — penutupan teknikal
+[x] 1.16A–1.16D Seni bina, navigasi, dashboard dan halaman responsif
+[x] 1.16E Regresi responsif dan keselamatan
+[x] 1.16F Dokumentasi penutupan dan kemas kini roadmap (tertakluk kepada commit roadmap)
+Rujukan: MODULE_1_16_CLOSURE.md.
+[ ] 1.17 Pengoptimuman PWA — MODUL SETERUSNYA
 [ ] 1.18 Ujian regresi Fasa 1
 ---
 FASA 2 — PENGURUSAN SURAT-MENYURAT
@@ -631,8 +635,9 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Modul 1.13 — Dashboard Pentadbir Sistem selesai dalam skop pembangunan
 [x] Modul 1.14 — Pusat Notifikasi selesai dalam skop pembangunan (commit dokumentasi tertakluk kepada pengesahan)
 [x] Modul 1.15 — Tetapan Aplikasi selesai dalam skop pembangunan; fail penutupan dilaporkan workflow hijau.
-[ ] Modul 1.16 — Paparan Responsif (seterusnya)
-Kemajuan teknikal Fasa 1: 15/18 modul (83.3%) selepas commit roadmap.
+[x] Modul 1.16 — Paparan Responsif selesai dalam skop pembangunan; fail penutupan dilaporkan workflow hijau.
+[ ] Modul 1.17 — Pengoptimuman PWA (seterusnya)
+Kemajuan teknikal Fasa 1: 16/18 modul (88.9%) selepas commit roadmap.
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -692,6 +697,14 @@ Modul 1.15E-3B-FIX-2 — Release Gate Inspection	Pemeriksaan katalog dan pemetaa
 Modul 1.15E-3B-FIX-3 — Final Registration Integrity	10/10 lulus
 Modul 1.15 — Edge Function check_access	3/3 lulus; sesi sementara ditutup
 Modul 1.15 — Public Registration Lock	OFF (pengesahan pemilik projek)
+Modul 1.16A — Responsive Architecture	37/37 automatik lulus
+Modul 1.16B — Responsive Navigation	10/10 manual lulus
+Modul 1.16C — Responsive Grid	18/18 automatik lulus
+Modul 1.16C — Live Dashboard	22/22 manual lulus
+Modul 1.16D — Responsive Pages Baseline	21/21 manual lulus
+Modul 1.16D — Multi-Screen Validation	18/18 manual lulus
+Modul 1.16E — Final Live Regression	19/19 manual lulus
+Modul 1.16 — Jumlah pengesahan	145/145 lulus (55 automatik + 90 manual; gabungan tujuh baris sebelumnya)
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
 Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
@@ -723,9 +736,11 @@ Kawalan pelepasan Modul 1.14
 Asas notifikasi dalam aplikasi siap: empat RPC terhad kepada pengguna authenticated dengan semakan sesi, kelayakan dan dashboard.view; data diasingkan mengikut penerima, tanpa akses terus jadual. 31 rekod simulasi dibersihkan; tiga akaun aktif dan konfigurasi asal dikekalkan. Dua migration diarkibkan berdasarkan pengesahan pemilik projek; pemasangan bersih di staging belum diuji. Penjanaan notifikasi operasi melalui backend dipercayai, pengesahan pautan sumber dan polisi penyimpanan belum tersedia. Tiada push, e-mel, WhatsApp atau realtime dalam skop semasa. Pengujian replay token lama terhadap RPC, transaksi serentak dan pemeriksaan trafik RPC di background masih tertunggak. Semua release gates terdahulu kekal terpakai; penutupan teknikal bukan kelulusan rasmi. Rujuk MODULE_1_14_CLOSURE.md.
 Kawalan pelepasan Modul 1.15
 Tetapan aplikasi dan pilihan tema lulus 79/79 pengesahan manual. Audit akhir tidak mengubah struktur database atau polisi akses; baseline tiga akaun aktif, 8 roles, 56 permissions dan 154 role-permission assignments dikekalkan. settings.view dan settings.manage kekal dipetakan kepada system_admin dan unit_head sahaja. Public registration OFF; pilot disarmed; account mutations disabled; sesi pengujian sementara ditutup. Pemeriksaan katalog bukan audit keselamatan bebas. Semua release gates dan kerja tertunggak terdahulu kekal terpakai, termasuk kelulusan ICT dan regresi menyeluruh sebelum penggunaan rasmi atau data operasi sebenar. Rujuk MODULE_1_15_CLOSURE.md.
+Kawalan pelepasan Modul 1.16
+Seni bina responsif berpusat, Application Shell dan grid enam dashboard telah diintegrasikan. Pengesahan 145/145 dilaporkan lulus oleh pemilik projek. Pengujian visual langsung selepas integrasi terhad kepada System Admin dan Technical Officer; empat dashboard lain memerlukan pengesahan visual dalam regresi akhir atau pilot sebelum penggunaan rasmi. Tiada perubahan SQL, RLS, permission atau konfigurasi authentication dilaporkan. Pengujian bukan audit keselamatan bebas. Semua release gates terdahulu, kelulusan ICT dan sekatan data operasi sebenar kekal terpakai. Rujuk MODULE_1_16_CLOSURE.md.
 Modul seterusnya
-1.16 — Paparan Responsif.
-Audit paparan telefon, tablet dan desktop termasuk Application Shell, navigasi, dashboard dan halaman sedia ada. Kekalkan Design System, fungsi dan permission; baiki isu susun atur secara berperingkat tanpa membuka akses baharu.
+1.17 — Pengoptimuman PWA.
+Semak konfigurasi PWA, pemasangan, cache dan kemas kini aplikasi tanpa menjejaskan kawalan sesi, akses atau sekatan pelepasan sedia ada.
 Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
 9. PAUTAN PEMBANGUNAN
@@ -751,6 +766,7 @@ Versi	Tarikh	Perubahan
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.13, 26/26 pengesahan manual lulus; enam dashboard telah diuji secara berperingkat; Modul 1.14 seterusnya; tiada pindaan skop.
 2.0 (checkpoint)	14 Disember 2026	Penutupan teknikal Modul 1.14, 343/343 pengesahan lulus; 31 rekod simulasi dibersihkan; dua migration diarkibkan; Modul 1.15 seterusnya; tiada pindaan skop.
 2.0 (checkpoint)	14 Disember 2026	Penutupan teknikal Modul 1.15, 79/79 pengesahan manual lulus; integriti akses dan release gates diperiksa; Modul 1.16 seterusnya; tiada pindaan skop.
+2.0 (checkpoint)	14 Disember 2026	Penutupan teknikal Modul 1.16, 145/145 pengesahan lulus (55 automatik dan 90 manual); batasan pengujian visual direkodkan; Modul 1.17 seterusnya; tiada pindaan skop.
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
 Sebarang kandungan roadmap terdahulu
