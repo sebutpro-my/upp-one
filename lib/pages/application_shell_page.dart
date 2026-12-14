@@ -16,6 +16,7 @@ import '../core/services/my_staff_profile_service.dart';
 import '../core/models/app_navigation_item.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
+import '../core/theme/app_theme_scope.dart';
 import '../widgets/navigation/app_header.dart';
 import '../widgets/navigation/app_sidebar.dart';
 import '../widgets/navigation/app_mobile_navigation.dart';
@@ -355,8 +356,18 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
               : null,
         );
       }
+      final themeScope = AppThemeScope.maybeOf(context);
       return PersonalSettingsPage(
         permissions: permissions,
+        themeMode: themeScope?.mode,
+        appVersion: themeScope?.appVersion,
+        onChangeThemeMode: themeScope == null ? null : (mode) {
+          if (_allowsSetting('dashboard.view') &&
+              selected == AppDestination.settings &&
+              !_showNotifications && !_showAdministrativeSettings) {
+            themeScope.onChangeMode(mode);
+          }
+        },
         onToggleTheme: onToggleTheme == null ? null : () {
           if (_allowsSetting('dashboard.view')) {
             onToggleTheme?.call();
