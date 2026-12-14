@@ -1,76 +1,84 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppThemeStorage {
   AppThemeStorage._();
 
-  static const String storageKey =
-      'upp_one_dark_mode';
-
+  static const String storageKey = 'upp_one_dark_mode';
+  static const String systemModeKey = 'upp_one_follow_system';
   static const bool defaultIsDarkMode = false;
+  static const ThemeMode defaultThemeMode = ThemeMode.light;
 
-  /// Mendapatkan semula pilihan tema pengguna.
-  ///
-  /// Light Mode digunakan jika tiada pilihan
-  /// disimpan atau storan gagal diakses.
+  /// Preserve the legacy Boolean API and its original default.
+  /// In system mode this returns the last explicit Boolean preference.
   static Future<bool> loadTheme() async {
     try {
-      final preferences =
-          await SharedPreferences.getInstance();
-
-      return preferences.getBool(storageKey) ??
-          defaultIsDarkMode;
+      final preferences = await SharedPreferences.getInstance();
+      return preferences.getBool(storageKey) ?? defaultIsDarkMode;
     } catch (_) {
       return defaultIsDarkMode;
     }
   }
 
-  /// Menyimpan pilihan tema pengguna.
-  ///
-  /// true  = Dark Mode
-  /// false = Light Mode
-  ///
-  /// Mengembalikan true jika penyimpanan berjaya.
-  static Future<bool> saveTheme(
-    bool isDarkMode,
-  ) async {
+  /// Read the new system preference, falling back to the legacy Boolean.
+  static Future<ThemeMode> loadThemeMode() async {
     try {
-      final preferences =
-          await SharedPreferences.getInstance();
+      final preferences = await SharedPreferences.getInstance();
+      if (preferences.get(systemModeKey) == true) {
+        return ThemeMode.system;
+      }
+      final isDark = preferences.get(storageKey) == true;
+      return isDark ? ThemeMode.dark : ThemeMode.light;
+    } catch (_) {
+      return defaultThemeMode;
+    }
+  }
 
-      return await preferences.setBool(
+  /// Legacy callers still save a Boolean and select an explicit mode.
+  static Future<bool> saveTheme(bool isDarkMode) {
+    return saveThemeMode(isDarkMode ? ThemeMode.dark : ThemeMode.light);
+  }
+
+  static Future<bool> saveThemeMode(ThemeMode mode) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (mode == ThemeMode.system) {
+        return await preferences.setBool(systemModeKey, true);
+      }
+      final saved = await preferences.setBool(
         storageKey,
-        isDarkMode,
+        mode == ThemeMode.dark,
       );
+      if (!saved) {
+        return false;
+      }
+      if (preferences.containsKey(systemModeKey)) {
+        return await preferences.remove(systemModeKey);
+      }
+      return true;
     } catch (_) {
       return false;
     }
   }
 
-  /// Menyemak sama ada pilihan tema
-  /// yang sah telah disimpan.
   static Future<bool> hasSavedTheme() async {
     try {
-      final preferences =
-          await SharedPreferences.getInstance();
-
-      return preferences.get(storageKey) is bool;
+      final preferences = await SharedPreferences.getInstance();
+      return preferences.get(systemModeKey) == true ||
+          preferences.get(storageKey) is bool;
     } catch (_) {
       return false;
     }
   }
 
-  /// Mengosongkan pilihan tema yang disimpan.
-  ///
-  /// Aplikasi akan kembali menggunakan
-  /// Light Mode apabila tema dimuatkan semula.
+  /// Clearing both keys restores the original light-mode default.
   static Future<bool> resetTheme() async {
     try {
-      final preferences =
-          await SharedPreferences.getInstance();
-
-      return await preferences.remove(
-        storageKey,
-      );
+      final preferences = await SharedPreferences.getInstance();
+      final systemCleared = !preferences.containsKey(systemModeKey) ||
+          await preferences.remove(systemModeKey);
+      final legacyCleared = await preferences.remove(storageKey);
+      return systemCleared && legacyCleared;
     } catch (_) {
       return false;
     }
