@@ -2,7 +2,7 @@ UPP ONE — MASTER ROADMAP V2.0
 MAKLUMAT DOKUMEN
 Nama sistem: UPP ONE
 Versi roadmap: 2.0
-Tarikh kemas kini checkpoint: 13 Disember 2026
+Tarikh kemas kini checkpoint: 14 Disember 2026
 Tarikh kelulusan skop: 30 November 2026
 Status: Dalam pembangunan
 Pemilik projek: Unit Pembangunan dan Penyelenggaraan
@@ -269,11 +269,22 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.13C Pengujian fungsi dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_13_CLOSURE.md.
 
-1.14 hingga 1.18
-[ ] 1.14 Pusat notifikasi — MODUL SETERUSNYA
+1.14 Pusat notifikasi
+Status: SELESAI DALAM SKOP PEMBANGUNAN — 14 Disember 2026 (penutupan dokumentasi tertakluk kepada commit).
+[x] 1.14A Seni bina dan polisi keselamatan
+[x] 1.14B Database, RLS dan Secure RPC
+[x] 1.14C Model dan service
+[x] 1.14D Notification Centre UI
+[x] 1.14E Integrasi header dan navigasi
+[x] 1.14F Pengujian langsung, regresi keselamatan dan pembersihan
+[x] 1.14G-1 Pengarkiban dua migration (workflow dilaporkan hijau)
+[x] 1.14G-2/G-3 Dokumentasi penutupan dan kemas kini roadmap (tertakluk kepada commit)
+Rujukan: MODULE_1_14_CLOSURE.md.
     Termasuk paparan notifikasi dalam aplikasi bagi status penghantaran surat kepada penerima yang dibenarkan; pencetus sebenar di Fasa 2.
     Termasuk notifikasi Inden Kerja dan EFT tersedia kepada PIC projek; pencetus sebenar di Fasa 6.
-[ ] 1.15 Tetapan aplikasi
+
+1.15 hingga 1.18
+[ ] 1.15 Tetapan aplikasi — MODUL SETERUSNYA
 [ ] 1.16 Paparan responsif
 [ ] 1.17 Pengoptimuman PWA
 [ ] 1.18 Ujian regresi Fasa 1
@@ -596,7 +607,7 @@ kebenaran penggunaan data sebenar
 dan kawalan keselamatan disahkan.
 ---
 8. CHECKPOINT PEMBANGUNAN
-Tarikh: 13 Disember 2026
+Tarikh: 14 Disember 2026
 Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Fasa 0 selesai
 [x] Modul 1.1 selesai
@@ -614,7 +625,9 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Modul 1.11 — Dashboard Penghantar Surat selesai dalam skop pembangunan
 [x] Modul 1.12 — Dashboard Pembantu Kewangan selesai dalam skop pembangunan
 [x] Modul 1.13 — Dashboard Pentadbir Sistem selesai dalam skop pembangunan
-[ ] Modul 1.14 — Pusat Notifikasi (seterusnya)
+[x] Modul 1.14 — Pusat Notifikasi selesai dalam skop pembangunan (commit dokumentasi tertakluk kepada pengesahan)
+[ ] Modul 1.15 — Tetapan Aplikasi (seterusnya)
+Kemajuan teknikal Fasa 1: 14/18 modul (77.8%); penutupan dokumentasi 1.14 menunggu commit.
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -661,6 +674,9 @@ Modul 1.13 — System Admin Dashboard Verification	20/20 lulus
 Modul 1.13 — Technical Officer Regression	6/6 lulus
 Modul 1.13 — Jumlah pengesahan manual	26/26 lulus (gabungan dua baris sebelumnya; dilaporkan pemilik projek)
 Modul 1.8 hingga 1.13 — Jumlah pengesahan manual dashboard	161/161 lulus (jumlah terkumpul enam modul, bukan ujian regresi serentak)
+Modul 1.14 — Backend dan database	231/231 pengesahan lulus
+Modul 1.14 — Pengujian manual aplikasi	112/112 pengesahan lulus
+Modul 1.14 — Jumlah pengesahan terkumpul	343/343 lulus (gabungan dua baris sebelumnya; termasuk semakan berulang dan hasil pembersihan, bukan ujian automatik bebas)
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
 Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
@@ -688,9 +704,11 @@ Kawalan pelepasan Modul 1.12
 Dashboard Pembantu Kewangan ialah asas paparan; Inden, EFT, muat naik/muat turun, notifikasi, data sebenar dan akses rekod belum aktif. Test Staff dipulihkan kepada technical_officer berdasarkan pengesahan pemilik projek. Tiada audit pangkalan data baharu; regresi sesi lama, Ketua Unit, kombinasi peranan dan penyeragaman permission terdahulu masih tertunggak. Semua release gates terdahulu kekal terpakai. Rujuk MODULE_1_12_CLOSURE.md.
 Kawalan pelepasan Modul 1.13
 Dashboard Pentadbir Sistem menggunakan fungsi pengurusan kakitangan dan profil sedia ada. Statistik langsung, pemantauan sesi dan keselamatan menyeluruh serta pusat audit keseluruhan belum tersedia. Tiada pertukaran peranan dalam pengujian. Penyeragaman permission dashboard terdahulu, kombinasi peranan, regresi Ketua Unit dan sesi lama, responsif menyeluruh serta release gates terdahulu kekal tertunggak. Rujuk MODULE_1_13_CLOSURE.md.
+Kawalan pelepasan Modul 1.14
+Asas notifikasi dalam aplikasi siap: empat RPC terhad kepada pengguna authenticated dengan semakan sesi, kelayakan dan dashboard.view; data diasingkan mengikut penerima, tanpa akses terus jadual. 31 rekod simulasi dibersihkan; tiga akaun aktif dan konfigurasi asal dikekalkan. Dua migration diarkibkan berdasarkan pengesahan pemilik projek; pemasangan bersih di staging belum diuji. Penjanaan notifikasi operasi melalui backend dipercayai, pengesahan pautan sumber dan polisi penyimpanan belum tersedia. Tiada push, e-mel, WhatsApp atau realtime dalam skop semasa. Pengujian replay token lama terhadap RPC, transaksi serentak dan pemeriksaan trafik RPC di background masih tertunggak. Semua release gates terdahulu kekal terpakai; penutupan teknikal bukan kelulusan rasmi. Rujuk MODULE_1_14_CLOSURE.md.
 Modul seterusnya
-1.14 — Pusat Notifikasi.
-Gunakan Application Shell dan Design System sedia ada. Asas notifikasi dalam aplikasi perlu membezakan rekod belum tersedia daripada tiada notifikasi; pencetus operasi sebenar dibangunkan dalam fasa berkaitan, dengan kawalan penerima pada backend dan pencegahan pendua.
+1.15 — Tetapan Aplikasi.
+Gunakan Design System, Application Shell dan polisi permission sedia ada; tentukan skop tetapan peribadi dan pentadbiran sebelum pelaksanaan. Jangan tambah akses atau membuka pendaftaran biasa tanpa kelulusan dan pengesahan keselamatan.
 Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
 9. PAUTAN PEMBANGUNAN
@@ -714,6 +732,7 @@ Versi	Tarikh	Perubahan
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.11, 28/28 pengesahan manual lulus; Modul 1.12 seterusnya; keperluan notifikasi penghantaran kepada penyedia surat dan PIC ditambah dalam skop dalaman sedia ada.
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.12, 35/35 pengesahan manual lulus; Modul 1.13 seterusnya; keperluan Inden Kerja, EFT dan notifikasi PIC ditambah dalam skop dalaman.
 2.0 (checkpoint)	13 Disember 2026	Penutupan teknikal Modul 1.13, 26/26 pengesahan manual lulus; enam dashboard telah diuji secara berperingkat; Modul 1.14 seterusnya; tiada pindaan skop.
+2.0 (checkpoint)	14 Disember 2026	Penutupan teknikal Modul 1.14, 343/343 pengesahan lulus; 31 rekod simulasi dibersihkan; dua migration diarkibkan; Modul 1.15 seterusnya; tiada pindaan skop.
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
 Sebarang kandungan roadmap terdahulu
