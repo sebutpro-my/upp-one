@@ -8,6 +8,8 @@ import '../core/services/notification_service.dart';
 import '../core/services/supabase_service.dart';
 import '../core/services/supabase_session_identity_service.dart';
 import 'notification_centre_page.dart';
+import 'personal_settings_page.dart';
+import 'administrative_settings_page.dart';
 import '../core/models/user_role.dart';
 import '../core/services/my_staff_profile_service.dart';
 
@@ -25,6 +27,8 @@ class ApplicationShellPage extends StatefulWidget {
   final VoidCallback onLogout;
   final VoidCallback? onToggleTheme;
   final Widget content;
+  final Set<String> settingsPermissions;
+  final bool Function(String)? allowsSettingsAction;
 
   static const double desktopBreakpoint = 1024;
 
@@ -36,6 +40,8 @@ class ApplicationShellPage extends StatefulWidget {
     required this.onLogout,
     required this.content,
     this.onToggleTheme,
+    this.settingsPermissions = const <String>{},
+    this.allowsSettingsAction,
   });
 
   @override
@@ -52,6 +58,7 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
   Timer? _notificationTimer;
   int? _unreadCount;
   bool _notificationsOpen = false;
+  bool _administrativeSettingsOpen = false;
   bool _summaryBusy = false;
   bool _foreground = true;
   int _summaryGeneration = 0;
@@ -64,6 +71,22 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
 
   bool get _canUseNotifications =>
       _sameSession && _canOpen(AppDestination.dashboard);
+
+  bool _allowsSetting(String code) => _sameSession &&
+      widget.settingsPermissions.contains(code) &&
+      (widget.allowsSettingsAction?.call(code) ?? false);
+
+  bool get _showAdministrativeSettings =>
+      _administrativeSettingsOpen && selected == AppDestination.settings &&
+      _allowsSetting('dashboard.view') && _allowsSetting('settings.view');
+
+  void _openAdministrativeSettings() {
+    if (!_allowsSetting('dashboard.view') || !_allowsSetting('settings.view') ||
+        selected != AppDestination.settings || _showNotifications) {
+      return;
+    }
+    setState(() => _administrativeSettingsOpen = true);
+  }
 
   bool get _showNotifications => _notificationsOpen && _canUseNotifications;
 
@@ -182,6 +205,9 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
       _notificationsOpen = false;
       _invalidateSummary();
     }
+    if (!_allowsSetting('settings.view') || oldWidget.selected != widget.selected) {
+      _administrativeSettingsOpen = false;
+    }
     if (oldWidget.selected != widget.selected) {
       _notificationsOpen = false;
       _invalidateSummary();
@@ -243,6 +269,10 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
 
   String get _pageTitle {
     if (_showNotifications) return 'Pusat Notifikasi';
+    if (_showAdministrativeSettings) return 'Tetapan Pentadbiran';
+    if (selected == AppDestination.settings && _canOpen(selected)) {
+      return 'Tetapan Peribadi';
+    }
     for (final item in items) {
       if (item.destination == selected && item.available) {
         return item.label;
@@ -259,6 +289,9 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
           _invalidateSummary();
         });
         unawaited(_refreshNotificationSummary());
+      }
+      if (_administrativeSettingsOpen) {
+        setState(() => _administrativeSettingsOpen = false);
       }
       onSelect(destination);
     }
@@ -300,6 +333,49 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
         ),
       );
     }
+    if (selected == AppDestination.settings) {
+      if (!_allowsSetting('dashboard.view')) {
+        return const SizedBox.shrink();
+      }
+      final permissions = widget.settingsPermissions;
+      if (_showAdministrativeSettings) {
+        return AdministrativeSettingsPage(
+          permissions: permissions,
+          onBack: () {
+            if (_allowsSetting('dashboard.view')) {
+              setState(() => _administrativeSettingsOpen = false);
+            }
+          },
+          onOpenStaff: _canOpen(AppDestination.staff) && _allowsSetting('accounts.view')
+              ? () {
+                  if (_allowsSetting('settings.view') && _allowsSetting('accounts.view')) {
+                    _selectDestination(AppDestination.staff);
+                  }
+                }
+              : null,
+        );
+      }
+      return PersonalSettingsPage(
+        permissions: permissions,
+        onToggleTheme: onToggleTheme == null ? null : () {
+          if (_allowsSetting('dashboard.view')) {
+            onToggleTheme?.call();
+          }
+        },
+        onOpenProfile: _canOpen(AppDestination.profile) ? () {
+          if (_allowsSetting('dashboard.view')) {
+            _selectDestination(AppDestination.profile);
+          }
+        } : null,
+        onOpenNotifications: _canUseNotifications ? () {
+          if (_allowsSetting('dashboard.view') && !_showNotifications) {
+            _toggleNotifications();
+          }
+        } : null,
+        onOpenAdministrativeSettings: _allowsSetting('settings.view')
+            ? _openAdministrativeSettings : null,
+      );
+    }
     return KeyedSubtree(key: ValueKey(selected), child: content);
   }
 
@@ -339,8 +415,9 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
                           onOpenProfile: _canOpen(AppDestination.profile)
                               ? () => _selectDestination(AppDestination.profile)
                               : null,
-                          showSettings: items.any((item) =>
-                              item.destination == AppDestination.settings),
+                          onOpenSettings: _canOpen(AppDestination.settings)
+                              ? () => _selectDestination(AppDestination.settings)
+                              : null,
                         ),
                       ),
                       Expanded(
