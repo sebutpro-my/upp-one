@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/models/user_permission.dart';
 import '../core/theme/app_typography.dart';
 import '../widgets/app_card.dart';
+import '../widgets/app_responsive_grid.dart';
 import '../widgets/app_stat_card.dart';
 import '../widgets/app_status_badge.dart';
 
@@ -47,20 +48,8 @@ class SystemAdminDashboardPage extends StatelessWidget {
         ],
       );
 
-  Widget _cards(List<Widget> cards) => LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final columns = width >= 960 ? 4 : width >= 650 ? 3 : width >= 340 ? 2 : 1;
-          final cardWidth = (width - (columns - 1) * 12) / columns;
-          return Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final card in cards) SizedBox(width: cardWidth, child: card),
-            ],
-          );
-        },
-      );
+  Widget _cards(List<Widget> cards) =>
+      AppResponsiveGrid(children: cards);
 
   Widget _placeholder(String title, IconData icon) => AppStatCard(
         title: title,
