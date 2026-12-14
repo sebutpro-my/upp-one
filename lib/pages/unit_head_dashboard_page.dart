@@ -7,6 +7,7 @@ import '../core/theme/app_typography.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_stat_card.dart';
 import '../widgets/app_status_badge.dart';
+import '../widgets/app_responsive_grid.dart';
 
 class UnitHeadDashboardPage extends StatelessWidget {
   final Set<String> permissions;
@@ -98,34 +99,8 @@ class UnitHeadDashboardPage extends StatelessWidget {
   }
 
   Widget _responsiveCards(List<Widget> cards) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-
-        final columns = width >= 960
-            ? 4
-            : width >= 650
-                ? 3
-                : width >= 340
-                    ? 2
-                    : 1;
-
-        final cardWidth =
-            (width - ((columns - 1) * 12)) /
-                columns;
-
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final card in cards)
-              SizedBox(
-                width: cardWidth,
-                child: card,
-              ),
-          ],
-        );
-      },
+    return AppResponsiveGrid(
+      children: cards,
     );
   }
 
