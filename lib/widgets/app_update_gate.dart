@@ -27,7 +27,7 @@ class AppUpdateGate extends StatefulWidget {
         uri.userInfo.isEmpty &&
         (uri.fragment.isEmpty || uri.fragment == '/') &&
         uri.queryParameters.keys.every(
-          (key) => key == 'upp_update',
+          (key) => key == 'upp_update' || key == 'utm_source',
         );
   }
 
