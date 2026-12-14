@@ -36,7 +36,7 @@ class AppNavigationItem {
     AppNavigationItem(destination: AppDestination.reports, label: 'Analitik & Laporan', permissionCode: 'reports.view'),
     AppNavigationItem(destination: AppDestination.staff, label: 'Pengurusan Kakitangan', permissionCode: 'accounts.view', available: true),
     AppNavigationItem(destination: AppDestination.profile, label: 'Profil Saya', permissionCode: 'dashboard.view', available: true),
-    AppNavigationItem(destination: AppDestination.settings, label: 'Tetapan Sistem', permissionCode: 'settings.view'),
+    AppNavigationItem(destination: AppDestination.settings, label: 'Tetapan', permissionCode: 'dashboard.view', available: true),
   ];
 
   static List<AppNavigationItem> visibleItems(
