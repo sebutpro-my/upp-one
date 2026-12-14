@@ -12,6 +12,7 @@ class AppHeader extends StatefulWidget {
   final VoidCallback? onOpenProfile;
   final VoidCallback onLogout;
   final bool showSettings;
+  final VoidCallback? onOpenSettings;
   final VoidCallback? onOpenNotifications;
   final int? unreadNotificationCount;
   final bool notificationsOpen;
@@ -26,6 +27,7 @@ class AppHeader extends StatefulWidget {
     this.onToggleTheme,
     this.onOpenProfile,
     this.showSettings = false,
+    this.onOpenSettings,
     this.onOpenNotifications,
     this.unreadNotificationCount,
     this.notificationsOpen = false,
@@ -45,6 +47,7 @@ class _AppHeaderState extends State<AppHeader> {
         oldWidget.displayName != widget.displayName ||
         oldWidget.roleLabel != widget.roleLabel ||
         oldWidget.showSettings != widget.showSettings ||
+        (oldWidget.onOpenSettings == null) != (widget.onOpenSettings == null) ||
         (oldWidget.onOpenProfile == null) != (widget.onOpenProfile == null)) {
       _open = false;
     }
@@ -152,7 +155,11 @@ class _AppHeaderState extends State<AppHeader> {
                   if (widget.onOpenProfile != null)
                     ListTile(leading: const Icon(Icons.person_outline), title: const Text('Profil Saya'),
                       onTap: () => _choose(widget.onOpenProfile!)),
-                  if (widget.showSettings)
+                  if (widget.onOpenSettings != null)
+                    ListTile(leading: const Icon(Icons.settings_outlined),
+                      title: const Text('Tetapan'),
+                      onTap: () => _choose(widget.onOpenSettings!))
+                  else if (widget.showSettings)
                     const ListTile(enabled: false, leading: Icon(Icons.settings_outlined),
                       title: Text('Tetapan — Akan datang')),
                   ListTile(leading: const Icon(Icons.logout), title: const Text('Log Keluar'),
