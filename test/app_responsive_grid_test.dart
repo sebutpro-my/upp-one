@@ -9,7 +9,6 @@ Future<void> pumpGrid(
   required double width,
   int itemCount = 8,
 }) async {
-  await tester.view.resetPhysicalSize();
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(2000, 1600);
 
@@ -71,7 +70,7 @@ int firstRowCount(
 
 void main() {
   group('Responsive Grid Columns', () {
-    const cases = <double, int>{
+    final cases = <double, int>{
       320: 1,
       390: 1,
       599: 1,
