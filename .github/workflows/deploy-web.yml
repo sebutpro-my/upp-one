@@ -71,6 +71,88 @@ jobs:
             --dart-define="APP_BUILD_TIMESTAMP=$APP_BUILD_TIMESTAMP" \
             --dart-define="APP_BUILD_ID=$APP_BUILD_ID"
 
+      - name: Apply Build Asset Versioning
+        run: |
+          python3 <<'PYTHON'
+          import os
+          from pathlib import Path
+
+          build_dir = Path("build/web")
+          build_id = os.environ["APP_BUILD_ID"]
+
+          index_file = build_dir / "index.html"
+          bootstrap_file = build_dir / "flutter_bootstrap.js"
+          main_file = build_dir / "main.dart.js"
+
+          for file in [index_file, bootstrap_file, main_file]:
+              if not file.is_file():
+                  raise SystemExit(
+                      f"Required build asset is missing: {file}"
+                  )
+
+          index = index_file.read_text(encoding="utf-8")
+          bootstrap = bootstrap_file.read_text(encoding="utf-8")
+
+          original_bootstrap = 'src="flutter_bootstrap.js"'
+          versioned_bootstrap = (
+              f'src="flutter_bootstrap.js?v={build_id}"'
+          )
+
+          if index.count(original_bootstrap) != 1:
+              raise SystemExit(
+                  "Unexpected Flutter bootstrap reference."
+              )
+
+          original_main = '"main.dart.js"'
+          versioned_main = (
+              f'"main.dart.js?v={build_id}"'
+          )
+
+          if original_main not in bootstrap:
+              raise SystemExit(
+                  "Flutter application entrypoint not found."
+              )
+
+          index = index.replace(
+              original_bootstrap,
+              versioned_bootstrap,
+              1
+          )
+
+          bootstrap = bootstrap.replace(
+              original_main,
+              versioned_main
+          )
+
+          index_file.write_text(
+              index,
+              encoding="utf-8"
+          )
+
+          bootstrap_file.write_text(
+              bootstrap,
+              encoding="utf-8"
+          )
+
+          if versioned_bootstrap not in index_file.read_text(
+              encoding="utf-8"
+          ):
+              raise SystemExit(
+                  "Bootstrap versioning validation failed."
+              )
+
+          if versioned_main not in bootstrap_file.read_text(
+              encoding="utf-8"
+          ):
+              raise SystemExit(
+                  "Application entrypoint versioning failed."
+              )
+
+          print("PASS: Flutter bootstrap asset versioned.")
+          print("PASS: Main application asset versioned.")
+          print(f"Asset build ID: {build_id}")
+          PYTHON
+
       - name: Generate Deployment Metadata
         run: |
           python3 <<'PYTHON'
@@ -116,11 +198,13 @@ jobs:
           from pathlib import Path
 
           build_dir = Path("build/web")
+
           metadata = json.loads(
               (build_dir / "deployment.json").read_text(
                   encoding="utf-8"
               )
           )
+
           version = json.loads(
               (build_dir / "version.json").read_text(
                   encoding="utf-8"
@@ -155,12 +239,14 @@ jobs:
               metadata["build_timestamp"],
               "%Y-%m-%dT%H:%M:%SZ"
           )
+
           checks["Build timestamp format"] = True
 
           failed = []
 
           for name, passed in checks.items():
               print(f"{'PASS' if passed else 'FAIL'}: {name}")
+
               if not passed:
                   failed.append(name)
 
