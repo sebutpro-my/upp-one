@@ -119,13 +119,18 @@ class RemoteVersionResult {
       metadata != null;
 }
 
-class RemoteVersionMetadataService {
+class RemoteVersionMetadataService {  
   RemoteVersionMetadataService({
     required RemoteVersionFetcher fetcher,
     DateTime Function()? clock,
     this.timeout = const Duration(seconds: 10),
-  }) : _fetcher = fetcher,
+  }) : _fetcher = _initializeFetcher(fetcher),
        _clock = clock ?? DateTime.now;
+
+  static RemoteVersionFetcher _initializeFetcher(
+    RemoteVersionFetcher fetcher,
+  ) => fetcher;
+
 
   final RemoteVersionFetcher _fetcher;
   final DateTime Function() _clock;
