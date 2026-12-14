@@ -101,6 +101,7 @@ class _ManagedSessionPageState
   bool _accessRetrying = false;
   bool _staffOpen = false;
   bool _profileOpen = false;
+  bool _settingsOpen = false;
   final _registrationDraft = RegistrationDraft();
   
   bool _accessTerminationStarted = false;
@@ -419,6 +420,7 @@ void _beginAccessTermination() {
   _registrationDraft.clear();
   _staffOpen = false;
   _profileOpen = false;
+  _settingsOpen = false;
 
   _stopAccessProfileRuntime();
 }
@@ -434,6 +436,7 @@ void _beginAccessTermination() {
     _registrationDraft.clear();
     _staffOpen = false;
     _profileOpen = false;
+    _settingsOpen = false;
   }
 
   if (coordinator?.isTerminationPending == true ||
@@ -902,6 +905,7 @@ final processing = _busy ||
         _registrationDraft.clear();
         _staffOpen = false;
         _profileOpen = false;
+        _settingsOpen = false;
       } else if (result.isReady) {
         final canView = controller.policy.allows(
           module: AccessModule.accounts, action: AccessAction.view,
@@ -1071,7 +1075,9 @@ final processing = _busy ||
                     onEndSession: () => unawaited(_confirmLogout()),
                   );
                 }
-                final selected = _profileOpen
+                final selected = _settingsOpen
+                    ? AppDestination.settings
+                    : _profileOpen
                     ? AppDestination.profile
                     : _staffOpen && canView
                         ? AppDestination.staff
@@ -1100,10 +1106,29 @@ final processing = _busy ||
                     if (_staffOpen) _registrationDraft.clear();
                     _staffOpen = destination == AppDestination.staff;
                     _profileOpen = destination == AppDestination.profile;
+                    _settingsOpen = destination == AppDestination.settings;
                   });
                 }
+                bool allowsSettingsAction(String code) {
+                  final runtime = _accessProfileRuntime;
+                  if (!mounted || !_canConfirmLogout ||
+                      _accessTerminationStarted || runtime == null ||
+                      !runtime.isHealthy || !runtime.allowsProtectedContent ||
+                      !runtime.controller.result.isReady) {
+                    return false;
+                  }
+                  final permission = UserPermission.fromCode(code);
+                  final policy = runtime.controller.policy;
+                  return permission != null &&
+                      policy.allows(module: AccessModule.dashboard,
+                          action: AccessAction.view) &&
+                      policy.allows(module: permission.module,
+                          action: permission.action);
+                }
                 final Widget content;
-                if (selected == AppDestination.profile) {
+                if (selected == AppDestination.settings) {
+                  content = const SizedBox.shrink();
+                } else if (selected == AppDestination.profile) {
                   content = MyProfilePage(
                     key: ValueKey('my-profile-$_boundSessionId'),
                     onBack: () => select(AppDestination.dashboard),
@@ -1187,6 +1212,8 @@ final processing = _busy ||
                   onLogout: () => unawaited(_confirmLogout()),
                   onToggleTheme: widget.onToggleTheme,
                   content: content,
+                  settingsPermissions: operationalPermissions,
+                  allowsSettingsAction: allowsSettingsAction,
                 );
               },
             ),
