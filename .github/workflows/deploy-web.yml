@@ -1,3 +1,4 @@
+
 name: Build and Deploy UPP ONE
 
 on:
@@ -38,6 +39,20 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
 
+      - name: Generate Build Identity
+        run: |
+          BUILD_TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          BUILD_ID="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          echo "APP_COMMIT_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "APP_BUILD_TIMESTAMP=$BUILD_TIMESTAMP" >> "$GITHUB_ENV"
+          echo "APP_BUILD_ID=$BUILD_ID" >> "$GITHUB_ENV"
+
+          echo "Build identity generated."
+          echo "Commit SHA: $GITHUB_SHA"
+          echo "Build timestamp: $BUILD_TIMESTAMP"
+          echo "Build ID: $BUILD_ID"
+
       - name: Build Flutter Web
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -52,6 +67,110 @@ jobs:
             --base-href /upp-one/ \
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
             --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define="APP_COMMIT_SHA=$APP_COMMIT_SHA" \
+            --dart-define="APP_BUILD_TIMESTAMP=$APP_BUILD_TIMESTAMP" \
+            --dart-define="APP_BUILD_ID=$APP_BUILD_ID"
+
+      - name: Generate Deployment Metadata
+        run: |
+          python3 <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+
+          build_dir = Path("build/web")
+          version_file = build_dir / "version.json"
+          deployment_file = build_dir / "deployment.json"
+
+          if not version_file.is_file():
+              raise SystemExit("Flutter version.json is missing.")
+
+          with version_file.open(encoding="utf-8") as file:
+              version = json.load(file)
+
+          metadata = {
+              "schema_version": 1,
+              "app_name": "UPP ONE",
+              "version": version["version"],
+              "build_number": str(version["build_number"]),
+              "commit_sha": os.environ["APP_COMMIT_SHA"],
+              "build_timestamp": os.environ["APP_BUILD_TIMESTAMP"],
+              "build_id": os.environ["APP_BUILD_ID"]
+          }
+
+          with deployment_file.open("w", encoding="utf-8") as file:
+              json.dump(metadata, file, indent=2)
+              file.write("\n")
+
+          print("Deployment metadata generated:")
+          print(json.dumps(metadata, indent=2))
+          PYTHON
+
+      - name: Validate Deployment Metadata
+        run: |
+          python3 <<'PYTHON'
+          import json
+          import os
+          import re
+          from datetime import datetime
+          from pathlib import Path
+
+          build_dir = Path("build/web")
+          metadata = json.loads(
+              (build_dir / "deployment.json").read_text(
+                  encoding="utf-8"
+              )
+          )
+          version = json.loads(
+              (build_dir / "version.json").read_text(
+                  encoding="utf-8"
+              )
+          )
+
+          checks = {
+              "Schema version": metadata["schema_version"] == 1,
+              "Application name": metadata["app_name"] == "UPP ONE",
+              "Application version": (
+                  metadata["version"] == version["version"]
+              ),
+              "Build number": (
+                  metadata["build_number"] == str(version["build_number"])
+              ),
+              "Commit SHA format": bool(
+                  re.fullmatch(r"[0-9a-f]{40}", metadata["commit_sha"])
+              ),
+              "Commit SHA consistency": (
+                  metadata["commit_sha"] == os.environ["APP_COMMIT_SHA"]
+              ),
+              "Build ID consistency": (
+                  metadata["build_id"] == os.environ["APP_BUILD_ID"]
+              ),
+              "Build timestamp consistency": (
+                  metadata["build_timestamp"]
+                  == os.environ["APP_BUILD_TIMESTAMP"]
+              )
+          }
+
+          datetime.strptime(
+              metadata["build_timestamp"],
+              "%Y-%m-%dT%H:%M:%SZ"
+          )
+          checks["Build timestamp format"] = True
+
+          failed = []
+
+          for name, passed in checks.items():
+              print(f"{'PASS' if passed else 'FAIL'}: {name}")
+              if not passed:
+                  failed.append(name)
+
+          if failed:
+              raise SystemExit(
+                  "Deployment metadata validation failed."
+              )
+
+          print(f"All {len(checks)} metadata checks passed.")
+          PYTHON
 
       - name: Prepare GitHub Pages
         uses: actions/configure-pages@v5
