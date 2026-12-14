@@ -17,6 +17,8 @@ import '../core/models/app_navigation_item.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_typography.dart';
 import '../core/theme/app_theme_scope.dart';
+import '../core/responsive/app_breakpoints.dart';
+import '../core/responsive/app_responsive.dart';
 import '../widgets/navigation/app_header.dart';
 import '../widgets/navigation/app_sidebar.dart';
 import '../widgets/navigation/app_mobile_navigation.dart';
@@ -31,7 +33,7 @@ class ApplicationShellPage extends StatefulWidget {
   final Set<String> settingsPermissions;
   final bool Function(String)? allowsSettingsAction;
 
-  static const double desktopBreakpoint = 1024;
+  static const double desktopBreakpoint = AppBreakpoints.desktop;
 
   const ApplicationShellPage({
     super.key,
@@ -395,7 +397,7 @@ class _ApplicationShellPageState extends State<ApplicationShellPage> with Widget
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isDesktop = constraints.maxWidth >= ApplicationShellPage.desktopBreakpoint;
+        final isDesktop = AppResponsive.showPermanentSidebar(constraints.maxWidth);
         return Scaffold(
           key: const Key('application_shell'),
           backgroundColor: AppColors.background(isDark),
