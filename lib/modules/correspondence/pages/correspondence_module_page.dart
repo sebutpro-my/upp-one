@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/services/supabase_access_profile_service.dart';
@@ -10,6 +12,7 @@ import 'correspondence_incoming_form_page.dart';
 import '../repositories/correspondence_simulated_list.dart';
 import '../repositories/correspondence_simulated_registration.dart';
 import '../models/correspondence_models.dart';
+import '../repositories/form_recovery_storage.dart';
 
 /// Development dashboard. No correspondence RPC is called from this page.
 class CorrespondenceModulePage extends StatefulWidget {
@@ -35,6 +38,69 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   CorrespondenceRuntime? _runtime;
   SimulatedCorrespondenceRegistration? _registrationStore;
   bool _incomingFormOpen = false;
+  static const subpageStorageKey = 'upp_one.correspondence.navigation.v1';
+
+  void _clearSubpage() {
+    try {
+      removeRecoveryValue(subpageStorageKey);
+    } catch (_) {
+      // Browser storage is optional.
+    }
+  }
+
+  void _saveSubpage() {
+    if (!mounted || _runtime?.isAvailable != true ||
+        !widget.identity.isValid || !widget.allowsAccess()) {
+      return;
+    }
+    try {
+      writeRecoveryValue(subpageStorageKey, jsonEncode({
+        'user': widget.identity.userId,
+        'session': widget.identity.sessionId,
+        'destination': _incomingFormOpen ? 'incomingForm' : _destination.name,
+      }));
+    } catch (_) {
+      // Browser storage is optional.
+    }
+  }
+
+  void _restoreSubpage() {
+    if (_runtime?.isAvailable != true || !widget.identity.isValid ||
+        !widget.allowsAccess()) {
+      return;
+    }
+    try {
+      final raw = readRecoveryValue(subpageStorageKey);
+      if (raw == null) {
+        return;
+      }
+      final data = jsonDecode(raw);
+      if (data is! Map<String, dynamic> ||
+          data['user'] != widget.identity.userId ||
+          data['session'] != widget.identity.sessionId) {
+        _clearSubpage();
+        return;
+      }
+      if (data['destination'] == 'incomingForm') {
+        if (_canPreviewIncoming) {
+          _incomingFormOpen = true;
+        } else {
+          _clearSubpage();
+        }
+        return;
+      }
+      for (final destination in CorrespondenceDashboardDestination.values) {
+        if (destination.name == data['destination'] &&
+            destination.allows(widget.permissions)) {
+          _destination = destination;
+          return;
+        }
+      }
+      _clearSubpage();
+    } catch (_) {
+      _clearSubpage();
+    }
+  }
 
   bool get _canPreviewIncoming => mounted &&
       _runtime?.isAvailable == true &&
@@ -47,6 +113,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   void initState() {
     super.initState();
     _initializeRuntime();
+    _restoreSubpage();
   }
 
   void _initializeRuntime() {
@@ -68,10 +135,18 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         oldWidget.permissions.length != widget.permissions.length ||
         !oldWidget.permissions.containsAll(widget.permissions) ||
         _runtime?.isAvailable != true) {
+      final identityChanged = !oldWidget.identity.matches(widget.identity);
+      final permissionsChanged =
+          oldWidget.permissions.length != widget.permissions.length ||
+          !oldWidget.permissions.containsAll(widget.permissions);
+      if (identityChanged || permissionsChanged) {
+        _clearSubpage();
+      }
       _incomingFormOpen = false;
       _destination = CorrespondenceDashboardDestination.dashboard;
       _releaseRuntime();
       _initializeRuntime();
+      _restoreSubpage();
     }
   }
 
@@ -95,7 +170,11 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         !destination.allows(widget.permissions)) {
       return;
     }
-    setState(() => _destination = destination);
+    setState(() {
+      _incomingFormOpen = false;
+      _destination = destination;
+    });
+    _saveSubpage();
   }
 
   Widget _preview(bool isDark) {
@@ -202,7 +281,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
             (widget.allowsIncomingRegistration?.call() ?? false),
         onBack: () {
           if (mounted) {
-            setState(() => _incomingFormOpen = false);
+            _open(CorrespondenceDashboardDestination.dashboard);
           }
         },
       );
@@ -278,6 +357,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
             onPressed: () {
               if (_canPreviewIncoming) {
                 setState(() => _incomingFormOpen = true);
+                _saveSubpage();
               }
             },
             icon: const Icon(Icons.mail_outline),
