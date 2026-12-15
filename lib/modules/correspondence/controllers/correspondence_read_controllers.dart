@@ -81,7 +81,7 @@ typedef CorrespondencePageRequest = CorrespondenceRequest Function(
   CorrespondenceCursor? cursor,
 );
 typedef CorrespondencePageLoader<T> = Future<CorrespondencePage<T>> Function(
-  CorrespondenceRequest request, {required AccessSessionIdentity expectedIdentity},
+  CorrespondenceRequest request, {required AccessSessionIdentity expectedIdentity}
 );
 
 /// A new search replaces older requests; pagination preserves the same filter.
@@ -134,7 +134,9 @@ class CorrespondencePagedController<T> extends ScopedCorrespondenceController {
     final request = _request;
     final cursor = _cursor;
     if (_phase != CorrespondenceReadPhase.ready || _loadingMore ||
-        request == null || cursor == null) return;
+        request == null || cursor == null) {
+      return;
+    }
     final ticket = beginRequest();
     _loadingMore = true;
     _error = null;
