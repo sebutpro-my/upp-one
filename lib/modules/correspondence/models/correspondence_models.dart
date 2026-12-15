@@ -74,19 +74,31 @@ class RpcJson {
   }
   static T choice<T extends Enum>(Object? value, List<T> values) {
     for (final item in values) {
-      if (item.name == value) return item;
+      if (rpcEnumValue(item) == value) return item;
     }
     throw const FormatException('Unsupported enum value');
   }
 }
 
 enum LetterDirection { incoming, outgoing }
-enum LetterStatus { registered, awaiting_minutes, awaiting_action, in_progress, completed, cancelled, draft, under_review, returned, awaiting_signature, signed, sent }
+enum LetterStatus { registered, awaitingMinutes, awaitingAction, inProgress, completed, cancelled, draft, underReview, returned, awaitingSignature, signed, sent }
 enum LetterPriority { normal, urgent, critical }
 enum LetterVisibility { normal, restricted }
-enum AssignmentStatus { pending, in_progress, completed, revoked }
+enum AssignmentStatus { pending, inProgress, completed, revoked }
 enum ArchiveFilter { active, archived, all }
-enum ReviewDecision { returned, awaiting_signature }
+enum ReviewDecision { returned, awaitingSignature }
+
+// Keep Dart identifiers separate from PostgreSQL wire values.
+String rpcEnumValue(Enum value) => switch (value) {
+  LetterStatus.awaitingMinutes => 'awaiting_minutes',
+  LetterStatus.awaitingAction => 'awaiting_action',
+  LetterStatus.inProgress => 'in_progress',
+  LetterStatus.underReview => 'under_review',
+  LetterStatus.awaitingSignature => 'awaiting_signature',
+  AssignmentStatus.inProgress => 'in_progress',
+  ReviewDecision.awaitingSignature => 'awaiting_signature',
+  _ => value.name,
+};
 
 class CorrespondenceRecord {
   final String id;
