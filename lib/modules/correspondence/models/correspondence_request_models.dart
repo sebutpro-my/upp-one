@@ -34,7 +34,7 @@ class CorrespondenceRequest {
       throw ArgumentError('Invalid date range');
     }
     return CorrespondenceRequest._('list_correspondence', {
-      'p_search': search, 'p_direction': direction?.name, 'p_status': status?.name,
+      'p_search': search, 'p_direction': direction?.name, 'p_status': status == null ? null : rpcEnumValue(status),
       'p_priority': priority?.name, 'p_file_reference_id': _id(fileReferenceId),
       'p_date_from': _date(dateFrom), 'p_date_to': _date(dateTo),
       'p_assigned_to_me': assignedToMe, 'p_archive_filter': archiveFilter.name,
@@ -126,7 +126,7 @@ class CorrespondenceRequest {
   factory CorrespondenceRequest.review({required String id, required int expectedVersion,
     required ReviewDecision decision, required String instruction}) =>
       CorrespondenceRequest._('review_correspondence', {..._version(id, expectedVersion),
-        'p_decision': decision.name, 'p_instruction': _required(instruction, 4000)});
+        'p_decision': rpcEnumValue(decision), 'p_instruction': _required(instruction, 4000)});
   factory CorrespondenceRequest.listAssignees() =>
       CorrespondenceRequest._('list_correspondence_assignees', {});
   factory CorrespondenceRequest.assign({required String id, required int expectedVersion,
@@ -152,13 +152,13 @@ class CorrespondenceRequest {
   factory CorrespondenceRequest.updateAssignment({required String id, required int expectedVersion,
     required String assignmentId, required int expectedAssignmentVersion,
     required AssignmentStatus status, String? resolutionNotes}) {
-    if (status != AssignmentStatus.in_progress && status != AssignmentStatus.completed) {
+    if (status != AssignmentStatus.inProgress && status != AssignmentStatus.completed) {
       throw ArgumentError('Invalid assignment transition');
     }
     if (status == AssignmentStatus.completed) _required(resolutionNotes ?? '', 4000);
     return CorrespondenceRequest._('update_correspondence_assignment', {
       ..._assignment(id, expectedVersion, assignmentId, expectedAssignmentVersion),
-      'p_status': status.name, 'p_resolution_notes': resolutionNotes,
+      'p_status': rpcEnumValue(status), 'p_resolution_notes': resolutionNotes,
     });
   }
   factory CorrespondenceRequest.complete({required String id, required int expectedVersion,
