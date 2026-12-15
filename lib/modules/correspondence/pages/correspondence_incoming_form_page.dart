@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_typography.dart';
@@ -9,13 +7,16 @@ import '../models/correspondence_request_models.dart';
 import '../controllers/correspondence_read_controllers.dart';
 import '../controllers/correspondence_mutation_controller.dart';
 import '../repositories/supabase_correspondence_repository.dart';
+import '../repositories/correspondence_simulated_registration.dart';
+import '../models/correspondence_result_models.dart';
 
-/// Local request rehearsal only. No persistence or network mutation.
+/// Local registration only. No persistent storage or network mutation.
 class CorrespondenceIncomingFormPage extends StatefulWidget {
   final bool Function() allowsAccess;
   final VoidCallback onBack;
   final CorrespondenceReadScope scope;
   final bool Function() allowsRegistration;
+  final SimulatedCorrespondenceRegistration registrationStore;
 
   const CorrespondenceIncomingFormPage({
     super.key,
@@ -23,6 +24,7 @@ class CorrespondenceIncomingFormPage extends StatefulWidget {
     required this.onBack,
     required this.scope,
     required this.allowsRegistration,
+    required this.registrationStore,
   });
 
   @override
@@ -46,6 +48,8 @@ class _CorrespondenceIncomingFormPageState
   LetterVisibility _visibility = LetterVisibility.restricted;
   bool _validated = false;
   bool _testing = false;
+  bool _saved = false;
+  bool get _locked => _testing || _saved || _mutation.needsReconciliation;
   String? _testMessage;
   late final CorrespondenceMutationController _mutation;
 
@@ -65,27 +69,11 @@ class _CorrespondenceIncomingFormPageState
         isServiceReady: () => true,
         isRecoveryRestricted: () => !scope.isCurrent,
         identityProvider: scope.currentIdentity,
-        runRpc: (name, params) async {
-          if (!scope.isCurrent || name != 'register_incoming_correspondence') {
-            throw StateError('Local rehearsal unavailable.');
-          }
-          return <String, Object?>{
-            'id': params['p_request_id'], 'version': 1,
-            'status': 'created', 'replayed': false,
-          };
-        },
+        runRpc: (name, params) => widget.registrationStore.register(
+          name, params, allowsAccess: () => scope.isCurrent,
+        ),
       ),
     );
-  }
-
-  String _requestId() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
   String? _optional(TextEditingController field) {
@@ -94,26 +82,39 @@ class _CorrespondenceIncomingFormPageState
   }
 
   Future<void> _testRequest() async {
-    if (!_canTest || _testing || !(_form.currentState?.validate() ?? false)) {
+    if (!_canTest || _testing || _saved ||
+        (!_mutation.needsReconciliation && !(_form.currentState?.validate() ?? false))) {
       return;
     }
     setState(() { _testing = true; _testMessage = null; });
     String message;
     try {
+      bool accepted;
+      if (_mutation.needsReconciliation) {
+        accepted = await _mutation.retryCreation();
+      } else {
       final request = CorrespondenceRequest.registerIncoming(
-        requestId: _requestId(), registrationNumber: _registration.text.trim(),
+        requestId: SimulatedCorrespondenceRegistration.newId(), registrationNumber: _registration.text.trim(),
         receivedDate: _receivedDate.text.trim(), subject: _subject.text.trim(),
         sender: _sender.text.trim(), recipient: _recipient.text.trim(),
         referenceNumber: _optional(_reference), letterDate: _optional(_letterDate),
         category: _optional(_category), notes: _optional(_notes),
         priority: _priority, visibility: _visibility,
       );
-      final accepted = await _mutation.submit(request);
-      message = accepted && _mutation.phase == CorrespondenceMutationPhase.succeeded
-          ? 'Ujian kontrak lulus. Tiada rekod disimpan atau dihantar.'
-          : 'Ujian tidak dapat disahkan. Tiada rekod disimpan.';
+      accepted = await _mutation.submit(request);
+      }
+      if (accepted && _mutation.phase == CorrespondenceMutationPhase.succeeded) {
+        _saved = true;
+        message = 'Pendaftaran simulasi berjaya. Status: Berdaftar. Tiada data dihantar ke Supabase.';
+      } else if (_mutation.error == CorrespondenceError.duplicate) {
+        message = 'Nombor pendaftaran telah digunakan. Masukkan nombor lain.';
+      } else if (_mutation.needsReconciliation) {
+        message = 'Keputusan belum disahkan. Cuba semula permintaan yang sama.';
+      } else {
+        message = 'Pendaftaran simulasi tidak dapat disahkan.';
+      }
     } catch (_) {
-      message = 'Permintaan tidak sah atau ujian tidak tersedia.';
+      message = 'Permintaan tidak sah atau pendaftaran tidak tersedia.';
     }
     if (!mounted) {
       return;
@@ -172,7 +173,7 @@ class _CorrespondenceIncomingFormPageState
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: controller,
-      enabled: !_testing,
+      enabled: !_locked,
       maxLines: lines,
       maxLength: max,
       decoration: InputDecoration(labelText: requiredField ? '$label *' : label,
@@ -187,7 +188,7 @@ class _CorrespondenceIncomingFormPageState
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: controller,
-      enabled: !_testing,
+      enabled: !_locked,
       decoration: InputDecoration(labelText: requiredField ? '$label *' : label,
           hintText: 'YYYY-MM-DD', border: const OutlineInputBorder()),
       validator: (value) => _validateDate(value, requiredField),
@@ -204,14 +205,16 @@ class _CorrespondenceIncomingFormPageState
   }
 
   void _reset() {
-    if (!_allowed || _testing) {
+    if (!_allowed || _testing || _mutation.needsReconciliation) {
       return;
     }
+    _mutation.resetCompleted();
     _form.currentState?.reset();
     for (final field in _fields) {
       field.clear();
     }
     setState(() {
+      _saved = false;
       _priority = LetterPriority.normal;
       _visibility = LetterVisibility.restricted;
       _validated = false;
@@ -229,13 +232,13 @@ class _CorrespondenceIncomingFormPageState
       padding: const EdgeInsets.all(20),
       children: [
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-          onPressed: widget.onBack, icon: const Icon(Icons.arrow_back),
+          onPressed: _testing ? null : widget.onBack, icon: const Icon(Icons.arrow_back),
           label: const Text('Kembali ke Surat Menyurat'),
         )),
         Text('Daftar Surat Masuk', style: AppTypography.headingLarge(isDark)),
         const SizedBox(height: 12),
-        AppCard(child: const Text('MOD SIMULASI — Pratonton borang sahaja. '
-            'Gunakan maklumat rekaan. Tiada rekod disimpan atau dihantar.')),
+        AppCard(child: const Text('MOD SIMULASI — Gunakan maklumat rekaan sahaja. '
+            'Rekod sementara dalam memori modul. Tiada data dihantar.')),
         const SizedBox(height: 16),
         AppCard(child: Form(key: _form, child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,7 +262,7 @@ class _CorrespondenceIncomingFormPageState
                 DropdownMenuItem(value: LetterPriority.urgent, child: Text('Keutamaan: Segera')),
                 DropdownMenuItem(value: LetterPriority.critical, child: Text('Keutamaan: Kritikal')),
               ],
-              onChanged: _testing ? null : (value) {
+              onChanged: _locked ? null : (value) {
                 if (value != null && _allowed) {
                   setState(() { _priority = value; _validated = false; _testMessage = null; });
                 }
@@ -271,7 +274,7 @@ class _CorrespondenceIncomingFormPageState
                 DropdownMenuItem(value: LetterVisibility.restricted, child: Text('Keterlihatan: Terhad')),
                 DropdownMenuItem(value: LetterVisibility.normal, child: Text('Keterlihatan: Biasa')),
               ],
-              onChanged: _testing ? null : (value) {
+              onChanged: _locked ? null : (value) {
                 if (value != null && _allowed) {
                   setState(() { _visibility = value; _validated = false; _testMessage = null; });
                 }
@@ -281,14 +284,14 @@ class _CorrespondenceIncomingFormPageState
             _text(_notes, 'Catatan', 4000, lines: 3),
             const Text('* Medan wajib'),
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: _testing ? null : _validate, child: const Text('Semak borang')),
-            OutlinedButton(onPressed: _testing ? null : _reset, child: const Text('Set semula')),
-            OutlinedButton(onPressed: _canTest && !_testing ? _testRequest : null,
-              child: Text(_testing ? 'Menguji...' : 'Uji permintaan simulasi')),
-            if (!_canTest) const Text('Ujian memerlukan peranan Pembantu Tadbir dan permission pendaftaran.'),
+            OutlinedButton(onPressed: _locked ? null : _validate, child: const Text('Semak borang')),
+            OutlinedButton(onPressed: _testing || _mutation.needsReconciliation ? null : _reset, child: Text(_saved ? 'Daftar surat lain' : 'Set semula')),
+            OutlinedButton(onPressed: _canTest && !_testing && !_saved ? _testRequest : null,
+              child: Text(_testing ? 'Mendaftar...' : _mutation.needsReconciliation
+                  ? 'Cuba semula permintaan sama' : 'Daftar surat (simulasi)')),
+            if (!_canTest) const Text('Pendaftaran memerlukan peranan Pembantu Tadbir dan permission pendaftaran.'),
             if (_canTest && _testMessage != null) Text(_testMessage!),
-            const OutlinedButton(onPressed: null, child: Text('Daftar surat — belum aktif')),
-            if (_validated) const Text('Semakan input lulus. Tiada rekod disimpan.'),
+            if (_validated && !_saved) const Text('Semakan input lulus.'),
           ],
         ))),
       ],
