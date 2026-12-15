@@ -118,10 +118,12 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
 
   void _initializeRuntime() {
     try {
-      _registrationStore = SimulatedCorrespondenceRegistration();
       _runtime = CorrespondenceRuntime.foundation(
         identity: widget.identity,
         allowsAccess: () => mounted && widget.allowsAccess(),
+      );
+      _registrationStore = SimulatedCorrespondenceRegistration(
+        identity: widget.identity,
       );
     } catch (_) {
       _runtime = null;
@@ -140,6 +142,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           oldWidget.permissions.length != widget.permissions.length ||
           !oldWidget.permissions.containsAll(widget.permissions);
       if (identityChanged || permissionsChanged) {
+        SimulatedCorrespondenceRegistration.clearRecovery();
         _clearSubpage();
       }
       _incomingFormOpen = false;
