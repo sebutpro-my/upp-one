@@ -8,6 +8,7 @@ import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
 import 'correspondence_incoming_form_page.dart';
 import '../repositories/correspondence_simulated_list.dart';
+import '../repositories/correspondence_simulated_registration.dart';
 import '../models/correspondence_models.dart';
 
 /// Development dashboard. No correspondence RPC is called from this page.
@@ -32,6 +33,7 @@ class CorrespondenceModulePage extends StatefulWidget {
 
 class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   CorrespondenceRuntime? _runtime;
+  SimulatedCorrespondenceRegistration? _registrationStore;
   bool _incomingFormOpen = false;
 
   bool get _canPreviewIncoming => mounted &&
@@ -49,6 +51,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
 
   void _initializeRuntime() {
     try {
+      _registrationStore = SimulatedCorrespondenceRegistration();
       _runtime = CorrespondenceRuntime.foundation(
         identity: widget.identity,
         allowsAccess: () => mounted && widget.allowsAccess(),
@@ -73,6 +76,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   }
 
   void _releaseRuntime() {
+    _registrationStore?.dispose();
+    _registrationStore = null;
     final runtime = _runtime;
     _runtime = null;
     runtime?.invalidate();
@@ -192,6 +197,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return CorrespondenceIncomingFormPage(
         allowsAccess: () => _canPreviewIncoming && _incomingFormOpen,
         scope: _runtime!.scope,
+        registrationStore: _registrationStore!,
         allowsRegistration: () => _canPreviewIncoming &&
             (widget.allowsIncomingRegistration?.call() ?? false),
         onBack: () {
@@ -262,7 +268,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         const SizedBox(height: 20),
         Text('Tindakan Pantas', style: AppTypography.headingSmall(isDark)),
         const SizedBox(height: 8),
-        const Text('Carian menggunakan data simulasi. Borang surat masuk tersedia sebagai pratonton. Penyimpanan belum diaktifkan.'),
+        const Text('Carian menggunakan data simulasi. Pendaftaran surat masuk tersedia dalam simulasi sementara. Statistik rekod baharu belum disambungkan.'),
         const SizedBox(height: 12),
         _responsiveTiles([
           if (canCreate) OutlinedButton.icon(
