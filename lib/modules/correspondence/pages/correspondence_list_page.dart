@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_typography.dart';
@@ -32,6 +34,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
   String _priority = '';
   String _status = '';
   String? _error;
+  Timer? _searchDebounce;
   CorrespondenceRequest? _prepared;
   late final CorrespondenceListController _list;
 
@@ -44,7 +47,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
       allowsAccess: () => mounted && widget.scope.isCurrent && widget.allowsAccess(),
     ));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _apply();
+      if (mounted) unawaited(_apply());
     });
   }
 
@@ -67,10 +70,14 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
   };
 
   Future<void> _apply() async {
-    if (!widget.allowsAccess() || !_list.canRead) return;
+    _searchDebounce?.cancel();
+    _searchDebounce = null;
+    if (!mounted || !widget.allowsAccess() || !_list.canRead) return;
     final search = _search.text.trim();
     if (search.runes.length > 200 ||
         search.runes.any((code) => code < 32 || (code >= 127 && code <= 159))) {
+      _list.beginRequest();
+      _list.clearState();
       setState(() {
         _prepared = null;
         _error = 'Carian mesti tidak melebihi 200 aksara dan tanpa aksara kawalan.';
@@ -108,18 +115,29 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
       _error = null;
       _prepared = null;
     });
-    _apply();
+    unawaited(_apply());
   }
 
-  void _invalidatePreview() {
+  void _scheduleSearch() {
+    _searchDebounce?.cancel();
+    if (!mounted || !widget.allowsAccess() || !_list.canRead) return;
+    // Reject pending responses immediately, before the debounce expires.
+    _list.beginRequest();
+    _list.clearState();
     setState(() {
       _prepared = null;
       _error = null;
+    });
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && widget.allowsAccess() && _list.canRead) {
+        unawaited(_apply());
+      }
     });
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _list.dispose();
     _search.dispose();
     super.dispose();
@@ -178,8 +196,8 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
                   labelText: 'Tajuk atau nombor rujukan / pendaftaran',
                   prefixIcon: Icon(Icons.search),
                 ),
-                onChanged: (_) => _invalidatePreview(),
-                onSubmitted: (_) => _apply(),
+                onChanged: (_) => _scheduleSearch(),
+                onSubmitted: (_) => unawaited(_apply()),
               ),
               const SizedBox(height: 12),
               _choice('Keutamaan', _priority, const {
@@ -190,7 +208,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
               }, (value) {
                 if (value == null || !widget.allowsAccess()) return;
                 setState(() => _priority = value);
-                _invalidatePreview();
+                unawaited(_apply());
               }),
               const SizedBox(height: 12),
               _choice('Status', _fixedCompleted ? 'completed' : _status, {
@@ -199,7 +217,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
               }, _fixedCompleted ? null : (value) {
                 if (value == null || !widget.allowsAccess()) return;
                 setState(() => _status = value);
-                _invalidatePreview();
+                unawaited(_apply());
               }),
               if (widget.destination == CorrespondenceDashboardDestination.myActions)
                 const Text('Skop tetap: tugasan aktif yang ditetapkan kepada saya.'),
@@ -209,7 +227,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
                 spacing: 12,
                 runSpacing: 8,
                 children: [
-                  OutlinedButton(onPressed: _apply, child: const Text('Terapkan penapis')),
+                  const Text('Carian dan penapis digunakan secara automatik.'),
                   TextButton(onPressed: _clear, child: const Text('Set semula')),
                 ],
               ),
@@ -230,7 +248,9 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
                     return const Text('Akses tidak tersedia.');
                   }
                   if (_prepared == null) {
-                    return const Text('Terapkan penapis untuk melihat hasil simulasi.');
+                    return _error != null
+                        ? const Text('Betulkan input carian untuk meneruskan.')
+                        : const Text('Menyediakan carian simulasi...');
                   }
                   if (_list.phase == CorrespondenceReadPhase.loading) {
                     return const Center(child: CircularProgressIndicator());
