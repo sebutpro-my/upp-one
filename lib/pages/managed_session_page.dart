@@ -502,7 +502,7 @@ void _beginAccessTermination() {
   }
 
   _accessTerminationStarted = true;
-  CorrespondenceFormRecovery.clear();
+  CorrespondenceFormRecovery.clearAll();
   SimulatedCorrespondenceRegistration.clearRecovery();
   _clearNavigation();
   _registrationDraft.clear();
@@ -522,7 +522,7 @@ void _beginAccessTermination() {
   final coordinator = _coordinator;
 
   if (_boundSessionId != null && !_identityMatches) {
-    CorrespondenceFormRecovery.clear();
+    CorrespondenceFormRecovery.clearAll();
     SimulatedCorrespondenceRegistration.clearRecovery();
     _clearNavigation();
     _registrationDraft.clear();
@@ -1181,6 +1181,7 @@ final processing = _busy ||
                 // Only a resolved permission denial may erase registered records.
                 if (!canOpenCorrespondence &&
                     _accessProfileRuntime?.controller.result.isReady == true) {
+                  CorrespondenceFormRecovery.clearAll();
                   SimulatedCorrespondenceRegistration.clearRecovery();
                   if (_correspondenceOpen &&
                       _accessProfileRuntime?.controller.result.isReady == true) {
