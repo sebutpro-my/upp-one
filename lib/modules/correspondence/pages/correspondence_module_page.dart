@@ -213,6 +213,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           key: ValueKey(_destination),
           destination: _destination,
           scope: _runtime!.scope,
+          additionalRecords: _registrationStore!.snapshot,
           allowsAccess: () => mounted &&
               _runtime?.isAvailable == true &&
               _destination.allows(widget.permissions),
@@ -224,7 +225,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     // Local fixtures only. Never use the production runtime repository here.
     SimulatedCorrespondenceDashboard? summary;
     try {
-      summary = SimulatedCorrespondenceDashboard.load();
+      summary = SimulatedCorrespondenceDashboard.load(
+        additionalRecords: _registrationStore!.snapshot(),
+      );
     } catch (_) {
       summary = null;
     }
@@ -268,7 +271,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         const SizedBox(height: 20),
         Text('Tindakan Pantas', style: AppTypography.headingSmall(isDark)),
         const SizedBox(height: 8),
-        const Text('Carian menggunakan data simulasi. Pendaftaran surat masuk tersedia dalam simulasi sementara. Statistik rekod baharu belum disambungkan.'),
+        const Text('Carian menggunakan data simulasi. Pendaftaran surat masuk tersedia dalam simulasi sementara. Statistik merangkumi rekod baharu sepanjang sesi modul.'),
         const SizedBox(height: 12),
         _responsiveTiles([
           if (canCreate) OutlinedButton.icon(
