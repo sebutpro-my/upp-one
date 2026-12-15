@@ -40,6 +40,7 @@ import 'system_admin_dashboard_page.dart';
 import '../core/models/app_navigation_item.dart';
 import '../core/services/supabase_access_profile_service.dart';
 import '../modules/correspondence/pages/correspondence_module_page.dart';
+import '../modules/correspondence/repositories/correspondence_form_recovery.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -420,6 +421,7 @@ void _beginAccessTermination() {
   }
 
   _accessTerminationStarted = true;
+  CorrespondenceFormRecovery.clear();
   _registrationDraft.clear();
   _staffOpen = false;
   _profileOpen = false;
@@ -437,6 +439,7 @@ void _beginAccessTermination() {
   final coordinator = _coordinator;
 
   if (_boundSessionId != null && !_identityMatches) {
+    CorrespondenceFormRecovery.clear();
     _registrationDraft.clear();
     _staffOpen = false;
     _profileOpen = false;
