@@ -67,7 +67,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
   };
 
   Future<void> _apply() async {
-    if (!widget.allowsAccess()) return;
+    if (!widget.allowsAccess() || !_list.canRead) return;
     final search = _search.text.trim();
     if (search.runes.length > 200 ||
         search.runes.any((code) => code < 32 || (code >= 127 && code <= 159))) {
@@ -100,7 +100,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
   }
 
   void _clear() {
-    if (!widget.allowsAccess()) return;
+    if (!widget.allowsAccess() || !_list.canRead) return;
     _search.clear();
     setState(() {
       _priority = '';
@@ -146,7 +146,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.allowsAccess()) {
+    if (!widget.allowsAccess() || !_list.canRead) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -236,13 +236,27 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (_list.phase == CorrespondenceReadPhase.failed) {
-                    return const Text('Carian simulasi gagal. Terapkan penapis semula.');
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('Carian simulasi gagal. Sila cuba semula.'),
+                        OutlinedButton(
+                          onPressed: _list.refresh,
+                          child: const Text('Cuba semula'),
+                        ),
+                      ],
+                    );
                   }
                   final items = _list.items;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text('Rekod dimuat: ${items.length} (simulasi)'),
+                      OutlinedButton.icon(
+                        onPressed: _list.loadingMore ? null : _list.refresh,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Muat semula'),
+                      ),
                       if (items.isEmpty) const Text('Tiada rekod simulasi sepadan.'),
                       for (final record in items) ...[
                         const Divider(),
@@ -251,8 +265,18 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
                         Text('${record.direction == LetterDirection.incoming ? "Surat masuk" : "Surat keluar"} · ${_statusLabels[record.status] ?? record.status.name}'),
                         Text('Keutamaan: ${switch (record.priority) { LetterPriority.normal => "Biasa", LetterPriority.urgent => "Segera", LetterPriority.critical => "Kritikal" }}'),
                       ],
-                      if (_list.hasMore)
-                        const Text('Ada halaman tambahan. Pagination UI belum diaktifkan.'),
+                      if (_list.error != null)
+                        const Text('Halaman tambahan gagal dimuatkan. Rekod sedia ada dikekalkan.'),
+                      if (_list.loadingMore)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_list.hasMore)
+                        OutlinedButton(
+                          onPressed: _list.loadMore,
+                          child: Text(_list.error == null
+                              ? 'Muat lagi' : 'Cuba muat lagi'),
+                        )
+                      else if (items.isNotEmpty)
+                        const Text('Semua rekod sepadan telah dimuatkan.'),
                     ],
                   );
                 },
