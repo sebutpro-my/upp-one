@@ -27,7 +27,7 @@ class AppNavigationItem {
 
   static const items = <AppNavigationItem>[
     AppNavigationItem(destination: AppDestination.dashboard, label: 'Dashboard', permissionCode: 'dashboard.view', available: true),
-    AppNavigationItem(destination: AppDestination.correspondence, label: 'Surat Menyurat', permissionCode: 'correspondence.view'),
+    AppNavigationItem(destination: AppDestination.correspondence, label: 'Surat Menyurat', permissionCode: 'correspondence.view', available: true),
     AppNavigationItem(destination: AppDestination.documents, label: 'Dokumen & Fail', permissionCode: 'documents.view'),
     AppNavigationItem(destination: AppDestination.tasks, label: 'Tugasan', permissionCode: 'tasks.view'),
     AppNavigationItem(destination: AppDestination.projects, label: 'Projek & Kontrak', permissionCode: 'projects.view'),
