@@ -45,19 +45,31 @@ Future<Object?> simulatedCorrespondenceListRpc(String name, JsonMap params) asyn
       'created_at': stamp, 'updated_at': stamp, 'version': 1,
     };
     final search = (params['p_search'] as String? ?? '').toLowerCase();
-    if (params['p_direction'] != null && params['p_direction'] != row['direction']) continue;
-    if (params['p_status'] != null && params['p_status'] != status) continue;
-    if (params['p_priority'] != null && params['p_priority'] != row['priority']) continue;
+    if (params['p_direction'] != null && params['p_direction'] != row['direction']) {
+      continue;
+    }
+    if (params['p_status'] != null && params['p_status'] != status) {
+      continue;
+    }
+    if (params['p_priority'] != null && params['p_priority'] != row['priority']) {
+      continue;
+    }
     // Synthetic active assignment, not a real user or permission mapping.
     if (params['p_assigned_to_me'] == true &&
-        !(isIncoming && (status == 'awaiting_action' || status == 'in_progress'))) continue;
+        !(isIncoming && (status == 'awaiting_action' || status == 'in_progress'))) {
+      continue;
+    }
     if (search.isNotEmpty && !['subject', 'registration_number', 'reference_number']
-        .any((key) => (row[key] as String).toLowerCase().contains(search))) continue;
+        .any((key) => (row[key] as String).toLowerCase().contains(search))) {
+      continue;
+    }
     final before = params['p_before_created_at'] as String?;
     if (before != null) {
       final order = stamp.compareTo(before);
       if (order > 0 || (order == 0 && (row['id'] as String)
-          .compareTo(params['p_before_id'] as String) >= 0)) continue;
+          .compareTo(params['p_before_id'] as String) >= 0)) {
+        continue;
+      }
     }
     rows.add(row);
   }
