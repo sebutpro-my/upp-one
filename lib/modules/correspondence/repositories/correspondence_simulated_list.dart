@@ -6,12 +6,13 @@ import '../models/correspondence_dashboard_navigation.dart';
 import 'supabase_correspondence_repository.dart';
 
 CorrespondenceListController createSimulatedListController(
-    CorrespondenceReadScope scope) {
+    CorrespondenceReadScope scope, {List<JsonMap> Function()? additionalRecords}) {
   final repository = SupabaseCorrespondenceRepository.withDependencies(
     isServiceReady: () => scope.isCurrent,
     isRecoveryRestricted: () => false,
     identityProvider: scope.currentIdentity,
-    runRpc: simulatedCorrespondenceListRpc,
+    runRpc: (name, params) async => _simulatedList(name, params,
+        additionalRecords: additionalRecords?.call() ?? const []),
   );
   return CorrespondenceListController(scope, repository);
 }
@@ -19,7 +20,8 @@ CorrespondenceListController createSimulatedListController(
 Future<Object?> simulatedCorrespondenceListRpc(String name, JsonMap params) async =>
     _simulatedList(name, params);
 
-JsonMap _simulatedList(String name, JsonMap params) {
+JsonMap _simulatedList(String name, JsonMap params,
+    {List<JsonMap> additionalRecords = const []}) {
   if (name != 'list_correspondence' ||
       params['p_archive_filter'] != 'active' ||
       params['p_file_reference_id'] != null ||
@@ -34,6 +36,7 @@ JsonMap _simulatedList(String name, JsonMap params) {
   const subjects = ['Pemeriksaan tapak', 'Penyelenggaraan bangunan',
     'Mesyuarat teknikal', 'Permohonan maklumat', 'Laporan kemajuan',
     'Pengesahan dokumen'];
+  final candidates = <JsonMap>[...additionalRecords];
   final rows = <JsonMap>[];
   for (var n = 36; n >= 1; n--) {
     final isIncoming = n.isEven;
@@ -49,6 +52,17 @@ JsonMap _simulatedList(String name, JsonMap params) {
       'visibility': 'restricted', 'status': status,
       'created_at': stamp, 'updated_at': stamp, 'version': 1,
     };
+    candidates.add(row);
+  }
+  candidates.sort((a, b) {
+    final order = DateTime.parse(b['created_at'] as String)
+        .compareTo(DateTime.parse(a['created_at'] as String));
+    return order != 0 ? order : (b['id'] as String).compareTo(a['id'] as String);
+  });
+  for (final row in candidates) {
+    final isIncoming = row['direction'] == 'incoming';
+    final status = row['status'];
+    final stamp = row['created_at'] as String;
     final search = (params['p_search'] as String? ?? '').toLowerCase();
     if (params['p_direction'] != null && params['p_direction'] != row['direction']) {
       continue;
@@ -65,12 +79,12 @@ JsonMap _simulatedList(String name, JsonMap params) {
       continue;
     }
     if (search.isNotEmpty && !['subject', 'registration_number', 'reference_number']
-        .any((key) => (row[key] as String).toLowerCase().contains(search))) {
+        .any((key) => (row[key] as String? ?? '').toLowerCase().contains(search))) {
       continue;
     }
     final before = params['p_before_created_at'] as String?;
     if (before != null) {
-      final order = stamp.compareTo(before);
+      final order = DateTime.parse(stamp).compareTo(DateTime.parse(before));
       if (order > 0 || (order == 0 && (row['id'] as String)
           .compareTo(params['p_before_id'] as String) >= 0)) {
         continue;
@@ -96,7 +110,8 @@ class SimulatedCorrespondenceDashboard {
 
   SimulatedCorrespondenceDashboard._(this.counts, this.recent);
 
-  factory SimulatedCorrespondenceDashboard.load() {
+  factory SimulatedCorrespondenceDashboard.load(
+      {List<JsonMap> additionalRecords = const []}) {
     CorrespondencePage<CorrespondenceRecord> read(CorrespondenceRequest request,
         {CorrespondenceCursor? cursor}) {
       final params = <String, Object?>{
@@ -105,7 +120,8 @@ class SimulatedCorrespondenceDashboard {
         'p_before_id': cursor?.id,
       };
       return CorrespondencePage<CorrespondenceRecord>.fromJson(
-        _simulatedList('list_correspondence', params),
+        _simulatedList('list_correspondence', params,
+            additionalRecords: additionalRecords),
         CorrespondenceRecord.fromJson,
       );
     }
