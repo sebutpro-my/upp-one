@@ -9,6 +9,7 @@ import '../runtime/correspondence_runtime.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
 import 'correspondence_incoming_form_page.dart';
+import 'correspondence_outgoing_form_page.dart';
 import '../repositories/correspondence_simulated_list.dart';
 import '../repositories/correspondence_simulated_registration.dart';
 import '../models/correspondence_models.dart';
@@ -38,6 +39,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   CorrespondenceRuntime? _runtime;
   SimulatedCorrespondenceRegistration? _registrationStore;
   bool _incomingFormOpen = false;
+  bool _outgoingFormOpen = false;
   static const subpageStorageKey = 'upp_one.correspondence.navigation.v1';
 
   void _clearSubpage() {
@@ -57,7 +59,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       writeRecoveryValue(subpageStorageKey, jsonEncode({
         'user': widget.identity.userId,
         'session': widget.identity.sessionId,
-        'destination': _incomingFormOpen ? 'incomingForm' : _destination.name,
+        'destination': _incomingFormOpen ? 'incomingForm' :
+            _outgoingFormOpen ? 'outgoingForm' : _destination.name,
       }));
     } catch (_) {
       // Browser storage is optional.
@@ -89,6 +92,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         }
         return;
       }
+      if (data['destination'] == 'outgoingForm') {
+        if (_canPreviewOutgoing) {
+          _outgoingFormOpen = true;
+        } else {
+          _clearSubpage();
+        }
+        return;
+      }
       for (final destination in CorrespondenceDashboardDestination.values) {
         if (destination.name == data['destination'] &&
             destination.allows(widget.permissions)) {
@@ -106,6 +117,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _runtime?.isAvailable == true &&
       widget.permissions.contains('correspondence.view') &&
       widget.permissions.contains('correspondence.create');
+  bool get _canPreviewOutgoing => _canPreviewIncoming;
   CorrespondenceDashboardDestination _destination =
       CorrespondenceDashboardDestination.dashboard;
 
@@ -146,6 +158,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         _clearSubpage();
       }
       _incomingFormOpen = false;
+      _outgoingFormOpen = false;
       _destination = CorrespondenceDashboardDestination.dashboard;
       _releaseRuntime();
       _initializeRuntime();
@@ -175,6 +188,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     }
     setState(() {
       _incomingFormOpen = false;
+      _outgoingFormOpen = false;
       _destination = destination;
     });
     _saveSubpage();
@@ -272,6 +286,16 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         !_destination.allows(widget.permissions)) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
     }
+    if (_outgoingFormOpen) {
+      if (!_canPreviewOutgoing) {
+        return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
+      }
+      return CorrespondenceOutgoingFormPage(
+        allowsAccess: () => _canPreviewOutgoing && _outgoingFormOpen,
+        scope: _runtime!.scope,
+        onBack: () => _open(CorrespondenceDashboardDestination.dashboard),
+      );
+    }
     if (_incomingFormOpen) {
       if (!_canPreviewIncoming) {
         return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
@@ -359,7 +383,10 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           if (canCreate) OutlinedButton.icon(
             onPressed: () {
               if (_canPreviewIncoming) {
-                setState(() => _incomingFormOpen = true);
+                setState(() {
+                  _incomingFormOpen = true;
+                  _outgoingFormOpen = false;
+                });
                 _saveSubpage();
               }
             },
@@ -369,7 +396,20 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
               child: Text('Daftar Surat Masuk'),
             ),
           ),
-          if (canCreate) _action('Daftar Surat Keluar', Icons.send),
+          if (canCreate) OutlinedButton.icon(
+            onPressed: _canPreviewOutgoing ? () {
+              setState(() {
+                _incomingFormOpen = false;
+                _outgoingFormOpen = true;
+              });
+              _saveSubpage();
+            } : null,
+            icon: const Icon(Icons.send),
+            label: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Daftar Surat Keluar'),
+            ),
+          ),
           _action('Carian Surat', Icons.search, destination: CorrespondenceDashboardDestination.search),
           _action('Pengurusan Fail', Icons.folder_open, destination: CorrespondenceDashboardDestination.files),
           if (canCreate) _action('Daftar Fail', Icons.create_new_folder),
