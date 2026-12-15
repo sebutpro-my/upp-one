@@ -60,12 +60,22 @@ class SupabaseCorrespondenceRepository implements CorrespondenceRepository {
     required AccessSessionIdentity? Function() identityProvider,
     required CorrespondenceRpcRunner runRpc,
     Duration timeout = requestTimeout,
-  }) : _isServiceReady = isServiceReady,
-       _isRecoveryRestricted = isRecoveryRestricted,
-       _identityProvider = identityProvider,
-       _runRpc = runRpc,
-       _timeout = timeout {
-    if (timeout <= Duration.zero) {
+  }) : this._(
+          isServiceReady,
+          isRecoveryRestricted,
+          identityProvider,
+          runRpc,
+          timeout,
+        );
+
+  SupabaseCorrespondenceRepository._(
+    this._isServiceReady,
+    this._isRecoveryRestricted,
+    this._identityProvider,
+    this._runRpc,
+    this._timeout,
+  ) {
+    if (_timeout <= Duration.zero) {
       throw ArgumentError('Invalid RPC timeout');
     }
   }
