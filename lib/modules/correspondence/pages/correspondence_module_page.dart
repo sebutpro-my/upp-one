@@ -6,6 +6,7 @@ import '../../../widgets/app_card.dart';
 import '../runtime/correspondence_runtime.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
+import 'correspondence_incoming_form_page.dart';
 import '../repositories/correspondence_simulated_list.dart';
 import '../models/correspondence_models.dart';
 
@@ -29,6 +30,12 @@ class CorrespondenceModulePage extends StatefulWidget {
 
 class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   CorrespondenceRuntime? _runtime;
+  bool _incomingFormOpen = false;
+
+  bool get _canPreviewIncoming => mounted &&
+      _runtime?.isAvailable == true &&
+      widget.permissions.contains('correspondence.view') &&
+      widget.permissions.contains('correspondence.create');
   CorrespondenceDashboardDestination _destination =
       CorrespondenceDashboardDestination.dashboard;
 
@@ -56,6 +63,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         oldWidget.permissions.length != widget.permissions.length ||
         !oldWidget.permissions.containsAll(widget.permissions) ||
         _runtime?.isAvailable != true) {
+      _incomingFormOpen = false;
       _destination = CorrespondenceDashboardDestination.dashboard;
       _releaseRuntime();
       _initializeRuntime();
@@ -175,6 +183,19 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         !_destination.allows(widget.permissions)) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
     }
+    if (_incomingFormOpen) {
+      if (!_canPreviewIncoming) {
+        return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
+      }
+      return CorrespondenceIncomingFormPage(
+        allowsAccess: () => _canPreviewIncoming && _incomingFormOpen,
+        onBack: () {
+          if (mounted) {
+            setState(() => _incomingFormOpen = false);
+          }
+        },
+      );
+    }
     if (_destination != CorrespondenceDashboardDestination.dashboard) {
       if (_destination != CorrespondenceDashboardDestination.files) {
         return CorrespondenceListPage(
@@ -236,10 +257,21 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         const SizedBox(height: 20),
         Text('Tindakan Pantas', style: AppTypography.headingSmall(isDark)),
         const SizedBox(height: 8),
-        const Text('Carian menggunakan data simulasi. Pengurusan fail masih pratonton. Pendaftaran belum diaktifkan.'),
+        const Text('Carian menggunakan data simulasi. Borang surat masuk tersedia sebagai pratonton. Penyimpanan belum diaktifkan.'),
         const SizedBox(height: 12),
         _responsiveTiles([
-          if (canCreate) _action('Daftar Surat Masuk', Icons.mail_outline),
+          if (canCreate) OutlinedButton.icon(
+            onPressed: () {
+              if (_canPreviewIncoming) {
+                setState(() => _incomingFormOpen = true);
+              }
+            },
+            icon: const Icon(Icons.mail_outline),
+            label: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Daftar Surat Masuk'),
+            ),
+          ),
           if (canCreate) _action('Daftar Surat Keluar', Icons.send),
           _action('Carian Surat', Icons.search, destination: CorrespondenceDashboardDestination.search),
           _action('Pengurusan Fail', Icons.folder_open, destination: CorrespondenceDashboardDestination.files),
