@@ -43,6 +43,7 @@ import '../core/services/supabase_access_profile_service.dart';
 import '../modules/correspondence/pages/correspondence_module_page.dart';
 import '../modules/correspondence/repositories/correspondence_form_recovery.dart';
 import '../modules/correspondence/repositories/form_recovery_storage.dart';
+import '../modules/correspondence/repositories/correspondence_simulated_registration.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -502,6 +503,7 @@ void _beginAccessTermination() {
 
   _accessTerminationStarted = true;
   CorrespondenceFormRecovery.clear();
+  SimulatedCorrespondenceRegistration.clearRecovery();
   _clearNavigation();
   _registrationDraft.clear();
   _staffOpen = false;
@@ -521,6 +523,7 @@ void _beginAccessTermination() {
 
   if (_boundSessionId != null && !_identityMatches) {
     CorrespondenceFormRecovery.clear();
+    SimulatedCorrespondenceRegistration.clearRecovery();
     _clearNavigation();
     _registrationDraft.clear();
     _staffOpen = false;
@@ -1175,6 +1178,7 @@ final processing = _busy ||
                     item.destination == AppDestination.correspondence &&
                     item.available);
                 if (!canOpenCorrespondence) {
+                  SimulatedCorrespondenceRegistration.clearRecovery();
                   if (_correspondenceOpen &&
                       _accessProfileRuntime?.controller.result.isReady == true) {
                     _clearNavigation();
