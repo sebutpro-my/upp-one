@@ -98,13 +98,15 @@ class SimulatedCorrespondenceRegistration {
     // One storage write for the record and replay metadata. A failed write
     // must not report a successful registration.
     try {
-      if (identity.isValid && writeRecoveryValue(storageKey, jsonEncode({
+      final encoded = jsonEncode({
         'user': identity.userId,
         'session': identity.sessionId,
         'records': {..._records, registration: row},
         'requests': {..._requests, requestId: id},
         'payloads': {..._payloads, requestId: payload},
-      }))) {
+      });
+      if (identity.isValid && writeRecoveryValue(storageKey, encoded) &&
+          readRecoveryValue(storageKey) == encoded) {
         return;
       }
     } catch (_) {
@@ -166,6 +168,8 @@ class SimulatedCorrespondenceRegistration {
       'subject': '[SIMULASI] ${data['subject']}',
       'created_at': stamp, 'updated_at': stamp, 'version': 1,
     });
+    // Validate with the same parser used by dashboard, list and recovery.
+    CorrespondenceRecord.fromJson(row);
     _persist(registration, row, requestId, id, payload);
     _records[registration] = row;
     _requests[requestId] = id;
