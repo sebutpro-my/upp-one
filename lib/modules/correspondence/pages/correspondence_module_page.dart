@@ -4,6 +4,7 @@ import '../../../core/services/supabase_access_profile_service.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
 import '../runtime/correspondence_runtime.dart';
+import '../models/correspondence_dashboard_navigation.dart';
 
 /// Development dashboard. No correspondence RPC is called from this page.
 class CorrespondenceModulePage extends StatefulWidget {
@@ -25,6 +26,8 @@ class CorrespondenceModulePage extends StatefulWidget {
 
 class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   CorrespondenceRuntime? _runtime;
+  CorrespondenceDashboardDestination _destination =
+      CorrespondenceDashboardDestination.dashboard;
 
   @override
   void initState() {
@@ -50,6 +53,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         oldWidget.permissions.length != widget.permissions.length ||
         !oldWidget.permissions.containsAll(widget.permissions) ||
         _runtime?.isAvailable != true) {
+      _destination = CorrespondenceDashboardDestination.dashboard;
       _releaseRuntime();
       _initializeRuntime();
     }
@@ -68,7 +72,47 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     super.dispose();
   }
 
-  Widget _metric(String label, IconData icon, bool isDark) {
+  void _open(CorrespondenceDashboardDestination destination) {
+    if (!mounted || _runtime?.isAvailable != true ||
+        !destination.allows(widget.permissions)) {
+      return;
+    }
+    setState(() => _destination = destination);
+  }
+
+  Widget _preview(bool isDark) {
+    return ListView(
+      key: ValueKey('correspondence_preview_${_destination.name}'),
+      padding: const EdgeInsets.all(20),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _open(CorrespondenceDashboardDestination.dashboard),
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('Kembali ke Surat Menyurat'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(_destination.label, style: AppTypography.headingLarge(isDark)),
+        const SizedBox(height: 16),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Pratonton halaman', style: AppTypography.headingSmall(isDark)),
+              const SizedBox(height: 8),
+              const Text('Navigasi tersedia. Paparan data dan operasi surat '
+                  'belum diaktifkan dalam build ini.'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _metric(String label, IconData icon, bool isDark,
+      CorrespondenceDashboardDestination destination) {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,14 +123,19 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           const SizedBox(height: 4),
           Text('—', style: AppTypography.headingLarge(isDark)),
           const Text('Data belum tersedia'),
+          TextButton(
+            onPressed: () => _open(destination),
+            child: const Text('Buka halaman'),
+          ),
         ],
       ),
     );
   }
 
-  Widget _action(String label, IconData icon) {
+  Widget _action(String label, IconData icon,
+      {CorrespondenceDashboardDestination? destination}) {
     return OutlinedButton.icon(
-      onPressed: null,
+      onPressed: destination == null ? null : () => _open(destination),
       icon: Icon(icon),
       label: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -119,10 +168,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    if (_runtime?.isAvailable != true) {
+    if (_runtime?.isAvailable != true ||
+        !_destination.allows(widget.permissions)) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
     }
-    // Permission snapshot is for presentation only. No actions are enabled.
+    if (_destination != CorrespondenceDashboardDestination.dashboard) {
+      return _preview(isDark);
+    }
+    // Permission snapshot controls presentation only. No RPC is enabled.
     final canCreate = widget.permissions.contains('correspondence.create');
     return ListView(
       key: const Key('correspondence_module_page'),
@@ -147,21 +200,21 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         ),
         const SizedBox(height: 20),
         _responsiveTiles([
-          _metric('Surat Masuk', Icons.inbox, isDark),
-          _metric('Surat Keluar', Icons.send, isDark),
-          _metric('Menunggu Tindakan', Icons.assignment, isDark),
-          _metric('Selesai', Icons.check_circle_outline, isDark),
+          _metric('Surat Masuk', Icons.inbox, isDark, CorrespondenceDashboardDestination.incoming),
+          _metric('Surat Keluar', Icons.send, isDark, CorrespondenceDashboardDestination.outgoing),
+          _metric('Tindakan Saya', Icons.assignment, isDark, CorrespondenceDashboardDestination.myActions),
+          _metric('Selesai', Icons.check_circle_outline, isDark, CorrespondenceDashboardDestination.completed),
         ]),
         const SizedBox(height: 20),
         Text('Tindakan Pantas', style: AppTypography.headingSmall(isDark)),
         const SizedBox(height: 8),
-        const Text('Fungsi berikut belum diaktifkan.'),
+        const Text('Carian dan fail tersedia sebagai pratonton. Pendaftaran belum diaktifkan.'),
         const SizedBox(height: 12),
         _responsiveTiles([
           if (canCreate) _action('Daftar Surat Masuk', Icons.mail_outline),
           if (canCreate) _action('Daftar Surat Keluar', Icons.send),
-          _action('Carian Surat', Icons.search),
-          _action('Pengurusan Fail', Icons.folder_open),
+          _action('Carian Surat', Icons.search, destination: CorrespondenceDashboardDestination.search),
+          _action('Pengurusan Fail', Icons.folder_open, destination: CorrespondenceDashboardDestination.files),
           if (canCreate) _action('Daftar Fail', Icons.create_new_folder),
         ]),
         const SizedBox(height: 20),
