@@ -73,6 +73,13 @@ class SimulatedCorrespondenceRegistration {
       'status': 'created', 'replayed': false};
   }
 
+  List<JsonMap> snapshot() {
+    if (_disposed) {
+      throw StateError('Simulation disposed');
+    }
+    return List<JsonMap>.unmodifiable(_records.values);
+  }
+
   void dispose() {
     _disposed = true;
     _records.clear();
