@@ -1167,6 +1167,7 @@ final processing = _busy ||
                           key: ValueKey('correspondence-${identity.userId}-${identity.sessionId}-${permissions.join(",")}'),
                           identity: identity,
                           allowsAccess: allowsCorrespondence,
+                          permissions: Set<String>.unmodifiable(permissions),
                         );
                 } else if (selected == AppDestination.profile) {
                   content = MyProfilePage(
