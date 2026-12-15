@@ -1177,7 +1177,10 @@ final processing = _busy ||
                 final canOpenCorrespondence = items.any((item) =>
                     item.destination == AppDestination.correspondence &&
                     item.available);
-                if (!canOpenCorrespondence) {
+                // Navigation items are empty while the access profile is loading.
+                // Only a resolved permission denial may erase registered records.
+                if (!canOpenCorrespondence &&
+                    _accessProfileRuntime?.controller.result.isReady == true) {
                   SimulatedCorrespondenceRegistration.clearRecovery();
                   if (_correspondenceOpen &&
                       _accessProfileRuntime?.controller.result.isReady == true) {
