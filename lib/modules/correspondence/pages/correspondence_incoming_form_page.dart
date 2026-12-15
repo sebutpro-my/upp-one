@@ -9,8 +9,9 @@ import '../controllers/correspondence_mutation_controller.dart';
 import '../repositories/supabase_correspondence_repository.dart';
 import '../repositories/correspondence_simulated_registration.dart';
 import '../models/correspondence_result_models.dart';
+import '../repositories/correspondence_form_recovery.dart';
 
-/// Local registration only. No persistent storage or network mutation.
+/// Local registration only. Temporary browser recovery for simulated input.
 class CorrespondenceIncomingFormPage extends StatefulWidget {
   final bool Function() allowsAccess;
   final VoidCallback onBack;
@@ -49,6 +50,8 @@ class _CorrespondenceIncomingFormPageState
   bool _validated = false;
   bool _testing = false;
   bool _saved = false;
+  bool _restored = false;
+  bool? _recoveryAvailable;
   bool get _locked => _testing || _saved || _mutation.needsReconciliation;
   String? _testMessage;
   late final CorrespondenceMutationController _mutation;
@@ -73,6 +76,36 @@ class _CorrespondenceIncomingFormPageState
           name, params, allowsAccess: () => scope.isCurrent,
         ),
       ),
+    );
+    if (widget.scope.isCurrent && _allowed) {
+      final data = CorrespondenceFormRecovery.read(widget.scope.identity);
+      if (data != null) {
+        final fields = data['fields'] as List;
+        for (var i = 0; i < _fields.length; i++) {
+          _fields[i].text = fields[i] as String;
+        }
+        _priority = LetterPriority.values.byName(data['priority'] as String);
+        _visibility = LetterVisibility.values.byName(data['visibility'] as String);
+        _restored = true;
+        _recoveryAvailable = true;
+      }
+    }
+  }
+
+  void _persistInput() {
+    if (!_allowed || !widget.scope.isCurrent || _locked) {
+      return;
+    }
+    final fields = _fields.map((field) => field.text).toList();
+    if (fields.every((value) => value.isEmpty) &&
+        _priority == LetterPriority.normal &&
+        _visibility == LetterVisibility.restricted) {
+      CorrespondenceFormRecovery.clear();
+      _recoveryAvailable = null;
+      return;
+    }
+    _recoveryAvailable = CorrespondenceFormRecovery.save(
+      widget.scope.identity, fields, _priority.name, _visibility.name,
     );
   }
 
@@ -105,6 +138,9 @@ class _CorrespondenceIncomingFormPageState
       }
       if (accepted && _mutation.phase == CorrespondenceMutationPhase.succeeded) {
         _saved = true;
+        if (_canTest) {
+          CorrespondenceFormRecovery.clear();
+        }
         message = 'Pendaftaran simulasi berjaya. Status: Berdaftar. Tiada data dihantar ke Supabase.';
       } else if (_mutation.error == CorrespondenceError.duplicate) {
         message = 'Nombor pendaftaran telah digunakan. Masukkan nombor lain.';
@@ -139,8 +175,12 @@ class _CorrespondenceIncomingFormPageState
   }
 
   void _changed() {
-    if (mounted && (_validated || _testMessage != null)) {
-      setState(() { _validated = false; _testMessage = null; });
+    if (_allowed && widget.scope.isCurrent && !_locked) {
+      setState(() {
+        _validated = false;
+        _testMessage = null;
+        _persistInput();
+      });
     }
   }
 
@@ -189,6 +229,7 @@ class _CorrespondenceIncomingFormPageState
     child: TextFormField(
       controller: controller,
       enabled: !_locked,
+      maxLength: 10,
       decoration: InputDecoration(labelText: requiredField ? '$label *' : label,
           hintText: 'YYYY-MM-DD', border: const OutlineInputBorder()),
       validator: (value) => _validateDate(value, requiredField),
@@ -215,11 +256,14 @@ class _CorrespondenceIncomingFormPageState
     }
     setState(() {
       _saved = false;
+      _restored = false;
+      _recoveryAvailable = null;
       _priority = LetterPriority.normal;
       _visibility = LetterVisibility.restricted;
       _validated = false;
       _testMessage = null;
     });
+    CorrespondenceFormRecovery.clear();
   }
 
   @override
@@ -240,6 +284,12 @@ class _CorrespondenceIncomingFormPageState
         AppCard(child: const Text('MOD SIMULASI — Gunakan maklumat rekaan sahaja. '
             'Rekod sementara dalam memori modul. Tiada data dihantar.')),
         const SizedBox(height: 16),
+        if (!_saved && _recoveryAvailable != null)
+          AppCard(child: Text(_recoveryAvailable == false
+              ? 'Penyimpanan input sementara tidak tersedia pada pelayar ini.'
+              : _restored
+                  ? 'Input simulasi dipulihkan. Sila semak sebelum mendaftar.'
+                  : 'Input simulasi disimpan sementara dalam tab ini (30 minit).')),
         AppCard(child: Form(key: _form, child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -264,7 +314,7 @@ class _CorrespondenceIncomingFormPageState
               ],
               onChanged: _locked ? null : (value) {
                 if (value != null && _allowed) {
-                  setState(() { _priority = value; _validated = false; _testMessage = null; });
+                  setState(() { _priority = value; _validated = false; _testMessage = null; _persistInput(); });
                 }
               },
             ),
@@ -276,7 +326,7 @@ class _CorrespondenceIncomingFormPageState
               ],
               onChanged: _locked ? null : (value) {
                 if (value != null && _allowed) {
-                  setState(() { _visibility = value; _validated = false; _testMessage = null; });
+                  setState(() { _visibility = value; _validated = false; _testMessage = null; _persistInput(); });
                 }
               },
             ),
