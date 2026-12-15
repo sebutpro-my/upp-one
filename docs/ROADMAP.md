@@ -2,7 +2,7 @@ UPP ONE — MASTER ROADMAP V2.0
 MAKLUMAT DOKUMEN
 Nama sistem: UPP ONE
 Versi roadmap: 2.0
-Tarikh kemas kini checkpoint: 14 Disember 2026
+Tarikh kemas kini checkpoint: 15 Disember 2026
 Tarikh kelulusan skop: 30 November 2026
 Status: Dalam pembangunan
 Pemilik projek: Unit Pembangunan dan Penyelenggaraan
@@ -10,8 +10,7 @@ Jabatan: Jabatan Agama Islam Negeri Johor
 Sasaran kos pembangunan awal: RM0
 Slogan:
 Satu Sistem. Satu Pusat Data. Satu Pengurusan.
----
-1. KETETAPAN PINDAAN V2.0
+KETETAPAN PINDAAN V2.0
 Master Roadmap V2.0 menggantikan ketetapan
 skop dalam roadmap versi terdahulu.
 UPP ONE merupakan sistem pengurusan
@@ -26,7 +25,7 @@ prasyarat kepada penyiapan UPP ONE.
 Tiada perubahan kepada komponen aplikasi
 yang telah dibangunkan dan disahkan lulus.
 ---
-2. OBJEKTIF SISTEM
+OBJEKTIF SISTEM
 Memusatkan pengurusan pentadbiran UPP.
 Mendigitalkan rekod surat-menyurat.
 Memudahkan pengurusan dokumen dan fail.
@@ -40,7 +39,7 @@ Mengurangkan pengulangan kemasukan data.
 Meningkatkan kebolehkesanan rekod.
 Menyediakan kawalan akses mengikut peranan.
 ---
-3. SKOP PENGGUNA
+SKOP PENGGUNA
 Pengguna awal terdiri daripada 16 kakitangan
 UPP yang diberi kebenaran.
 Jawatan	Bilangan
@@ -60,7 +59,7 @@ Akaun pihak sekolah, PPID dan Bahagian
 Pendidikan Islam tidak termasuk dalam
 skop pembangunan semasa.
 ---
-4. TEKNOLOGI PEMBANGUNAN
+TEKNOLOGI PEMBANGUNAN
 Flutter Web.
 Progressive Web App (PWA).
 GitHub Repository.
@@ -77,7 +76,7 @@ yang dibenarkan.
 Penggunaan infrastruktur sebenar kerajaan
 tertakluk kepada kelulusan dan semakan ICT.
 ---
-5. MASTER ROADMAP V2.0
+MASTER ROADMAP V2.0
 Fasa	Skop	Status
 0	Perancangan dan seni bina	Selesai
 1	Asas sistem, akaun dan dashboard	Dalam pembangunan
@@ -107,7 +106,6 @@ Status: SELESAI
 [x] 0.11 Konfigurasi deployment
 Skop Fasa 0 tertakluk kepada pindaan
 Master Roadmap V2.0.
----
 FASA 1 — ASAS SISTEM DAN DASHBOARD
 Status: DALAM PEMBANGUNAN
 1.1 Identiti visual dan PWA
@@ -214,7 +212,6 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 11 Disember 2026.
 [x] 1.6C Pengemaskinian profil sendiri secara terkawal
 [x] 1.6D Ujian regresi dan penutupan
 Rujukan: MODULE_1_6_CLOSURE.md.
-
 1.7 Navigasi utama
 Status: SELESAI DALAM SKOP PEMBANGUNAN — 12 Disember 2026.
 [x] 1.7A Seni bina dan pemetaan permission
@@ -225,7 +222,6 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 12 Disember 2026.
 [x] 1.7F Identiti pengguna
 [x] 1.7G Ujian regresi dan penutupan dokumentasi (disahkan pemilik projek)
 Rujukan: MODULE_1_7_CLOSURE.md.
-
 1.8 Dashboard Ketua Unit
 Status: SELESAI DALAM SKOP PEMBANGUNAN — 12 Disember 2026.
 [x] 1.8A Seni bina dan kontrak data
@@ -233,42 +229,36 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 12 Disember 2026.
 [x] 1.8C Integrasi peranan dan pengujian langsung
 [x] 1.8D Regresi akhir (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_8_CLOSURE.md.
-
 1.9 Dashboard kakitangan teknikal
 Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.9A Paparan dashboard dan pemetaan permission
 [x] 1.9B Integrasi mengikut peranan
 [x] 1.9C Pengujian fungsi dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_9_CLOSURE.md.
-
 1.10 Dashboard Pembantu Tadbir
 Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.10A Paparan dashboard dan pemetaan permission
 [x] 1.10B Integrasi mengikut peranan
 [x] 1.10C Pengujian fungsi, pemulihan peranan dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_10_CLOSURE.md.
-
 1.11 Dashboard Penghantar Surat
 Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.11A Paparan dashboard dan pemetaan permission
 [x] 1.11B Integrasi mengikut peranan
 [x] 1.11C Pengujian fungsi, pemulihan peranan dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_11_CLOSURE.md.
-
 1.12 Dashboard Pembantu Kewangan
 Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.12A Paparan dashboard dan pemetaan permission, termasuk asas Inden dan EFT
 [x] 1.12B Integrasi mengikut peranan
 [x] 1.12C Pengujian fungsi, pemulihan peranan dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_12_CLOSURE.md.
-
 1.13 Dashboard Pentadbir Sistem
 Status: SELESAI DALAM SKOP PEMBANGUNAN — 13 Disember 2026.
 [x] 1.13A Paparan dashboard dan pemetaan permission
 [x] 1.13B Integrasi mengikut peranan
 [x] 1.13C Pengujian fungsi dan regresi (penutupan dokumentasi tertakluk kepada commit)
 Rujukan: MODULE_1_13_CLOSURE.md.
-
 1.14 Pusat notifikasi
 Status: SELESAI DALAM SKOP PEMBANGUNAN — 14 Disember 2026 (penutupan dokumentasi tertakluk kepada commit).
 [x] 1.14A Seni bina dan polisi keselamatan
@@ -280,9 +270,8 @@ Status: SELESAI DALAM SKOP PEMBANGUNAN — 14 Disember 2026 (penutupan dokumenta
 [x] 1.14G-1 Pengarkiban dua migration (workflow dilaporkan hijau)
 [x] 1.14G-2/G-3 Dokumentasi penutupan dan kemas kini roadmap (tertakluk kepada commit)
 Rujukan: MODULE_1_14_CLOSURE.md.
-    Termasuk paparan notifikasi dalam aplikasi bagi status penghantaran surat kepada penerima yang dibenarkan; pencetus sebenar di Fasa 2.
-    Termasuk notifikasi Inden Kerja dan EFT tersedia kepada PIC projek; pencetus sebenar di Fasa 6.
-
+Termasuk paparan notifikasi dalam aplikasi bagi status penghantaran surat kepada penerima yang dibenarkan; pencetus sebenar di Fasa 2.
+Termasuk notifikasi Inden Kerja dan EFT tersedia kepada PIC projek; pencetus sebenar di Fasa 6.
 1.15 hingga 1.18
 [x] 1.15 Tetapan aplikasi — penutupan teknikal
 [x] 1.15A–1.15D Pelaksanaan (workflow hijau)
@@ -294,9 +283,11 @@ Rujukan: MODULE_1_15_CLOSURE.md.
 [x] 1.16E Regresi responsif dan keselamatan
 [x] 1.16F Dokumentasi penutupan dan kemas kini roadmap (tertakluk kepada commit roadmap)
 Rujukan: MODULE_1_16_CLOSURE.md.
-[ ] 1.17 Pengoptimuman PWA — MODUL SETERUSNYA
-[ ] 1.18 Ujian regresi Fasa 1
----
+[x] 1.17 Pengoptimuman PWA — selesai dalam skop pembangunan
+[x] 1.17A–1.17F Konfigurasi, pemasangan, cache, kemas kini, connectivity, prestasi dan regresi kritikal
+[x] 1.17G Dokumentasi penutupan dan kemas kini roadmap (tertakluk kepada commit roadmap)
+Rujukan: MODULE_1_17_CLOSURE.md.
+[ ] 1.18 Ujian regresi Fasa 1 — MODUL SETERUSNYA
 FASA 2 — PENGURUSAN SURAT-MENYURAT
 Status: BELUM MULA
 [ ] 2.1 Pangkalan data surat
@@ -307,12 +298,12 @@ Status: BELUM MULA
 [ ] 2.6 Pengesahan bacaan surat
 [ ] 2.7 Pemantauan tindakan surat
 [ ] 2.8 Pendaftaran surat keluar
-    Rekod pegawai penyedia surat dan PIC bertanggungjawab secara berasingan; kedua-duanya boleh merupakan orang yang sama.
+Rekod pegawai penyedia surat dan PIC bertanggungjawab secara berasingan; kedua-duanya boleh merupakan orang yang sama.
 [ ] 2.9 Semakan dan rekod tandatangan
 [ ] 2.10 Rekod penghantaran surat
-    Rekod penghantar ditugaskan, status, tarikh/masa, penerima, bukti penerimaan jika berkenaan, catatan dan sebab kegagalan/kelewatan.
-    Selepas pengesahan status berjaya, gagal, tertangguh atau penghantaran semula berjaya disimpan, backend menjana notifikasi dalam aplikasi kepada Pembantu Tadbir yang berkenaan, penyedia surat dan PIC yang dibenarkan. Tiada notifikasi untuk status menunggu atau dalam penghantaran.
-    Hadkan akses kepada rekod ditugaskan dan medan penghantaran yang dibenarkan. Penerima ditentukan oleh backend, bukan pilihan bebas penghantar. Nyahpendua penerima dan cegah notifikasi berganda bagi peristiwa yang sama; semak akses ketika membuka butiran dan bukti. Push notification ditangguhkan. Keperluan ini dipersetujui pemilik projek pada Modul 1.11.
+Rekod penghantar ditugaskan, status, tarikh/masa, penerima, bukti penerimaan jika berkenaan, catatan dan sebab kegagalan/kelewatan.
+Selepas pengesahan status berjaya, gagal, tertangguh atau penghantaran semula berjaya disimpan, backend menjana notifikasi dalam aplikasi kepada Pembantu Tadbir yang berkenaan, penyedia surat dan PIC yang dibenarkan. Tiada notifikasi untuk status menunggu atau dalam penghantaran.
+Hadkan akses kepada rekod ditugaskan dan medan penghantaran yang dibenarkan. Penerima ditentukan oleh backend, bukan pilihan bebas penghantar. Nyahpendua penerima dan cegah notifikasi berganda bagi peristiwa yang sama; semak akses ketika membuka butiran dan bukti. Push notification ditangguhkan. Keperluan ini dipersetujui pemilik projek pada Modul 1.11.
 [ ] 2.11 Hubungan surat dan jawapan
 [ ] 2.12 Folder surat kakitangan
 [ ] 2.13 Import nombor fail sedia ada
@@ -321,7 +312,6 @@ Status: BELUM MULA
 [ ] 2.16 Statistik surat-menyurat
 [ ] 2.17 Rekod audit
 [ ] 2.18 Ujian keseluruhan modul
----
 FASA 3 — PENGURUSAN DOKUMEN DAN FAIL
 Status: BELUM MULA
 [ ] 3.1 Pangkalan data dokumen
@@ -330,7 +320,7 @@ Status: BELUM MULA
 [ ] 3.4 Hubungan dokumen dengan surat
 [ ] 3.5 Hubungan dokumen dengan projek
 [ ] 3.6 Pautan Google Drive/OneDrive
-    Inden dan EFT memerlukan penyimpanan dokumen terhad, pengesahan identiti serta kawalan akses muat turun; tiada pautan awam. Kaedah penyimpanan tertakluk kepada kelulusan dan pengesahan keselamatan.
+Inden dan EFT memerlukan penyimpanan dokumen terhad, pengesahan identiti serta kawalan akses muat turun; tiada pautan awam. Kaedah penyimpanan tertakluk kepada kelulusan dan pengesahan keselamatan.
 [ ] 3.7 Folder mengikut kategori
 [ ] 3.8 Dokumen mengikut daerah
 [ ] 3.9 Dokumen mengikut institusi
@@ -340,7 +330,6 @@ Status: BELUM MULA
 [ ] 3.13 Arkib dokumen
 [ ] 3.14 Rekod audit
 [ ] 3.15 Ujian keseluruhan modul
----
 FASA 4 — PENGURUSAN TUGASAN
 Status: BELUM MULA
 [ ] 4.1 Pangkalan data tugasan
@@ -359,7 +348,6 @@ Status: BELUM MULA
 [ ] 4.14 Kalendar dan Kanban
 [ ] 4.15 Statistik beban kerja
 [ ] 4.16 Ujian keseluruhan modul
----
 FASA 5 — PENGURUSAN PROJEK DAN KONTRAK
 Status: BELUM MULA
 5A Pendaftaran dan perancangan
@@ -381,7 +369,7 @@ Status: BELUM MULA
 [ ] 5.15 Pelantikan kontraktor
 [ ] 5.16 Surat Setuju Terima
 [ ] 5.17 Inden Kerajaan/Inden Kerja
-    Pantau dokumen kontraktor selepas SST (insurans kerja, akuan sumpah, penyata bank dan dokumen berkaitan), penerimaan, semakan kelengkapan dan status inden. Pendaftaran inden rasmi dan notifikasi PIC di Fasa 6.
+Pantau dokumen kontraktor selepas SST (insurans kerja, akuan sumpah, penyata bank dan dokumen berkaitan), penerimaan, semakan kelengkapan dan status inden. Pendaftaran inden rasmi dan notifikasi PIC di Fasa 6.
 [ ] 5.18 Harga kontrak
 [ ] 5.19 Tempoh kontrak
 [ ] 5.20 Penyerahan tapak
@@ -441,7 +429,6 @@ Memo EOT.
 Memo surat-menyurat.
 Pelaksanaan penjanaan memo automatik
 tertakluk kepada persetujuan skop terperinci.
----
 FASA 6 — PERUNTUKAN DAN KEWANGAN
 Status: BELUM MULA
 [ ] 6.1 Pangkalan data peruntukan
@@ -473,7 +460,6 @@ Penjanaan Inden dan EFT serta pembayaran kekal melalui sistem rasmi sedia ada; U
 Modul ini merupakan sistem pemantauan
 dalaman dan bukan pengganti sistem
 perakaunan rasmi kerajaan.
----
 FASA 7 — PENGURUSAN AKTIVITI UNIT
 Status: BELUM MULA
 [ ] 7.1 Kalendar aktiviti
@@ -489,7 +475,6 @@ Status: BELUM MULA
 [ ] 7.11 Sejarah aktiviti
 [ ] 7.12 Laporan aktiviti
 [ ] 7.13 Ujian keseluruhan modul
----
 FASA 8 — ANALITIK DAN LAPORAN
 Status: BELUM MULA
 [ ] 8.1 Integrasi data semua modul
@@ -503,13 +488,12 @@ Status: BELUM MULA
 [ ] 8.9 Pemantauan projek lewat
 [ ] 8.10 Statistik aduan dalaman
 [ ] 8.11 Analisis peruntukan
-    Termasuk laporan status Inden Kerja, EFT dan pembayaran berdasarkan rekod yang disahkan.
+Termasuk laporan status Inden Kerja, EFT dan pembayaran berdasarkan rekod yang disahkan.
 [ ] 8.12 Penapisan laporan
 [ ] 8.13 Laporan Ketua Unit
 [ ] 8.14 Laporan Dato' Pengarah
 [ ] 8.15 Eksport PDF dan Excel
 [ ] 8.16 Ujian ketepatan data
----
 FASA 9 — INTEGRASI DAN KESELAMATAN
 Status: BELUM MULA
 [ ] 9.1 Integrasi surat dan tugasan
@@ -518,12 +502,12 @@ Status: BELUM MULA
 [ ] 9.4 Integrasi aduan dalaman
 [ ] 9.5 Integrasi dokumen
 [ ] 9.6 Integrasi notifikasi
-    Sahkan kawalan penerima, akses rekod dan pencegahan notifikasi berganda; kawalan asas wajib tersedia sejak Fasa 2, bukan ditangguhkan ke Fasa 9.
+Sahkan kawalan penerima, akses rekod dan pencegahan notifikasi berganda; kawalan asas wajib tersedia sejak Fasa 2, bukan ditangguhkan ke Fasa 9.
 [ ] 9.7 Semakan polisi RLS
 [ ] 9.8 Ujian akses antara peranan
 [ ] 9.9 Semakan keselamatan akaun
 [ ] 9.10 Perlindungan data dan dokumen
-    Uji akses silang projek, kawalan muat turun Inden/EFT, audit dokumen dan notifikasi PIC; kawalan asas wajib tersedia sejak modul operasi berkaitan.
+Uji akses silang projek, kawalan muat turun Inden/EFT, audit dokumen dan notifikasi PIC; kawalan asas wajib tersedia sejak modul operasi berkaitan.
 [ ] 9.11 Rekod audit keseluruhan
 [ ] 9.12 Backup dan pemulihan data
 [ ] 9.13 Pengujian prestasi
@@ -533,7 +517,6 @@ Status: BELUM MULA
 Keselamatan perlu dilaksanakan sejak
 peringkat pembangunan awal, bukan
 hanya selepas mencapai Fasa 9.
----
 FASA 10 — PELAKSANAAN RINTIS DALAMAN
 Status: BELUM MULA
 [ ] 10.1 Persekitaran pengujian
@@ -550,7 +533,6 @@ Status: BELUM MULA
 [ ] 10.12 Laporan pelaksanaan rintis
 Penggunaan data sebenar hendaklah
 mendapat kebenaran yang bersesuaian.
----
 FASA 11 — PELAKSANAAN RASMI
 Status: BELUM MULA
 [ ] 11.1 Kertas cadangan rasmi
@@ -566,8 +548,7 @@ Status: BELUM MULA
 [ ] 11.11 Penambahbaikan berterusan
 Pelaksanaan rasmi tertakluk kepada
 kelulusan pihak berkuasa berkaitan.
----
-6. PENGEMBANGAN MASA HADAPAN
+PENGEMBANGAN MASA HADAPAN
 Sistem Pengurusan Sekolah Agama Johor
 Status: PROJEK BERASINGAN — DITANGGUHKAN
 Skop cadangan:
@@ -594,7 +575,7 @@ Seni bina, pangkalan data, API dan
 mekanisme perkongsian data sistem
 kedua akan ditentukan kemudian.
 ---
-7. PRINSIP PEMBANGUNAN
+PRINSIP PEMBANGUNAN
 Mengutamakan penggunaan dalaman UPP.
 Menggunakan komponen yang boleh
 digunakan semula.
@@ -614,8 +595,8 @@ Menggunakan data simulasi sehingga
 kebenaran penggunaan data sebenar
 dan kawalan keselamatan disahkan.
 ---
-8. CHECKPOINT PEMBANGUNAN
-Tarikh: 14 Disember 2026
+CHECKPOINT PEMBANGUNAN
+Tarikh: 15 Disember 2026
 Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Fasa 0 selesai
 [x] Modul 1.1 selesai
@@ -636,8 +617,9 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Modul 1.14 — Pusat Notifikasi selesai dalam skop pembangunan (commit dokumentasi tertakluk kepada pengesahan)
 [x] Modul 1.15 — Tetapan Aplikasi selesai dalam skop pembangunan; fail penutupan dilaporkan workflow hijau.
 [x] Modul 1.16 — Paparan Responsif selesai dalam skop pembangunan; fail penutupan dilaporkan workflow hijau.
-[ ] Modul 1.17 — Pengoptimuman PWA (seterusnya)
-Kemajuan teknikal Fasa 1: 16/18 modul (88.9%) selepas commit roadmap.
+[x] Modul 1.17 — Pengoptimuman PWA selesai dalam skop pembangunan; fail penutupan dilaporkan workflow hijau.
+[ ] Modul 1.18 — Ujian regresi Fasa 1 (seterusnya)
+Kemajuan teknikal Fasa 1: 17/18 modul (94.4%) selepas commit roadmap.
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -705,6 +687,8 @@ Modul 1.16D — Responsive Pages Baseline	21/21 manual lulus
 Modul 1.16D — Multi-Screen Validation	18/18 manual lulus
 Modul 1.16E — Final Live Regression	19/19 manual lulus
 Modul 1.16 — Jumlah pengesahan	145/145 lulus (55 automatik + 90 manual; gabungan tujuh baris sebelumnya)
+Modul 1.17 — Jumlah pengesahan	115/115 lulus (30 ujian unit, 9 semakan metadata CI dan 76 pengesahan lain; bukan jumlah ujian bebas; dilaporkan pemilik projek)
+Modul 1.17 — Polisi cache	12/12 diluluskan (bukan ujian)
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
 Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
@@ -738,12 +722,14 @@ Kawalan pelepasan Modul 1.15
 Tetapan aplikasi dan pilihan tema lulus 79/79 pengesahan manual. Audit akhir tidak mengubah struktur database atau polisi akses; baseline tiga akaun aktif, 8 roles, 56 permissions dan 154 role-permission assignments dikekalkan. settings.view dan settings.manage kekal dipetakan kepada system_admin dan unit_head sahaja. Public registration OFF; pilot disarmed; account mutations disabled; sesi pengujian sementara ditutup. Pemeriksaan katalog bukan audit keselamatan bebas. Semua release gates dan kerja tertunggak terdahulu kekal terpakai, termasuk kelulusan ICT dan regresi menyeluruh sebelum penggunaan rasmi atau data operasi sebenar. Rujuk MODULE_1_15_CLOSURE.md.
 Kawalan pelepasan Modul 1.16
 Seni bina responsif berpusat, Application Shell dan grid enam dashboard telah diintegrasikan. Pengesahan 145/145 dilaporkan lulus oleh pemilik projek. Pengujian visual langsung selepas integrasi terhad kepada System Admin dan Technical Officer; empat dashboard lain memerlukan pengesahan visual dalam regresi akhir atau pilot sebelum penggunaan rasmi. Tiada perubahan SQL, RLS, permission atau konfigurasi authentication dilaporkan. Pengujian bukan audit keselamatan bebas. Semua release gates terdahulu, kelulusan ICT dan sekatan data operasi sebenar kekal terpakai. Rujuk MODULE_1_16_CLOSURE.md.
+Kawalan pelepasan Modul 1.17
+PWA manifest, identiti build, pengesanan versi, banner kemas kini dan asset versioning telah dilaksanakan. Pengesahan 115/115 dilaporkan lulus; 12 polisi cache diluluskan. Pengujian kemas kini live Safari dan PWA iPhone serta pengujian offline asas lulus dalam skop semasa. Tujuh ujian standalone Safari MacBook tidak terpakai pada macOS Big Sur; pemasangan Android dan paparan ikon maskable belum disahkan. Pemeriksaan langsung Cache Storage iPhone dan pengesahan teknikal ketiadaan data sensitif dalam cache masih tertunggak. Penilaian prestasi bersifat pengalaman pengguna, bukan benchmark formal. Tiada perubahan SQL, RLS, pemetaan permission atau konfigurasi authentication dilaporkan. Tiada custom service worker atau offline transaction queue baharu. Semua release gates terdahulu, kelulusan ICT dan sekatan data operasi sebenar kekal terpakai. Pengujian bukan audit keselamatan bebas. Rujuk MODULE_1_17_CLOSURE.md.
 Modul seterusnya
-1.17 — Pengoptimuman PWA.
-Semak konfigurasi PWA, pemasangan, cache dan kemas kini aplikasi tanpa menjejaskan kawalan sesi, akses atau sekatan pelepasan sedia ada.
-Sasaran pembangunan ialah meneruskan navigasi, dashboard mengikut peranan dan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
+1.18 — Ujian regresi Fasa 1 (Final Foundation Regression).
+Gunakan semula ujian automatik sedia ada dan fokus kepada pengesahan integrasi serta risiko kritikal yang belum diliputi, tanpa mengulangi ujian bertindih. Semua release gates kekal terpakai.
+Selepas penutupan Modul 1.18, teruskan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
 ---
-9. PAUTAN PEMBANGUNAN
+PAUTAN PEMBANGUNAN
 Repositori:
 https://github.com/sebutpro-my/upp-one
 GitHub Actions:
@@ -751,7 +737,7 @@ https://github.com/sebutpro-my/upp-one/actions
 Aplikasi pengujian:
 https://sebutpro-my.github.io/upp-one/
 ---
-10. REKOD PINDAAN
+REKOD PINDAAN
 Versi	Tarikh	Perubahan
 1.0	November 2026	Perancangan awal UPP ONE
 2.0	30 November 2026	Pengkhususan skop dalaman UPP dan pengasingan sistem sekolah agama
@@ -767,6 +753,7 @@ Versi	Tarikh	Perubahan
 2.0 (checkpoint)	14 Disember 2026	Penutupan teknikal Modul 1.14, 343/343 pengesahan lulus; 31 rekod simulasi dibersihkan; dua migration diarkibkan; Modul 1.15 seterusnya; tiada pindaan skop.
 2.0 (checkpoint)	14 Disember 2026	Penutupan teknikal Modul 1.15, 79/79 pengesahan manual lulus; integriti akses dan release gates diperiksa; Modul 1.16 seterusnya; tiada pindaan skop.
 2.0 (checkpoint)	14 Disember 2026	Penutupan teknikal Modul 1.16, 145/145 pengesahan lulus (55 automatik dan 90 manual); batasan pengujian visual direkodkan; Modul 1.17 seterusnya; tiada pindaan skop.
+2.0 (checkpoint)	15 Disember 2026	Penutupan teknikal Modul 1.17, 115/115 pengesahan lulus dan 12 polisi cache diluluskan; batasan peranti dan cache direkodkan; Modul 1.18 seterusnya; tiada pindaan skop.
 Master Roadmap V2.0 merupakan rujukan
 skop pembangunan semasa.
 Sebarang kandungan roadmap terdahulu
@@ -777,8 +764,6 @@ ARKIB ROADMAP VERSI TERDAHULU
 Kandungan selepas tajuk ini dikekalkan
 sebagai rekod sejarah dan tidak mengatasi
 ketetapan Master Roadmap V2.0.
----
-
 UPP ONE
 Development Roadmap
 Phase 0 - System Planning
