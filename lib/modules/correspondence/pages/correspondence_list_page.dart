@@ -2,21 +2,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
+import '../controllers/correspondence_read_controllers.dart';
+import '../repositories/correspondence_simulated_list.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
 
-/// Development-only filter form. Builds requests without executing them.
+/// Development-only list. All responses are synthetic and local.
 class CorrespondenceListPage extends StatefulWidget {
   final CorrespondenceDashboardDestination destination;
   final bool Function() allowsAccess;
   final VoidCallback onBack;
+  final CorrespondenceReadScope scope;
 
   const CorrespondenceListPage({
     super.key,
     required this.destination,
     required this.allowsAccess,
     required this.onBack,
+    required this.scope,
   });
 
   @override
@@ -29,6 +33,20 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
   String _status = '';
   String? _error;
   CorrespondenceRequest? _prepared;
+  late final CorrespondenceListController _list;
+
+  @override
+  void initState() {
+    super.initState();
+    _list = createSimulatedListController(CorrespondenceReadScope(
+      identity: widget.scope.identity,
+      currentIdentity: widget.scope.currentIdentity,
+      allowsAccess: () => mounted && widget.scope.isCurrent && widget.allowsAccess(),
+    ));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _apply();
+    });
+  }
 
   bool get _fixedCompleted =>
       widget.destination == CorrespondenceDashboardDestination.completed;
@@ -48,7 +66,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
     LetterStatus.sent: 'Dihantar',
   };
 
-  void _apply() {
+  Future<void> _apply() async {
     if (!widget.allowsAccess()) return;
     final search = _search.text.trim();
     if (search.runes.length > 200 ||
@@ -64,18 +82,21 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
       CorrespondenceDashboardDestination.outgoing => LetterDirection.outgoing,
       _ => null,
     };
-    final request = CorrespondenceRequest.list(
+    final status = _fixedCompleted ? LetterStatus.completed :
+        (_status.isEmpty ? null : LetterStatus.values.byName(_status));
+    final priority = _priority.isEmpty ? null : LetterPriority.values.byName(_priority);
+    final assigned = widget.destination == CorrespondenceDashboardDestination.myActions;
+    CorrespondenceRequest requestFor(CorrespondenceCursor? cursor) => CorrespondenceRequest.list(
       search: search.isEmpty ? null : search,
       direction: direction,
-      status: _fixedCompleted ? LetterStatus.completed :
-          (_status.isEmpty ? null : LetterStatus.values.byName(_status)),
-      priority: _priority.isEmpty ? null : LetterPriority.values.byName(_priority),
-      assignedToMe: widget.destination == CorrespondenceDashboardDestination.myActions,
+      status: status, priority: priority, assignedToMe: assigned,
+      cursor: cursor,
     );
     setState(() {
       _error = null;
-      _prepared = request;
+      _prepared = requestFor(null);
     });
+    await _list.search(requestFor);
   }
 
   void _clear() {
@@ -87,6 +108,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
       _error = null;
       _prepared = null;
     });
+    _apply();
   }
 
   void _invalidatePreview() {
@@ -98,6 +120,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
 
   @override
   void dispose() {
+    _list.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -140,7 +163,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
         ),
         Text(widget.destination.label, style: AppTypography.headingLarge(isDark)),
         const SizedBox(height: 12),
-        const Text('Mod pembangunan — carian menyediakan penapis sahaja. Tiada data operasi dibaca.'),
+        const Text('MOD SIMULASI — semua rekod rekaan tempatan. Tiada RPC sebenar dihantar.'),
         const SizedBox(height: 16),
         AppCard(
           child: Column(
@@ -200,11 +223,40 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
             children: [
               Text('Senarai surat', style: AppTypography.headingSmall(isDark)),
               const SizedBox(height: 8),
-              Text(_prepared == null
-                  ? 'Paparan rekod belum diaktifkan.'
-                  : 'Penapis disediakan. Permintaan tidak dihantar ke Supabase.'),
-              const SizedBox(height: 8),
-              const Text('Bilangan rekod: —'),
+              AnimatedBuilder(
+                animation: _list,
+                builder: (context, _) {
+                  if (!widget.allowsAccess() || !_list.canRead) {
+                    return const Text('Akses tidak tersedia.');
+                  }
+                  if (_prepared == null) {
+                    return const Text('Terapkan penapis untuk melihat hasil simulasi.');
+                  }
+                  if (_list.phase == CorrespondenceReadPhase.loading) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (_list.phase == CorrespondenceReadPhase.failed) {
+                    return const Text('Carian simulasi gagal. Terapkan penapis semula.');
+                  }
+                  final items = _list.items;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Rekod dimuat: ${items.length} (simulasi)'),
+                      if (items.isEmpty) const Text('Tiada rekod simulasi sepadan.'),
+                      for (final record in items) ...[
+                        const Divider(),
+                        Text(record.subject, style: AppTypography.bodyMedium(isDark)),
+                        Text('${record.registrationNumber ?? "—"} · ${record.referenceNumber ?? "—"}'),
+                        Text('${record.direction == LetterDirection.incoming ? "Surat masuk" : "Surat keluar"} · ${_statusLabels[record.status] ?? record.status.name}'),
+                        Text('Keutamaan: ${switch (record.priority) { LetterPriority.normal => "Biasa", LetterPriority.urgent => "Segera", LetterPriority.critical => "Kritikal" }}'),
+                      ],
+                      if (_list.hasMore)
+                        const Text('Ada halaman tambahan. Pagination UI belum diaktifkan.'),
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ),
