@@ -116,6 +116,7 @@ class _ManagedSessionPageState
     _navigationRestored = true;
     try {
       removeRecoveryValue(_navigationKey);
+      removeRecoveryValue('upp_one.correspondence.navigation.v1');
     } catch (_) {
       // Browser storage is optional; access checks remain mandatory.
     }
@@ -1211,6 +1212,13 @@ final processing = _busy ||
                   if (!allowed || selected == destination) return;
                   setState(() {
                     if (_staffOpen) _registrationDraft.clear();
+                    if (selected == AppDestination.correspondence) {
+                      try {
+                        removeRecoveryValue('upp_one.correspondence.navigation.v1');
+                      } catch (_) {
+                        // Browser storage is optional.
+                      }
+                    }
                     _setDestination(destination);
                     _saveNavigation(destination);
                   });
