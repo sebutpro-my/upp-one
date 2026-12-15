@@ -1,9 +1,11 @@
-// Development-only, module-owned memory. No network or persistent storage.
+// Development-only simulation. Optional same-tab, same-session recovery. No network.
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/services/supabase_access_profile_service.dart';
+import 'form_recovery_storage.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
 import 'correspondence_simulated_list.dart';
@@ -13,6 +15,103 @@ class SimulatedCorrespondenceRegistration {
   final _requests = <String, String>{};
   final _payloads = <String, String>{};
   bool _disposed = false;
+  final AccessSessionIdentity? _identity;
+  static const storageKey = 'upp_one.simulation.registered_records.v1';
+
+  // No identity: isolated in-memory store for existing unit tests.
+  SimulatedCorrespondenceRegistration({AccessSessionIdentity? identity})
+      : _identity = identity {
+    if (identity != null) {
+      _restore(identity);
+    }
+  }
+
+  static void clearRecovery() {
+    try {
+      removeRecoveryValue(storageKey);
+    } catch (_) {
+      // Access checks and identity matching still apply.
+    }
+  }
+
+  void _restore(AccessSessionIdentity identity) {
+    try {
+      final raw = readRecoveryValue(storageKey);
+      if (raw == null) {
+        return;
+      }
+      final data = RpcJson.object(jsonDecode(raw));
+      if (!identity.isValid || data['user'] != identity.userId ||
+          data['session'] != identity.sessionId) {
+        clearRecovery();
+        return;
+      }
+      final records = RpcJson.object(data['records']);
+      final requests = RpcJson.object(data['requests']);
+      final payloads = RpcJson.object(data['payloads']);
+      final restoredRecords = <String, JsonMap>{};
+      final restoredRequests = <String, String>{};
+      final restoredPayloads = <String, String>{};
+      final ids = <String>{};
+      for (final entry in records.entries) {
+        final row = RpcJson.object(entry.value);
+        final record = CorrespondenceRecord.fromJson(row);
+        if (record.registrationNumber?.trim().toLowerCase() != entry.key ||
+            record.direction != LetterDirection.incoming ||
+            record.status != LetterStatus.registered ||
+            !record.subject.startsWith('[SIMULASI] ') || !ids.add(record.id)) {
+          throw const FormatException('Invalid simulation record');
+        }
+        restoredRecords[entry.key] = Map<String, Object?>.unmodifiable(row);
+      }
+      for (final entry in requests.entries) {
+        final key = RpcJson.uuid(entry.key);
+        final id = RpcJson.uuid(entry.value as String);
+        final payload = payloads[key] as String;
+        final fields = RpcJson.object(jsonDecode(payload));
+        final number = RpcJson.text(fields, 'registration_number').trim().toLowerCase();
+        if (restoredRecords[number]?['id'] != id ||
+            restoredRequests.containsValue(id)) {
+          throw const FormatException('Invalid simulation request');
+        }
+        restoredRequests[key] = id;
+        restoredPayloads[key] = payload;
+      }
+      if (restoredRequests.length != restoredRecords.length ||
+          payloads.length != restoredRequests.length) {
+        throw const FormatException('Incomplete simulation recovery');
+      }
+      _records.addAll(restoredRecords);
+      _requests.addAll(restoredRequests);
+      _payloads.addAll(restoredPayloads);
+    } catch (_) {
+      clearRecovery();
+    }
+  }
+
+  void _persist(String registration, JsonMap row, String requestId,
+      String id, String payload) {
+    final identity = _identity;
+    if (identity == null) {
+      return;
+    }
+    // One storage write for the record and replay metadata. A failed write
+    // must not report a successful registration.
+    try {
+      if (identity.isValid && writeRecoveryValue(storageKey, jsonEncode({
+        'user': identity.userId,
+        'session': identity.sessionId,
+        'records': {..._records, registration: row},
+        'requests': {..._requests, requestId: id},
+        'payloads': {..._payloads, requestId: payload},
+      }))) {
+        return;
+      }
+    } catch (_) {
+      // Browser storage can be unavailable or full.
+    }
+    throw const PostgrestException(message: 'Simulation storage unavailable', code: '22023');
+  }
 
   static String newId() {
     final random = Random.secure();
@@ -62,11 +161,13 @@ class SimulatedCorrespondenceRegistration {
     }
     final id = newId();
     final stamp = DateTime.now().toUtc().toIso8601String();
-    _records[registration] = Map<String, Object?>.unmodifiable({
+    final row = Map<String, Object?>.unmodifiable({
       ...data, 'id': id, 'direction': 'incoming', 'status': 'registered',
       'subject': '[SIMULASI] ${data['subject']}',
       'created_at': stamp, 'updated_at': stamp, 'version': 1,
     });
+    _persist(registration, row, requestId, id, payload);
+    _records[registration] = row;
     _requests[requestId] = id;
     _payloads[requestId] = payload;
     return <String, Object?>{'id': id, 'version': 1,
