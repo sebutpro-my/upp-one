@@ -178,6 +178,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         return CorrespondenceListPage(
           key: ValueKey(_destination),
           destination: _destination,
+          scope: _runtime!.scope,
           allowsAccess: () => mounted &&
               _runtime?.isAvailable == true &&
               _destination.allows(widget.permissions),
