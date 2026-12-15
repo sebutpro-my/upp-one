@@ -16,6 +16,7 @@ class CorrespondenceListPage extends StatefulWidget {
   final bool Function() allowsAccess;
   final VoidCallback onBack;
   final CorrespondenceReadScope scope;
+  final List<JsonMap> Function()? additionalRecords;
 
   const CorrespondenceListPage({
     super.key,
@@ -23,6 +24,7 @@ class CorrespondenceListPage extends StatefulWidget {
     required this.allowsAccess,
     required this.onBack,
     required this.scope,
+    this.additionalRecords,
   });
 
   @override
@@ -45,7 +47,7 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
       identity: widget.scope.identity,
       currentIdentity: widget.scope.currentIdentity,
       allowsAccess: () => mounted && widget.scope.isCurrent && widget.allowsAccess(),
-    ));
+    ), additionalRecords: widget.additionalRecords);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_apply());
     });
