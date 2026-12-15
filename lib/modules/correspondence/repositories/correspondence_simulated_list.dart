@@ -1,6 +1,8 @@
 // Development-only fixtures. Never accesses a Supabase client.
 import '../controllers/correspondence_read_controllers.dart';
 import '../models/correspondence_models.dart';
+import '../models/correspondence_request_models.dart';
+import '../models/correspondence_dashboard_navigation.dart';
 import 'supabase_correspondence_repository.dart';
 
 CorrespondenceListController createSimulatedListController(
@@ -14,7 +16,10 @@ CorrespondenceListController createSimulatedListController(
   return CorrespondenceListController(scope, repository);
 }
 
-Future<Object?> simulatedCorrespondenceListRpc(String name, JsonMap params) async {
+Future<Object?> simulatedCorrespondenceListRpc(String name, JsonMap params) async =>
+    _simulatedList(name, params);
+
+JsonMap _simulatedList(String name, JsonMap params) {
   if (name != 'list_correspondence' ||
       params['p_archive_filter'] != 'active' ||
       params['p_file_reference_id'] != null ||
@@ -82,4 +87,57 @@ Future<Object?> simulatedCorrespondenceListRpc(String name, JsonMap params) asyn
       'id': shown.last['id'], 'created_at': shown.last['created_at'],
     } : null,
   };
+}
+
+/// Counts only local fixtures, never production records or a partial page.
+class SimulatedCorrespondenceDashboard {
+  final Map<CorrespondenceDashboardDestination, int> counts;
+  final List<CorrespondenceRecord> recent;
+
+  SimulatedCorrespondenceDashboard._(this.counts, this.recent);
+
+  factory SimulatedCorrespondenceDashboard.load() {
+    CorrespondencePage<CorrespondenceRecord> read(CorrespondenceRequest request,
+        {CorrespondenceCursor? cursor}) {
+      final params = <String, Object?>{
+        ...request.params,
+        'p_before_created_at': cursor?.createdAt,
+        'p_before_id': cursor?.id,
+      };
+      return CorrespondencePage<CorrespondenceRecord>.fromJson(
+        _simulatedList('list_correspondence', params),
+        CorrespondenceRecord.fromJson,
+      );
+    }
+
+    int count(CorrespondenceDashboardDestination destination) {
+      final request = destination.readRequest();
+      final ids = <String>{};
+      final cursors = <String>{};
+      CorrespondenceCursor? cursor;
+      do {
+        final page = read(request, cursor: cursor);
+        ids.addAll(page.items.map((record) => record.id));
+        cursor = page.nextCursor;
+        if (cursor != null && !cursors.add(cursor.id)) {
+          throw StateError('Repeated simulation cursor');
+        }
+      } while (cursor != null);
+      return ids.length;
+    }
+
+    return SimulatedCorrespondenceDashboard._(
+      Map.unmodifiable({
+        for (final destination in const [
+          CorrespondenceDashboardDestination.incoming,
+          CorrespondenceDashboardDestination.outgoing,
+          CorrespondenceDashboardDestination.myActions,
+          CorrespondenceDashboardDestination.completed,
+        ]) destination: count(destination),
+      }),
+      List.unmodifiable(read(
+        CorrespondenceDashboardDestination.dashboard.readRequest(),
+      ).items),
+    );
+  }
 }
