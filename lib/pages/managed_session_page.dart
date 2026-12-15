@@ -38,6 +38,8 @@ import 'operational_support_dashboard_page.dart';
 import 'finance_dashboard_page.dart';
 import 'system_admin_dashboard_page.dart';
 import '../core/models/app_navigation_item.dart';
+import '../core/services/supabase_access_profile_service.dart';
+import '../modules/correspondence/pages/correspondence_module_page.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -102,6 +104,7 @@ class _ManagedSessionPageState
   bool _staffOpen = false;
   bool _profileOpen = false;
   bool _settingsOpen = false;
+  bool _correspondenceOpen = false;
   final _registrationDraft = RegistrationDraft();
   
   bool _accessTerminationStarted = false;
@@ -421,6 +424,7 @@ void _beginAccessTermination() {
   _staffOpen = false;
   _profileOpen = false;
   _settingsOpen = false;
+  _correspondenceOpen = false;
 
   _stopAccessProfileRuntime();
 }
@@ -437,6 +441,7 @@ void _beginAccessTermination() {
     _staffOpen = false;
     _profileOpen = false;
     _settingsOpen = false;
+    _correspondenceOpen = false;
   }
 
   if (coordinator?.isTerminationPending == true ||
@@ -906,6 +911,7 @@ final processing = _busy ||
         _staffOpen = false;
         _profileOpen = false;
         _settingsOpen = false;
+        _correspondenceOpen = false;
       } else if (result.isReady) {
         final canView = controller.policy.allows(
           module: AccessModule.accounts, action: AccessAction.view,
@@ -1075,7 +1081,15 @@ final processing = _busy ||
                     onEndSession: () => unawaited(_confirmLogout()),
                   );
                 }
-                final selected = _settingsOpen
+                final canOpenCorrespondence = items.any((item) =>
+                    item.destination == AppDestination.correspondence &&
+                    item.available);
+                if (!canOpenCorrespondence) {
+                  _correspondenceOpen = false;
+                }
+                final selected = _correspondenceOpen
+                    ? AppDestination.correspondence
+                    : _settingsOpen
                     ? AppDestination.settings
                     : _profileOpen
                     ? AppDestination.profile
@@ -1107,6 +1121,7 @@ final processing = _busy ||
                     _staffOpen = destination == AppDestination.staff;
                     _profileOpen = destination == AppDestination.profile;
                     _settingsOpen = destination == AppDestination.settings;
+                    _correspondenceOpen = destination == AppDestination.correspondence;
                   });
                 }
                 bool allowsSettingsAction(String code) {
@@ -1125,9 +1140,34 @@ final processing = _busy ||
                       policy.allows(module: permission.module,
                           action: permission.action);
                 }
+                bool allowsCorrespondence() {
+                  try {
+                    return _correspondenceOpen &&
+                        !_accessTerminationStarted &&
+                        _coordinator?.allowsProtectedContent == true &&
+                        _lifecycle?.isReady == true &&
+                        SupabaseService.isInitialized &&
+                        !SupabaseService.recoverySession.blocksNormalAccess &&
+                        allowsSettingsAction('correspondence.view');
+                  } catch (_) {
+                    return false;
+                  }
+                }
                 final Widget content;
                 if (selected == AppDestination.settings) {
                   content = const SizedBox.shrink();
+                } else if (selected == AppDestination.correspondence) {
+                  final identity = SupabaseAccessProfileService.currentIdentity();
+                  final permissions = operationalPermissions
+                      .where((code) => code.startsWith('correspondence.'))
+                      .toList()..sort();
+                  content = identity == null || !allowsCorrespondence()
+                      ? const SizedBox.shrink()
+                      : CorrespondenceModulePage(
+                          key: ValueKey('correspondence-${identity.userId}-${identity.sessionId}-${permissions.join(",")}'),
+                          identity: identity,
+                          allowsAccess: allowsCorrespondence,
+                        );
                 } else if (selected == AppDestination.profile) {
                   content = MyProfilePage(
                     key: ValueKey('my-profile-$_boundSessionId'),
