@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -41,6 +42,7 @@ import '../core/models/app_navigation_item.dart';
 import '../core/services/supabase_access_profile_service.dart';
 import '../modules/correspondence/pages/correspondence_module_page.dart';
 import '../modules/correspondence/repositories/correspondence_form_recovery.dart';
+import '../modules/correspondence/repositories/form_recovery_storage.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -107,6 +109,83 @@ class _ManagedSessionPageState
   bool _settingsOpen = false;
   bool _correspondenceOpen = false;
   final _registrationDraft = RegistrationDraft();
+  static const _navigationKey = 'upp_one.navigation.v1';
+  bool _navigationRestored = false;
+
+  void _clearNavigation() {
+    _navigationRestored = true;
+    try {
+      removeRecoveryValue(_navigationKey);
+    } catch (_) {
+      // Browser storage is optional; access checks remain mandatory.
+    }
+  }
+
+  void _setDestination(AppDestination destination) {
+    _staffOpen = destination == AppDestination.staff;
+    _profileOpen = destination == AppDestination.profile;
+    _settingsOpen = destination == AppDestination.settings;
+    _correspondenceOpen = destination == AppDestination.correspondence;
+  }
+
+  void _saveNavigation(AppDestination destination) {
+    try {
+      final identity = SupabaseAccessProfileService.currentIdentity();
+      if (!_identityMatches || identity == null || !identity.isValid ||
+          identity.sessionId != _boundSessionId) {
+        return;
+      }
+      writeRecoveryValue(_navigationKey, jsonEncode({
+        'user': identity.userId,
+        'session': identity.sessionId,
+        'destination': destination.name,
+      }));
+    } catch (_) {
+      // Navigation remains usable when storage is unavailable.
+    }
+  }
+
+  void _restoreNavigation(List<AppNavigationItem> items) {
+    final runtime = _accessProfileRuntime;
+    if (_navigationRestored || !_canConfirmLogout ||
+        _accessTerminationStarted || runtime == null ||
+        !runtime.isHealthy || !runtime.allowsProtectedContent ||
+        !runtime.controller.result.isReady) {
+      return;
+    }
+    _navigationRestored = true;
+    try {
+      if (!SupabaseService.isInitialized ||
+          SupabaseService.recoverySession.blocksNormalAccess) {
+        _clearNavigation();
+        return;
+      }
+      final identity = SupabaseAccessProfileService.currentIdentity();
+      final raw = readRecoveryValue(_navigationKey);
+      if (raw == null) {
+        return;
+      }
+      final data = jsonDecode(raw);
+      if (identity == null || !identity.isValid ||
+          identity.sessionId != _boundSessionId ||
+          data is! Map<String, dynamic> ||
+          data['user'] != identity.userId ||
+          data['session'] != identity.sessionId) {
+        _clearNavigation();
+        return;
+      }
+      for (final item in items) {
+        if (item.available && item.destination.name == data['destination']) {
+          _setDestination(item.destination);
+          return;
+        }
+      }
+      _clearNavigation();
+    } catch (_) {
+      _clearNavigation();
+    }
+  }
+
   
   bool _accessTerminationStarted = false;
 
@@ -422,6 +501,7 @@ void _beginAccessTermination() {
 
   _accessTerminationStarted = true;
   CorrespondenceFormRecovery.clear();
+  _clearNavigation();
   _registrationDraft.clear();
   _staffOpen = false;
   _profileOpen = false;
@@ -440,6 +520,7 @@ void _beginAccessTermination() {
 
   if (_boundSessionId != null && !_identityMatches) {
     CorrespondenceFormRecovery.clear();
+    _clearNavigation();
     _registrationDraft.clear();
     _staffOpen = false;
     _profileOpen = false;
@@ -910,6 +991,7 @@ final processing = _busy ||
           (result.isReady && !controller.policy.allows(
             module: AccessModule.dashboard, action: AccessAction.view,
           ))) {
+        _clearNavigation();
         _registrationDraft.clear();
         _staffOpen = false;
         _profileOpen = false;
@@ -929,6 +1011,9 @@ final processing = _busy ||
           _registrationDraft.clear();
         }
         if (!canView) {
+          if (_staffOpen) {
+            _clearNavigation();
+          }
           _staffOpen = false;
         }
       }
@@ -1084,11 +1169,16 @@ final processing = _busy ||
                     onEndSession: () => unawaited(_confirmLogout()),
                   );
                 }
+                _restoreNavigation(items);
                 final canOpenCorrespondence = items.any((item) =>
                     item.destination == AppDestination.correspondence &&
                     item.available);
                 if (!canOpenCorrespondence) {
-                  _correspondenceOpen = false;
+                  if (_correspondenceOpen &&
+                      _accessProfileRuntime?.controller.result.isReady == true) {
+                    _clearNavigation();
+                    _correspondenceOpen = false;
+                  }
                 }
                 final selected = _correspondenceOpen
                     ? AppDestination.correspondence
@@ -1121,10 +1211,8 @@ final processing = _busy ||
                   if (!allowed || selected == destination) return;
                   setState(() {
                     if (_staffOpen) _registrationDraft.clear();
-                    _staffOpen = destination == AppDestination.staff;
-                    _profileOpen = destination == AppDestination.profile;
-                    _settingsOpen = destination == AppDestination.settings;
-                    _correspondenceOpen = destination == AppDestination.correspondence;
+                    _setDestination(destination);
+                    _saveNavigation(destination);
                   });
                 }
                 bool allowsSettingsAction(String code) {
