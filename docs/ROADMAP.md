@@ -107,7 +107,7 @@ Status: SELESAI
 Skop Fasa 0 tertakluk kepada pindaan
 Master Roadmap V2.0.
 FASA 1 — ASAS SISTEM DAN DASHBOARD
-Status: DALAM PEMBANGUNAN
+Status: SELESAI DALAM SKOP PEMBANGUNAN — 15 Disember 2026 (selepas commit penutupan). Bukan kelulusan pilot atau penggunaan rasmi.
 1.1 Identiti visual dan PWA
 [x] Aset logo rasmi
 [x] Logo utama
@@ -285,11 +285,15 @@ Rujukan: MODULE_1_15_CLOSURE.md.
 Rujukan: MODULE_1_16_CLOSURE.md.
 [x] 1.17 Pengoptimuman PWA — selesai dalam skop pembangunan
 [x] 1.17A–1.17F Konfigurasi, pemasangan, cache, kemas kini, connectivity, prestasi dan regresi kritikal
-[x] 1.17G Dokumentasi penutupan dan kemas kini roadmap (tertakluk kepada commit roadmap)
+[x] 1.17G Dokumentasi penutupan dan kemas kini roadmap (workflow dilaporkan hijau)
 Rujukan: MODULE_1_17_CLOSURE.md.
-[ ] 1.18 Ujian regresi Fasa 1 — MODUL SETERUSNYA
+[x] 1.18 Ujian regresi Fasa 1 — selesai dalam skop pembangunan selepas commit penutupan
+[x] 1.18A Final Integration Verification — 8/8 lulus
+[x] 1.18B Release Gates & Readiness Review — keputusan diluluskan pemilik projek
+[x] 1.18C Foundation Closure & Roadmap Update — tertakluk kepada commit penutupan
+Rujukan: MODULE_1_18_CLOSURE.md.
 FASA 2 — PENGURUSAN SURAT-MENYURAT
-Status: BELUM MULA
+Status: SETERUSNYA — belum mula; data simulasi sahaja.
 [ ] 2.1 Pangkalan data surat
 [ ] 2.2 Pendaftaran surat masuk
 [ ] 2.3 Semakan dan minit Ketua Unit
@@ -618,8 +622,9 @@ Status berdasarkan pengesahan pengujian oleh pemilik projek.
 [x] Modul 1.15 — Tetapan Aplikasi selesai dalam skop pembangunan; fail penutupan dilaporkan workflow hijau.
 [x] Modul 1.16 — Paparan Responsif selesai dalam skop pembangunan; fail penutupan dilaporkan workflow hijau.
 [x] Modul 1.17 — Pengoptimuman PWA selesai dalam skop pembangunan; fail penutupan dilaporkan workflow hijau.
-[ ] Modul 1.18 — Ujian regresi Fasa 1 (seterusnya)
-Kemajuan teknikal Fasa 1: 17/18 modul (94.4%) selepas commit roadmap.
+[x] Modul 1.18 — Ujian regresi Fasa 1 selesai dalam skop pembangunan selepas commit penutupan.
+Kemajuan teknikal Fasa 1: 18/18 modul (100%) selepas commit penutupan dan roadmap.
+Checkpoint seterusnya: Modul 2.1 — Pangkalan data surat.
 Rekod pengujian terkini
 Perkara	Keputusan
 Design System — ujian automatik akhir	350/350 lulus
@@ -689,10 +694,12 @@ Modul 1.16E — Final Live Regression	19/19 manual lulus
 Modul 1.16 — Jumlah pengesahan	145/145 lulus (55 automatik + 90 manual; gabungan tujuh baris sebelumnya)
 Modul 1.17 — Jumlah pengesahan	115/115 lulus (30 ujian unit, 9 semakan metadata CI dan 76 pengesahan lain; bukan jumlah ujian bebas; dilaporkan pemilik projek)
 Modul 1.17 — Polisi cache	12/12 diluluskan (bukan ujian)
+Modul 1.18A — Final Integration Verification	8/8 lulus (manual, dilaporkan pemilik projek)
+Modul 1.18B — Release Gates & Readiness Review	Keputusan diluluskan; semua release gates kekal terbuka sehingga disahkan secara khusus.
 Rekod terdahulu (30 November 2026): 177/177 ujian automatik, 37/37 ujian manual borang, 25/25 ujian status Light Mode dan 25/25 ujian status Dark Mode. Workflow pada checkpoint tersebut dilaporkan hijau dan kos pembangunan dilaporkan RM0. Angka ini ialah rekod sejarah, bukan pengesahan kos atau workflow terkini.
 Kawalan pelepasan Modul 1.5
-Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION_ENABLED = false`).
-Pilot kekal disarmed (`UPP_ONE_UI_PILOT_ARMED = false`).
+Pendaftaran biasa kakitangan kekal dikunci (`REGISTRATION\_ENABLED = false`).
+Pilot kekal disarmed (`UPP\_ONE\_UI\_PILOT\_ARMED = false`).
 5D-2C — Concurrent Authorization Revocation masih ditangguhkan.
 Ujian kegagalan jemputan luaran, kehilangan respons HTTP, kegagalan merekod recovery, pemulihan dengan identiti Auth sah dan baki liputan authentication binding masih tertunggak.
 Penemuan semakan Edge Function dan prosedur rekonsiliasi perlu ditangani sebelum pembukaan pendaftaran biasa kakitangan.
@@ -724,10 +731,11 @@ Kawalan pelepasan Modul 1.16
 Seni bina responsif berpusat, Application Shell dan grid enam dashboard telah diintegrasikan. Pengesahan 145/145 dilaporkan lulus oleh pemilik projek. Pengujian visual langsung selepas integrasi terhad kepada System Admin dan Technical Officer; empat dashboard lain memerlukan pengesahan visual dalam regresi akhir atau pilot sebelum penggunaan rasmi. Tiada perubahan SQL, RLS, permission atau konfigurasi authentication dilaporkan. Pengujian bukan audit keselamatan bebas. Semua release gates terdahulu, kelulusan ICT dan sekatan data operasi sebenar kekal terpakai. Rujuk MODULE_1_16_CLOSURE.md.
 Kawalan pelepasan Modul 1.17
 PWA manifest, identiti build, pengesanan versi, banner kemas kini dan asset versioning telah dilaksanakan. Pengesahan 115/115 dilaporkan lulus; 12 polisi cache diluluskan. Pengujian kemas kini live Safari dan PWA iPhone serta pengujian offline asas lulus dalam skop semasa. Tujuh ujian standalone Safari MacBook tidak terpakai pada macOS Big Sur; pemasangan Android dan paparan ikon maskable belum disahkan. Pemeriksaan langsung Cache Storage iPhone dan pengesahan teknikal ketiadaan data sensitif dalam cache masih tertunggak. Penilaian prestasi bersifat pengalaman pengguna, bukan benchmark formal. Tiada perubahan SQL, RLS, pemetaan permission atau konfigurasi authentication dilaporkan. Tiada custom service worker atau offline transaction queue baharu. Semua release gates terdahulu, kelulusan ICT dan sekatan data operasi sebenar kekal terpakai. Pengujian bukan audit keselamatan bebas. Rujuk MODULE_1_17_CLOSURE.md.
+Kawalan pelepasan Modul 1.18
+Pengesahan integrasi akhir 8/8 dilaporkan lulus. Semakan kesediaan diluluskan pemilik projek: teruskan pembangunan menggunakan data simulasi sahaja. Semua release gates, batasan dan kerja tertunggak Modul 1.5 hingga 1.17 serta rekod terdahulu kekal terpakai tanpa pengecualian. Public registration OFF, pilot disarmed dan account mutations disabled kekal sebagai konfigurasi diluluskan; tiada audit konfigurasi langsung baharu. Penutupan teknikal bukan kelulusan pilot, penggunaan rasmi atau data operasi sebenar. Rujuk MODULE_1_18_CLOSURE.md.
 Modul seterusnya
-1.18 — Ujian regresi Fasa 1 (Final Foundation Regression).
-Gunakan semula ujian automatik sedia ada dan fokus kepada pengesahan integrasi serta risiko kritikal yang belum diliputi, tanpa mengulangi ujian bertindih. Semua release gates kekal terpakai.
-Selepas penutupan Modul 1.18, teruskan Fasa 2 — Pengurusan Surat-Menyurat mengikut roadmap yang diluluskan.
+2.1 — Pangkalan data surat (Fasa 2 — Pengurusan Surat-Menyurat).
+Semak struktur sedia ada, keperluan aliran kerja surat, permission, RLS dan integriti data sebelum migration. Gunakan data simulasi sahaja. Smart Development Protocol V1.1: gabungkan langkah berkaitan, gunakan semula ujian sedia ada dan fokus pada risiko sebenar. Semua release gates kekal terpakai.
 ---
 PAUTAN PEMBANGUNAN
 Repositori:
@@ -808,3 +816,4 @@ Synthetic data only during prototyping
 Project Status
 Phase 0 - System Planning
 Status: In Progress
+2.0 (checkpoint)	15 Disember 2026	Penutupan teknikal Modul 1.18 dan Fasa 1 selepas commit; 8/8 pengesahan integrasi lulus; keputusan kesediaan diluluskan; semua release gates dikekalkan; Modul 2.1 seterusnya; tiada pindaan skop.
