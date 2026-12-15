@@ -266,9 +266,13 @@ void main() {
       await expectLater(repository.list(CorrespondenceRequest.list(), expectedIdentity: identity), failsWith(CorrespondenceError.recoveryRestricted));
       expect(calls, 0);
     });
-    test('missing session blocked', () async {
+    test('missing or invalid session blocked', () async {
       current = null;
       await expectLater(repository.list(CorrespondenceRequest.list(), expectedIdentity: identity), failsWith(CorrespondenceError.unauthenticated));
+      current = const _Identity('A', isValid: false);
+      await expectLater(repository.list(CorrespondenceRequest.list(), expectedIdentity: identity), failsWith(CorrespondenceError.unauthenticated));
+      current = identity;
+      await expectLater(repository.list(CorrespondenceRequest.list(), expectedIdentity: const _Identity('A', isValid: false)), failsWith(CorrespondenceError.unauthenticated));
       expect(calls, 0);
     });
     test('session mismatch before request blocked', () async {
