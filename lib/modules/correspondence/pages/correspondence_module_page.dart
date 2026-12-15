@@ -5,6 +5,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
 import '../runtime/correspondence_runtime.dart';
 import '../models/correspondence_dashboard_navigation.dart';
+import 'correspondence_list_page.dart';
 
 /// Development dashboard. No correspondence RPC is called from this page.
 class CorrespondenceModulePage extends StatefulWidget {
@@ -173,6 +174,16 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
     }
     if (_destination != CorrespondenceDashboardDestination.dashboard) {
+      if (_destination != CorrespondenceDashboardDestination.files) {
+        return CorrespondenceListPage(
+          key: ValueKey(_destination),
+          destination: _destination,
+          allowsAccess: () => mounted &&
+              _runtime?.isAvailable == true &&
+              _destination.allows(widget.permissions),
+          onBack: () => _open(CorrespondenceDashboardDestination.dashboard),
+        );
+      }
       return _preview(isDark);
     }
     // Permission snapshot controls presentation only. No RPC is enabled.
