@@ -118,7 +118,7 @@ class CorrespondenceRequest {
     String? title, bool? isActive}) => CorrespondenceRequest._('update_file_reference', {
       ..._version(id, expectedVersion), 'p_data': _payload({
         if (title != null) 'title': _required(title, 500),
-        if (isActive != null) 'is_active': isActive,
+        'is_active': ?isActive,
       }),
     });
   factory CorrespondenceRequest.submit({required String id, required int expectedVersion}) =>
