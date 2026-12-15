@@ -1167,6 +1167,14 @@ final processing = _busy ||
                           key: ValueKey('correspondence-${identity.userId}-${identity.sessionId}-${permissions.join(",")}'),
                           identity: identity,
                           allowsAccess: allowsCorrespondence,
+                          allowsIncomingRegistration: () {
+                            final role = UserRole.fromCode('administration');
+                            return allowsCorrespondence() &&
+                                allowsSettingsAction('correspondence.create') &&
+                                role != null &&
+                                _accessProfileRuntime?.controller.result.profile
+                                    ?.hasRole(role) == true;
+                          },
                           permissions: Set<String>.unmodifiable(permissions),
                         );
                 } else if (selected == AppDestination.profile) {
