@@ -6,6 +6,8 @@ import '../../../widgets/app_card.dart';
 import '../runtime/correspondence_runtime.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
+import '../repositories/correspondence_simulated_list.dart';
+import '../models/correspondence_models.dart';
 
 /// Development dashboard. No correspondence RPC is called from this page.
 class CorrespondenceModulePage extends StatefulWidget {
@@ -113,7 +115,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   }
 
   Widget _metric(String label, IconData icon, bool isDark,
-      CorrespondenceDashboardDestination destination) {
+      CorrespondenceDashboardDestination destination, int? count) {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,8 +124,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           const SizedBox(height: 8),
           Text(label, style: AppTypography.bodyMedium(isDark)),
           const SizedBox(height: 4),
-          Text('—', style: AppTypography.headingLarge(isDark)),
-          const Text('Data belum tersedia'),
+          Text(count?.toString() ?? '—', style: AppTypography.headingLarge(isDark)),
+          Text(count == null ? 'Data simulasi tidak tersedia' : 'Rekod simulasi'),
           TextButton(
             onPressed: () => _open(destination),
             child: const Text('Buka halaman'),
@@ -187,6 +189,16 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       }
       return _preview(isDark);
     }
+    // Local fixtures only. Never use the production runtime repository here.
+    SimulatedCorrespondenceDashboard? summary;
+    try {
+      summary = SimulatedCorrespondenceDashboard.load();
+    } catch (_) {
+      summary = null;
+    }
+    if (_runtime?.isAvailable != true) {
+      return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
+    }
     // Permission snapshot controls presentation only. No RPC is enabled.
     final canCreate = widget.permissions.contains('correspondence.create');
     return ListView(
@@ -205,22 +217,26 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
               Text('Modul dalam pembangunan',
                   style: AppTypography.headingSmall(isDark)),
               const SizedBox(height: 8),
-              const Text('Data operasi sebenar belum dibenarkan. Statistik '
-                  'dan tindakan akan tersedia selepas pengesahan berkaitan.'),
+              const Text('MOD SIMULASI — Statistik dan surat terkini menggunakan '
+                  'data rekaan sahaja. Data operasi sebenar belum dibenarkan.'),
             ],
           ),
         ),
         const SizedBox(height: 20),
         _responsiveTiles([
-          _metric('Surat Masuk', Icons.inbox, isDark, CorrespondenceDashboardDestination.incoming),
-          _metric('Surat Keluar', Icons.send, isDark, CorrespondenceDashboardDestination.outgoing),
-          _metric('Tindakan Saya', Icons.assignment, isDark, CorrespondenceDashboardDestination.myActions),
-          _metric('Selesai', Icons.check_circle_outline, isDark, CorrespondenceDashboardDestination.completed),
+          _metric('Surat Masuk', Icons.inbox, isDark, CorrespondenceDashboardDestination.incoming,
+              summary?.counts[CorrespondenceDashboardDestination.incoming]),
+          _metric('Surat Keluar', Icons.send, isDark, CorrespondenceDashboardDestination.outgoing,
+              summary?.counts[CorrespondenceDashboardDestination.outgoing]),
+          _metric('Tindakan Saya', Icons.assignment, isDark, CorrespondenceDashboardDestination.myActions,
+              summary?.counts[CorrespondenceDashboardDestination.myActions]),
+          _metric('Selesai', Icons.check_circle_outline, isDark, CorrespondenceDashboardDestination.completed,
+              summary?.counts[CorrespondenceDashboardDestination.completed]),
         ]),
         const SizedBox(height: 20),
         Text('Tindakan Pantas', style: AppTypography.headingSmall(isDark)),
         const SizedBox(height: 8),
-        const Text('Carian dan fail tersedia sebagai pratonton. Pendaftaran belum diaktifkan.'),
+        const Text('Carian menggunakan data simulasi. Pengurusan fail masih pratonton. Pendaftaran belum diaktifkan.'),
         const SizedBox(height: 12),
         _responsiveTiles([
           if (canCreate) _action('Daftar Surat Masuk', Icons.mail_outline),
@@ -234,12 +250,27 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         const SizedBox(height: 12),
         AppCard(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.mail_outline, size: 32),
-              const SizedBox(height: 8),
-              Text('Paparan rekod belum diaktifkan',
-                  style: AppTypography.bodyMedium(isDark),
-                  textAlign: TextAlign.center),
+              if (summary == null)
+                const Text('Statistik simulasi tidak dapat dimuatkan.')
+              else if (summary.recent.isEmpty)
+                const Text('Tiada surat simulasi.')
+              else
+                for (final record in summary.recent) ...[
+                  Text(record.subject, style: AppTypography.bodyMedium(isDark)),
+                  Text('${record.registrationNumber ?? "—"} · '
+                      '${record.direction == LetterDirection.incoming ? "Surat Masuk" : "Surat Keluar"}',
+                      style: AppTypography.caption(isDark)),
+                  const Divider(),
+                ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => _open(CorrespondenceDashboardDestination.search),
+                  child: const Text('Lihat semua surat'),
+                ),
+              ),
             ],
           ),
         ),
