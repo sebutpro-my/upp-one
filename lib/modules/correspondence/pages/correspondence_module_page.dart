@@ -15,12 +15,14 @@ class CorrespondenceModulePage extends StatefulWidget {
   final AccessSessionIdentity identity;
   final bool Function() allowsAccess;
   final Set<String> permissions;
+  final bool Function()? allowsIncomingRegistration;
 
   const CorrespondenceModulePage({
     super.key,
     required this.identity,
     required this.allowsAccess,
     this.permissions = const <String>{},
+    this.allowsIncomingRegistration,
   });
 
   @override
@@ -189,6 +191,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       }
       return CorrespondenceIncomingFormPage(
         allowsAccess: () => _canPreviewIncoming && _incomingFormOpen,
+        scope: _runtime!.scope,
+        allowsRegistration: () => _canPreviewIncoming &&
+            (widget.allowsIncomingRegistration?.call() ?? false),
         onBack: () {
           if (mounted) {
             setState(() => _incomingFormOpen = false);
