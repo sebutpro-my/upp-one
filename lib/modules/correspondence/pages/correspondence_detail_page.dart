@@ -13,12 +13,16 @@ class CorrespondenceDetailPage extends StatelessWidget {
   final VoidCallback onBack;
   final AccessSessionIdentity? identity;
   final bool Function()? allowsAssignment;
+  final bool Function()? allowsPicAction;
+  final bool Function()? allowsIncomingClosure;
+  final String? Function(int, String, String)? onIncomingAction;
   final List<JsonMap> minutes;
   final String? Function(int, String, List<String>, String)? onAssign;
 
   const CorrespondenceDetailPage({super.key, required this.record,
     required this.allowsAccess, required this.onBack,
-    this.identity, this.allowsAssignment, this.minutes = const [], this.onAssign});
+    this.identity, this.allowsAssignment, this.minutes = const [], this.onAssign,
+    this.allowsPicAction, this.allowsIncomingClosure, this.onIncomingAction});
 
   String _status(LetterStatus value) => switch (value) {
     LetterStatus.registered => 'Berdaftar',
@@ -112,6 +116,42 @@ class CorrespondenceDetailPage extends StatelessWidget {
           const Text('Penetapan PIC tidak tersedia untuk peranan atau status surat ini.'),
       ]),
       const SizedBox(height: 12),
+      if (r.direction == LetterDirection.incoming &&
+          (allowsPicAction?.call() == true || allowsIncomingClosure?.call() == true))
+        _section('Tindakan surat masuk (simulasi)', [
+          const Text('Pegawai Simulasi A ialah persona rekaan, bukan identiti akaun sebenar.'),
+          for (final minute in minutes)
+            for (final pic in (minute['pics'] as List).whereType<String>())
+              if (allowsIncomingClosure?.call() == true || pic == 'Pegawai Simulasi A') ...[
+                _field('PIC tindakan', pic),
+                _field('Arahan tindakan', minute['instruction'] as String?),
+                _field('Status PIC', pic != 'Pegawai Simulasi A' ? 'Menunggu tindakan' :
+                  switch (minute['action_steps']) {
+                    1 => 'Dalam tindakan', 2 => 'Tugasan selesai', _ => 'Menunggu tindakan',
+                  }),
+                if (pic == 'Pegawai Simulasi A' && minute['action_notes'] != null)
+                  _field('Catatan tindakan', minute['action_notes'] as String?),
+                if (minute['closure_instruction'] != null && allowsIncomingClosure?.call() == true)
+                  _field('Pengesahan Ketua Unit', minute['closure_instruction'] as String?),
+              ],
+          if (!r.isArchived && onIncomingAction != null &&
+              const [LetterStatus.awaitingAction, LetterStatus.inProgress].contains(r.status)) ...[
+            if (allowsPicAction?.call() == true && minutes.any((m) =>
+                (m['pics'] as List).contains('Pegawai Simulasi A') && m['action_steps'] != 2))
+              _IncomingActionForm(key: ValueKey('${r.id}-pic-${r.version}'),
+                operation: minutes.any((m) => (m['pics'] as List).contains('Pegawai Simulasi A') &&
+                    m['action_steps'] == 1) ? 'finish' : 'start',
+                allowed: () => allowsAccess() && allowsPicAction?.call() == true,
+                submit: (op, notes) => onIncomingAction!(r.version, op, notes)),
+            if (allowsIncomingClosure?.call() == true && r.status == LetterStatus.inProgress &&
+                minutes.isNotEmpty && minutes.every((m) => m['action_steps'] == 2 &&
+                  (m['pics'] as List).length == 1 && (m['pics'] as List).contains('Pegawai Simulasi A')))
+              _IncomingActionForm(key: ValueKey('${r.id}-close-${r.version}'),
+                operation: 'close',
+                allowed: () => allowsAccess() && allowsIncomingClosure?.call() == true,
+                submit: (op, notes) => onIncomingAction!(r.version, op, notes)),
+          ],
+        ]),
       _section('Sejarah rekod', [
         _field('Rekod diwujudkan (UTC)', r.createdAt),
         _field('Kemas kini terakhir (UTC)', r.updatedAt),
@@ -276,6 +316,45 @@ class _AssignmentPreviewState extends State<_AssignmentPreview> {
       TextButton(onPressed: _reset, child: const Text('Set semula')),
       ElevatedButton(onPressed: widget.onAssign == null ? null : () => _review(submit: true),
           child: const Text('Simpan minit & PIC (simulasi)')),
+    ]);
+  }
+}
+
+
+class _IncomingActionForm extends StatefulWidget {
+  final String operation;
+  final bool Function() allowed;
+  final String? Function(String, String) submit;
+  const _IncomingActionForm({super.key, required this.operation,
+    required this.allowed, required this.submit});
+  @override
+  State<_IncomingActionForm> createState() => _IncomingActionFormState();
+}
+
+class _IncomingActionFormState extends State<_IncomingActionForm> {
+  final _notes = TextEditingController();
+  String? _error;
+  @override
+  void dispose() { _notes.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.allowed()) return const Text('Akses tindakan tidak tersedia.');
+    final label = switch (widget.operation) {
+      'start' => 'Mula tindakan (simulasi)',
+      'finish' => 'Selesaikan tugasan (simulasi)',
+      _ => 'Sahkan surat selesai (simulasi)',
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (widget.operation != 'start') TextField(controller: _notes,
+        maxLength: 4000, maxLines: 3,
+        decoration: InputDecoration(labelText: widget.operation == 'close'
+          ? 'Catatan pengesahan *' : 'Catatan penyelesaian *')),
+      if (_error != null) Text(_error!),
+      ElevatedButton(onPressed: () {
+        if (!widget.allowed()) return;
+        final error = widget.submit(widget.operation, _notes.text);
+        if (error != null && mounted) setState(() => _error = error);
+      }, child: Text(label)),
     ]);
   }
 }
