@@ -272,6 +272,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
       }
       return CorrespondenceOutgoingFormPage(
+        fileReferences: List<FileReference>.unmodifiable(_files),
         allowsAccess: () => _canPreviewOutgoing && _outgoingFormOpen,
         scope: _runtime!.scope,
         registrationStore: _registrationStore!,
