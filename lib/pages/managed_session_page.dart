@@ -1282,6 +1282,15 @@ final processing = _busy ||
                                 _accessProfileRuntime?.controller.result.profile
                                     ?.hasRole(role) == true;
                           },
+                          allowsOutgoingRegistration: () {
+                            final administration = UserRole.fromCode('administration');
+                            final technical = UserRole.fromCode('technical_officer');
+                            final profile = _accessProfileRuntime?.controller.result.profile;
+                            return allowsCorrespondence() &&
+                                allowsSettingsAction('correspondence.create') &&
+                                ((administration != null && profile?.hasRole(administration) == true) ||
+                                 (technical != null && profile?.hasRole(technical) == true));
+                          },
                           permissions: Set<String>.unmodifiable(permissions),
                         );
                 } else if (selected == AppDestination.profile) {
