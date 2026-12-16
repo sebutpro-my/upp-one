@@ -13,10 +13,12 @@ class CorrespondenceDetailPage extends StatelessWidget {
   final VoidCallback onBack;
   final AccessSessionIdentity? identity;
   final bool Function()? allowsAssignment;
+  final List<JsonMap> minutes;
+  final String? Function(int, String, List<String>, String)? onAssign;
 
   const CorrespondenceDetailPage({super.key, required this.record,
     required this.allowsAccess, required this.onBack,
-    this.identity, this.allowsAssignment});
+    this.identity, this.allowsAssignment, this.minutes = const [], this.onAssign});
 
   String _status(LetterStatus value) => switch (value) {
     LetterStatus.registered => 'Berdaftar',
@@ -87,12 +89,22 @@ class CorrespondenceDetailPage extends StatelessWidget {
       _section('Lampiran dokumen', [const Text('Belum tersedia — Fasa 3.')]),
       const SizedBox(height: 12),
       _section('Minit & PIC', [
+        if (allowsAssignment?.call() == true)
+          for (final minute in minutes) ...[
+            _field('Arahan minit', minute['instruction'] as String),
+            _field('PIC', (minute['pics'] as List).join(', ')),
+            _field('Tarikh sasaran', minute['due'] as String?),
+            _field('Masa penetapan (UTC)', minute['created_at'] as String),
+            const Divider(),
+          ],
         if (identity != null && allowsAssignment?.call() == true &&
             r.direction == LetterDirection.incoming &&
             const [LetterStatus.awaitingMinutes, LetterStatus.awaitingAction,
               LetterStatus.inProgress].contains(r.status))
           _AssignmentPreview(
             key: ValueKey(r.id), recordId: r.id, identity: identity!,
+            version: r.version, onAssign: onAssign,
+            assigned: minutes.expand((m) => (m['pics'] as List).whereType<String>()).toSet(),
             allowsAccess: () => allowsAccess() &&
                 allowsAssignment?.call() == true,
           )
@@ -111,14 +123,18 @@ class CorrespondenceDetailPage extends StatelessWidget {
 }
 
 
-/// Synthetic form only; assignment mutation is intentionally not enabled yet.
+/// Synthetic form only; no live assignment RPC.
 class _AssignmentPreview extends StatefulWidget {
   final String recordId;
+  final int version;
+  final Set<String> assigned;
+  final String? Function(int, String, List<String>, String)? onAssign;
   final AccessSessionIdentity identity;
   final bool Function() allowsAccess;
 
   const _AssignmentPreview({super.key, required this.recordId,
-    required this.identity, required this.allowsAccess});
+    required this.identity, required this.allowsAccess, required this.version,
+    required this.assigned, this.onAssign});
 
   @override
   State<_AssignmentPreview> createState() => _AssignmentPreviewState();
@@ -147,7 +163,8 @@ class _AssignmentPreviewState extends State<_AssignmentPreview> {
         due is String && due.length <= 10 && selected is List) {
       _instruction.text = instruction;
       _due.text = due;
-      _selected.addAll(selected.whereType<String>().where(_names.contains));
+      _selected.addAll(selected.whereType<String>().where(_names.contains)
+          .where((name) => !widget.assigned.contains(name)));
     }
   }
 
@@ -171,7 +188,7 @@ class _AssignmentPreviewState extends State<_AssignmentPreview> {
         parsed.toIso8601String().substring(0, 10) == value;
   }
 
-  void _review() {
+  void _review({bool submit = false}) {
     if (!widget.allowsAccess()) return;
     final instruction = _instruction.text.trim();
     final due = _due.text.trim();
@@ -183,7 +200,26 @@ class _AssignmentPreviewState extends State<_AssignmentPreview> {
       } else if (!_validDate(due)) {
         _message = 'Tarikh sasaran tidak sah. Gunakan YYYY-MM-DD.';
       } else {
-        _message = 'Borang sah. Penetapan belum disimpan; fungsi simpan akan diaktifkan pada langkah seterusnya.';
+        if (!submit) {
+          _message = 'Borang sah. Sedia untuk disimpan.';
+          return;
+        }
+        final save = widget.onAssign;
+        if (save == null) {
+          _message = 'Fungsi simpan tidak tersedia.';
+          return;
+        }
+        final error = save(widget.version, instruction, _selected.toList(), due);
+        if (error != null) {
+          _message = error;
+          return;
+        }
+        _instruction.clear();
+        _due.clear();
+        _selected.clear();
+        FileManagementRecovery.clear(FileManagementRecovery.assignmentDraft);
+        _saved = true;
+        _message = 'Minit dan PIC simulasi berjaya disimpan.';
       }
     });
   }
@@ -218,8 +254,9 @@ class _AssignmentPreviewState extends State<_AssignmentPreview> {
       const Text('Pilih PIC * (boleh lebih daripada seorang)'),
       for (final name in _names)
         CheckboxListTile(
-          title: Text(name), value: _selected.contains(name),
-          onChanged: (value) {
+          title: Text(widget.assigned.contains(name) ? '$name (sudah ditetapkan)' : name),
+          value: _selected.contains(name),
+          onChanged: widget.assigned.contains(name) ? null : (value) {
             if (!widget.allowsAccess()) return;
             if (value == true) {
               _selected.add(name);
@@ -235,9 +272,10 @@ class _AssignmentPreviewState extends State<_AssignmentPreview> {
           : 'Input sementara tidak dapat disimpan dalam pelayar.'),
       if (_message.isNotEmpty) Text(_message),
       const SizedBox(height: 8),
-      OutlinedButton(onPressed: _review, child: const Text('Semak borang')),
+      OutlinedButton(onPressed: () => _review(), child: const Text('Semak borang')),
       TextButton(onPressed: _reset, child: const Text('Set semula')),
-      const ElevatedButton(onPressed: null, child: Text('Simpan minit & PIC — belum aktif')),
+      ElevatedButton(onPressed: widget.onAssign == null ? null : () => _review(submit: true),
+          child: const Text('Simpan minit & PIC (simulasi)')),
     ]);
   }
 }
