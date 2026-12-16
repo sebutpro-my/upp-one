@@ -8,6 +8,8 @@ import '../../../widgets/app_card.dart';
 import '../runtime/correspondence_runtime.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
+import 'correspondence_file_management_page.dart';
+import '../repositories/correspondence_simulated_file_references.dart';
 import 'correspondence_incoming_form_page.dart';
 import 'correspondence_outgoing_form_page.dart';
 import '../repositories/correspondence_simulated_list.dart';
@@ -23,6 +25,8 @@ class CorrespondenceModulePage extends StatefulWidget {
   final bool Function()? allowsIncomingRegistration;
   final bool Function()? allowsOutgoingRegistration;
 
+  final bool Function()? allowsFileUpdate;
+
   const CorrespondenceModulePage({
     super.key,
     required this.identity,
@@ -30,6 +34,7 @@ class CorrespondenceModulePage extends StatefulWidget {
     this.permissions = const <String>{},
     this.allowsIncomingRegistration,
     this.allowsOutgoingRegistration,
+    this.allowsFileUpdate,
   });
 
   @override
@@ -40,6 +45,8 @@ class CorrespondenceModulePage extends StatefulWidget {
 class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   CorrespondenceRuntime? _runtime;
   SimulatedCorrespondenceRegistration? _registrationStore;
+  List<FileReference> _files = [];
+  bool _startCreatingFile = false;
   bool _incomingFormOpen = false;
   bool _outgoingFormOpen = false;
   static const subpageStorageKey = 'upp_one.correspondence.navigation.v1';
@@ -105,7 +112,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       for (final destination in CorrespondenceDashboardDestination.values) {
         if (destination.name == data['destination'] &&
             destination.allows(widget.permissions)) {
-          _destination = destination;
+          _startCreatingFile = false;
+      _destination = destination;
           return;
         }
       }
@@ -136,6 +144,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         identity: widget.identity,
         allowsAccess: () => mounted && widget.allowsAccess(),
       );
+      _files = createSimulatedFileReferences().toList();
       _registrationStore = SimulatedCorrespondenceRegistration(
         identity: widget.identity,
       );
@@ -191,40 +200,10 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     setState(() {
       _incomingFormOpen = false;
       _outgoingFormOpen = false;
+      _startCreatingFile = false;
       _destination = destination;
     });
     _saveSubpage();
-  }
-
-  Widget _preview(bool isDark) {
-    return ListView(
-      key: ValueKey('correspondence_preview_${_destination.name}'),
-      padding: const EdgeInsets.all(20),
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => _open(CorrespondenceDashboardDestination.dashboard),
-            icon: const Icon(Icons.arrow_back),
-            label: const Text('Kembali ke Surat Menyurat'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(_destination.label, style: AppTypography.headingLarge(isDark)),
-        const SizedBox(height: 16),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Pratonton halaman', style: AppTypography.headingSmall(isDark)),
-              const SizedBox(height: 8),
-              const Text('Navigasi tersedia. Paparan data dan operasi surat '
-                  'belum diaktifkan dalam build ini.'),
-            ],
-          ),
-        ),
-      ],
-    );
   }
 
   Widget _metric(String label, IconData icon, bool isDark,
@@ -331,7 +310,19 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           onBack: () => _open(CorrespondenceDashboardDestination.dashboard),
         );
       }
-      return _preview(isDark);
+      return CorrespondenceFileManagementPage(
+        records: _files,
+        startCreating: _startCreatingFile,
+        allowsAccess: () => mounted && _runtime?.isAvailable == true &&
+            widget.allowsAccess() && widget.permissions.contains('correspondence.view'),
+        allowsCreate: () => mounted && _runtime?.isAvailable == true &&
+            widget.permissions.contains('correspondence.create') &&
+            (widget.allowsIncomingRegistration?.call() ?? false),
+        allowsUpdate: () => mounted && _runtime?.isAvailable == true &&
+            widget.permissions.contains('correspondence.update') &&
+            (widget.allowsFileUpdate?.call() ?? false),
+        onBack: () => _open(CorrespondenceDashboardDestination.dashboard),
+      );
     }
     // Local fixtures only. Never use the production runtime repository here.
     SimulatedCorrespondenceDashboard? summary;
@@ -417,7 +408,17 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           ),
           _action('Carian Surat', Icons.search, destination: CorrespondenceDashboardDestination.search),
           _action('Pengurusan Fail', Icons.folder_open, destination: CorrespondenceDashboardDestination.files),
-          if (canCreate) _action('Daftar Fail', Icons.create_new_folder),
+          if (canCreate && (widget.allowsIncomingRegistration?.call() ?? false))
+            OutlinedButton.icon(
+              onPressed: () {
+                _open(CorrespondenceDashboardDestination.files);
+                if (mounted && _destination == CorrespondenceDashboardDestination.files) {
+                  setState(() => _startCreatingFile = true);
+                }
+              },
+              icon: const Icon(Icons.create_new_folder),
+              label: const Text('Daftar Fail'),
+            ),
         ]),
         const SizedBox(height: 20),
         Text('Surat Terkini', style: AppTypography.headingSmall(isDark)),
