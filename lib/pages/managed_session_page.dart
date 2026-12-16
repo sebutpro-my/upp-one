@@ -1282,6 +1282,14 @@ final processing = _busy ||
                                 _accessProfileRuntime?.controller.result.profile
                                     ?.hasRole(role) == true;
                           },
+                          allowsAssignment: () {
+                            final role = UserRole.fromCode('unit_head');
+                            return allowsCorrespondence() &&
+                                allowsSettingsAction('correspondence.assign') &&
+                                role != null &&
+                                _accessProfileRuntime?.controller.result.profile
+                                    ?.hasRole(role) == true;
+                          },
                           allowsFileUpdate: () {
                             final role = UserRole.fromCode('administration');
                             return allowsCorrespondence() &&
