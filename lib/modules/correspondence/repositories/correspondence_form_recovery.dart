@@ -15,6 +15,7 @@ class CorrespondenceFormRecovery {
   static void clearAll() {
     clear();
     clear(outgoing: true);
+    FileManagementRecovery.clearAll();
   }
 
   static void clear({bool outgoing = false}) {
@@ -80,5 +81,42 @@ class CorrespondenceFormRecovery {
     } catch (_) {
       return false;
     }
+  }
+}
+
+/// Session-bound synthetic file catalogue and editor recovery only.
+class FileManagementRecovery {
+  static const draft = 'upp_one.simulation.file_editor.v1';
+  static const catalogue = 'upp_one.simulation.file_catalogue.v1';
+  static void clear(String key) {
+    try { removeRecoveryValue(key); } catch (_) {}
+  }
+  static void clearAll() { clear(draft); clear(catalogue); }
+  static Map<String, dynamic>? read(String key, AccessSessionIdentity identity) {
+    try {
+      final raw = readRecoveryValue(key);
+      if (raw == null) return null;
+      final data = jsonDecode(raw);
+      if (data is! Map<String, dynamic> || !identity.isValid ||
+          data['user'] != identity.userId || data['session'] != identity.sessionId) {
+        clear(key); return null;
+      }
+      if (key == draft) {
+        final time = DateTime.tryParse(data['savedAt'] as String? ?? '');
+        final age = time == null ? null : DateTime.now().toUtc().difference(time);
+        if (age == null || age.isNegative || age >= const Duration(minutes: 30)) {
+          clear(key); return null;
+        }
+      }
+      return data;
+    } catch (_) { clear(key); return null; }
+  }
+  static bool save(String key, AccessSessionIdentity identity, Map<String, Object?> data) {
+    if (!identity.isValid) return false;
+    try {
+      final raw = jsonEncode({...data, 'user': identity.userId,
+        'session': identity.sessionId, 'savedAt': DateTime.now().toUtc().toIso8601String()});
+      return writeRecoveryValue(key, raw) && readRecoveryValue(key) == raw;
+    } catch (_) { return false; }
   }
 }
