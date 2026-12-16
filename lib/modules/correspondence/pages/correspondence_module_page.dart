@@ -31,6 +31,7 @@ class CorrespondenceModulePage extends StatefulWidget {
   final bool Function()? allowsAssignment;
   final bool Function()? allowsPicAction;
   final bool Function()? allowsIncomingClosure;
+  final bool Function(String)? allowsOutgoingAction;
 
   const CorrespondenceModulePage({
     super.key,
@@ -43,6 +44,7 @@ class CorrespondenceModulePage extends StatefulWidget {
     this.allowsAssignment,
     this.allowsPicAction,
     this.allowsIncomingClosure,
+    this.allowsOutgoingAction,
   });
 
   @override
@@ -55,6 +57,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   SimulatedCorrespondenceRegistration? _registrationStore;
   List<FileReference> _files = [];
   List<JsonMap> _minutes = [];
+  List<JsonMap> _outgoingHistory = [];
   bool _startCreatingFile = false;
   String? _detailId;
   bool _incomingFormOpen = false;
@@ -184,6 +187,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         } catch (_) { FileManagementRecovery.clear(FileManagementRecovery.catalogue); }
       }
       _minutes = [];
+      _outgoingHistory = [];
       final minutes = FileManagementRecovery.read(
           FileManagementRecovery.assignments, widget.identity);
       if (minutes != null) {
@@ -199,6 +203,25 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         } catch (_) {
           _minutes = [];
           FileManagementRecovery.clear(FileManagementRecovery.assignments);
+        }
+      }
+      if (minutes != null) {
+        try {
+          final events = minutes['outgoing_history'];
+          if (events is List) {
+            _outgoingHistory = events.map(RpcJson.object).toList();
+            for (final event in _outgoingHistory) {
+              RpcJson.uuid(RpcJson.text(event, 'record_id'));
+              RpcJson.timestamp(RpcJson.text(event, 'created_at'));
+              RpcJson.text(event, 'notes');
+              if (!const ['under_review', 'returned', 'awaiting_signature',
+                'signed', 'sent'].contains(event['status'])) {
+                throw StateError('Invalid simulated status');
+              }
+            }
+          }
+        } catch (_) {
+          _outgoingHistory = [];
         }
       }
       // Explicit, independent fixtures for the two simulation roles.
@@ -332,7 +355,76 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
             (m['pics'] as List).contains('Pegawai Simulasi A') && _steps(m) < 2),
       };
     }
+    for (final id in _outgoingHistory.map((e) => e['record_id'] as String).toSet()) {
+      final record = findSimulatedCorrespondence(id, base);
+      if (record == null || record.direction != LetterDirection.outgoing) continue;
+      final events = _outgoingEvents(id);
+      rows[id] = <String, Object?>{
+        'id': record.id, 'direction': 'outgoing',
+        'registration_number': record.registrationNumber,
+        'reference_number': record.referenceNumber,
+        'file_reference_id': record.fileReferenceId, 'subject': record.subject,
+        'letter_date': record.letterDate, 'received_date': record.receivedDate,
+        'outgoing_date': events.last['status'] == 'sent'
+            ? (events.last['created_at'] as String).substring(0, 10) : record.outgoingDate,
+        'category': record.category, 'priority': rpcEnumValue(record.priority),
+        'visibility': rpcEnumValue(record.visibility), 'status': events.last['status'],
+        'created_at': record.createdAt, 'updated_at': events.last['created_at'],
+        'version': record.version + events.length, 'archived_at': record.archivedAt,
+        'sender': record.sender, 'recipient': record.recipient, 'notes': record.notes,
+        'created_by': record.createdBy,
+      };
+    }
     return rows.values.toList();
+  }
+
+  List<JsonMap> _outgoingEvents(String id) =>
+      _outgoingHistory.where((e) => e['record_id'] == id).toList();
+
+  bool _canOutgoing(String operation) {
+    final permission = switch (operation) {
+      'return' => 'correspondence.review',
+      'approve' => 'correspondence.approve',
+      'submit' || 'sign' || 'send' => 'correspondence.update',
+      _ => '',
+    };
+    return mounted && _runtime?.isAvailable == true && widget.allowsAccess() &&
+        permission.isNotEmpty && widget.permissions.contains(permission) &&
+        (operation != 'approve' || widget.permissions.contains('correspondence.review')) &&
+        widget.allowsOutgoingAction?.call(operation) == true;
+  }
+
+  String? _updateOutgoing(String id, int version, String operation, String notes) {
+    if (!_canOutgoing(operation)) return 'Akses tindakan tidak tersedia.';
+    final record = _findRecord(id);
+    if (record == null || record.version != version || record.isArchived ||
+        record.direction != LetterDirection.outgoing) {
+      return 'Rekod berubah atau tidak tersedia.';
+    }
+    final nextStatus = switch (operation) {
+      'submit' when record.status == LetterStatus.draft ||
+          record.status == LetterStatus.returned => 'under_review',
+      'return' when record.status == LetterStatus.underReview => 'returned',
+      'approve' when record.status == LetterStatus.underReview => 'awaiting_signature',
+      'sign' when record.status == LetterStatus.awaitingSignature => 'signed',
+      'send' when record.status == LetterStatus.signed => 'sent',
+      _ => null,
+    };
+    if (nextStatus == null) return 'Peralihan status tidak sah.';
+    final text = notes.trim();
+    if (text.runes.length > 4000 || text.isEmpty) {
+      return 'Masukkan catatan (maksimum 4000 aksara).';
+    }
+    final next = <JsonMap>[..._outgoingHistory, {
+      'record_id': id, 'status': nextStatus, 'notes': text,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }];
+    if (!FileManagementRecovery.save(FileManagementRecovery.assignments,
+        widget.identity, {'records': _minutes, 'outgoing_history': next})) {
+      return 'Tindakan tidak dapat disimpan dalam sesi pelayar.';
+    }
+    setState(() => _outgoingHistory = next);
+    return null;
   }
 
   List<JsonMap> _history(String id) =>
@@ -392,7 +484,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     final next = <JsonMap>[for (final row in _minutes)
       if (identical(row, target)) replacement else row];
     if (!FileManagementRecovery.save(FileManagementRecovery.assignments,
-        widget.identity, {'records': next})) {
+        widget.identity, {'records': next, 'outgoing_history': _outgoingHistory})) {
       return 'Tindakan tidak dapat disimpan dalam sesi pelayar.';
     }
     setState(() => _minutes = next);
@@ -433,7 +525,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       'created_at': DateTime.now().toUtc().toIso8601String(),
     }];
     if (!FileManagementRecovery.save(FileManagementRecovery.assignments,
-        widget.identity, {'records': next})) {
+        widget.identity, {'records': next, 'outgoing_history': _outgoingHistory})) {
       return 'Minit tidak dapat disimpan dalam sesi pelayar.';
     }
     setState(() => _minutes = next);
@@ -536,6 +628,10 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         record: _findRecord(detailId),
         identity: widget.identity,
         minutes: _history(detailId),
+        outgoingHistory: _outgoingEvents(detailId),
+        allowsOutgoingAction: _canOutgoing,
+        onOutgoingAction: (version, operation, notes) =>
+            _updateOutgoing(detailId, version, operation, notes),
         allowsPicAction: () => _canPic,
         allowsIncomingClosure: () => _canClose,
         onIncomingAction: (version, operation, notes) =>
