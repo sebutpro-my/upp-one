@@ -88,10 +88,11 @@ class CorrespondenceFormRecovery {
 class FileManagementRecovery {
   static const draft = 'upp_one.simulation.file_editor.v1';
   static const catalogue = 'upp_one.simulation.file_catalogue.v1';
+  static const assignmentDraft = 'upp_one.simulation.assignment_editor.v1';
   static void clear(String key) {
     try { removeRecoveryValue(key); } catch (_) {}
   }
-  static void clearAll() { clear(draft); clear(catalogue); }
+  static void clearAll() { clear(draft); clear(catalogue); clear(assignmentDraft); }
   static Map<String, dynamic>? read(String key, AccessSessionIdentity identity) {
     try {
       final raw = readRecoveryValue(key);
@@ -101,7 +102,7 @@ class FileManagementRecovery {
           data['user'] != identity.userId || data['session'] != identity.sessionId) {
         clear(key); return null;
       }
-      if (key == draft) {
+      if (key == draft || key == assignmentDraft) {
         final time = DateTime.tryParse(data['savedAt'] as String? ?? '');
         final age = time == null ? null : DateTime.now().toUtc().difference(time);
         if (age == null || age.isNegative || age >= const Duration(minutes: 30)) {
