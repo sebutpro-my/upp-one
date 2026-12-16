@@ -15,6 +15,7 @@ class CorrespondenceListPage extends StatefulWidget {
   final CorrespondenceDashboardDestination destination;
   final bool Function() allowsAccess;
   final VoidCallback onBack;
+  final ValueChanged<CorrespondenceRecord>? onOpenRecord;
   final CorrespondenceReadScope scope;
   final List<JsonMap> Function()? additionalRecords;
 
@@ -25,6 +26,7 @@ class CorrespondenceListPage extends StatefulWidget {
     required this.onBack,
     required this.scope,
     this.additionalRecords,
+    this.onOpenRecord,
   });
 
   @override
@@ -282,7 +284,26 @@ class _CorrespondenceListPageState extends State<CorrespondenceListPage> {
                       if (items.isEmpty) const Text('Tiada rekod simulasi sepadan.'),
                       for (final record in items) ...[
                         const Divider(),
-                        Text(record.subject, style: AppTypography.bodyMedium(isDark)),
+                        TextButton(
+                          onPressed: widget.onOpenRecord == null ? null : () {
+                            if (widget.allowsAccess() && _list.canRead) {
+                              widget.onOpenRecord?.call(record);
+                            }
+                          },
+                          child: Text(record.subject, style: AppTypography.bodyMedium(isDark)),
+                        ),
+                        if (widget.onOpenRecord != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () {
+                                if (widget.allowsAccess() && _list.canRead) {
+                                  widget.onOpenRecord?.call(record);
+                                }
+                              },
+                              child: const Text('Lihat butiran'),
+                            ),
+                          ),
                         Text('${record.registrationNumber ?? "—"} · ${record.referenceNumber ?? "—"}'),
                         Text('${record.direction == LetterDirection.incoming ? "Surat masuk" : "Surat keluar"} · ${_statusLabels[record.status] ?? record.status.name}'),
                         Text('Keutamaan: ${switch (record.priority) { LetterPriority.normal => "Biasa", LetterPriority.urgent => "Segera", LetterPriority.critical => "Kritikal" }}'),
