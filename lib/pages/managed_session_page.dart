@@ -1314,6 +1314,26 @@ final processing = _busy ||
                                 _accessProfileRuntime?.controller.result.profile
                                     ?.hasRole(role) == true;
                           },
+                          allowsOutgoingAction: (operation) {
+                            final profile = _accessProfileRuntime?.controller.result.profile;
+                            bool hasRole(String code) {
+                              final role = UserRole.fromCode(code);
+                              return role != null && profile?.hasRole(role) == true;
+                            }
+                            if (!allowsCorrespondence()) return false;
+                            return switch (operation) {
+                              'submit' => allowsSettingsAction('correspondence.update') &&
+                                  (hasRole('administration') || hasRole('technical_officer')),
+                              'return' => allowsSettingsAction('correspondence.review') &&
+                                  (hasRole('unit_head') || hasRole('management')),
+                              'approve' => allowsSettingsAction('correspondence.review') &&
+                                  allowsSettingsAction('correspondence.approve') &&
+                                  (hasRole('unit_head') || hasRole('management')),
+                              'sign' || 'send' => allowsSettingsAction('correspondence.update') &&
+                                  hasRole('administration'),
+                              _ => false,
+                            };
+                          },
                           allowsOutgoingRegistration: () {
                             final administration = UserRole.fromCode('administration');
                             final technical = UserRole.fromCode('technical_officer');
