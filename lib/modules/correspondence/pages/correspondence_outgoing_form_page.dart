@@ -3,20 +3,29 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
 import '../models/correspondence_models.dart';
+import '../models/correspondence_request_models.dart';
 import '../controllers/correspondence_read_controllers.dart';
+import '../controllers/correspondence_mutation_controller.dart';
+import '../repositories/supabase_correspondence_repository.dart';
+import '../repositories/correspondence_simulated_registration.dart';
+import '../models/correspondence_result_models.dart';
 import '../repositories/correspondence_form_recovery.dart';
 
-/// Outgoing form preview only. No mutation or RPC is enabled.
+/// Local registration only. Temporary browser recovery for simulated input.
 class CorrespondenceOutgoingFormPage extends StatefulWidget {
   final bool Function() allowsAccess;
   final VoidCallback onBack;
   final CorrespondenceReadScope scope;
+  final bool Function() allowsRegistration;
+  final SimulatedCorrespondenceRegistration registrationStore;
 
   const CorrespondenceOutgoingFormPage({
     super.key,
     required this.allowsAccess,
     required this.onBack,
     required this.scope,
+    required this.allowsRegistration,
+    required this.registrationStore,
   });
 
   @override
@@ -37,11 +46,35 @@ class _CorrespondenceOutgoingFormPageState
   LetterPriority _priority = LetterPriority.normal;
   LetterVisibility _visibility = LetterVisibility.restricted;
   bool _validated = false;
+  bool _testing = false;
+  bool _saved = false;
   bool _restored = false;
   bool? _recoveryAvailable;
+  bool get _locked => _testing || _saved || _mutation.needsReconciliation;
+  String? _testMessage;
+  late final CorrespondenceMutationController _mutation;
+
+  bool get _canTest => _allowed && widget.scope.isCurrent &&
+      widget.allowsRegistration();
+
   @override
   void initState() {
     super.initState();
+    final scope = CorrespondenceReadScope(
+      identity: widget.scope.identity,
+      currentIdentity: widget.scope.currentIdentity,
+      allowsAccess: () => _canTest,
+    );
+    _mutation = CorrespondenceMutationController(scope,
+      SupabaseCorrespondenceRepository.withDependencies(
+        isServiceReady: () => true,
+        isRecoveryRestricted: () => !scope.isCurrent,
+        identityProvider: scope.currentIdentity,
+        runRpc: (name, params) => widget.registrationStore.register(
+          name, params, allowsAccess: () => scope.isCurrent,
+        ),
+      ),
+    );
     if (widget.scope.isCurrent && _allowed) {
       final data = CorrespondenceFormRecovery.read(widget.scope.identity, outgoing: true);
       if (data != null) {
@@ -58,7 +91,7 @@ class _CorrespondenceOutgoingFormPageState
   }
 
   void _persistInput() {
-    if (!_allowed || !widget.scope.isCurrent) {
+    if (!_allowed || !widget.scope.isCurrent || _locked) {
       return;
     }
     final fields = _fields.map((field) => field.text).toList();
@@ -74,7 +107,55 @@ class _CorrespondenceOutgoingFormPageState
     );
   }
 
-  bool get _allowed => mounted && widget.scope.isCurrent && widget.allowsAccess();
+  String? _optional(TextEditingController field) {
+    final value = field.text.trim();
+    return value.isEmpty ? null : value;
+  }
+
+  Future<void> _testRequest() async {
+    if (!_canTest || _testing || _saved ||
+        (!_mutation.needsReconciliation && !(_form.currentState?.validate() ?? false))) {
+      return;
+    }
+    setState(() { _testing = true; _testMessage = null; });
+    String message;
+    try {
+      bool accepted;
+      if (_mutation.needsReconciliation) {
+        accepted = await _mutation.retryCreation();
+      } else {
+      final request = CorrespondenceRequest.createOutgoing(
+        requestId: SimulatedCorrespondenceRegistration.newId(), subject: _subject.text.trim(),
+        sender: _sender.text.trim(), recipient: _recipient.text.trim(),
+        referenceNumber: _optional(_reference), letterDate: _optional(_letterDate),
+        category: _optional(_category), notes: _optional(_notes),
+        priority: _priority, visibility: _visibility,
+      );
+      accepted = await _mutation.submit(request);
+      }
+      if (accepted && _mutation.phase == CorrespondenceMutationPhase.succeeded) {
+        _saved = true;
+        if (_canTest) {
+          CorrespondenceFormRecovery.clear(outgoing: true);
+        }
+        message = 'Draf simulasi berjaya disimpan. Status: Draf. Tiada data dihantar ke Supabase.';
+      } else if (_mutation.error == CorrespondenceError.duplicate) {
+        message = 'Permintaan draf berganda ditolak.';
+      } else if (_mutation.needsReconciliation) {
+        message = 'Keputusan belum disahkan. Cuba semula permintaan yang sama.';
+      } else {
+        message = 'Penyimpanan draf simulasi tidak dapat disahkan.';
+      }
+    } catch (_) {
+      message = 'Permintaan tidak sah atau pendaftaran tidak tersedia.';
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() { _testing = false; _testMessage = _canTest ? message : null; });
+  }
+
+  bool get _allowed => mounted && widget.allowsAccess();
 
   List<TextEditingController> get _fields => [
     _reference, _subject, _sender, _recipient,
@@ -83,6 +164,7 @@ class _CorrespondenceOutgoingFormPageState
 
   @override
   void dispose() {
+    _mutation.dispose();
     for (final field in _fields) {
       field.dispose();
     }
@@ -90,9 +172,10 @@ class _CorrespondenceOutgoingFormPageState
   }
 
   void _changed() {
-    if (_allowed && widget.scope.isCurrent) {
+    if (_allowed && widget.scope.isCurrent && !_locked) {
       setState(() {
         _validated = false;
+        _testMessage = null;
         _persistInput();
       });
     }
@@ -127,7 +210,7 @@ class _CorrespondenceOutgoingFormPageState
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: controller,
-      enabled: _allowed,
+      enabled: !_locked,
       maxLines: lines,
       maxLength: max,
       decoration: InputDecoration(labelText: requiredField ? '$label *' : label,
@@ -142,7 +225,7 @@ class _CorrespondenceOutgoingFormPageState
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: controller,
-      enabled: _allowed,
+      enabled: !_locked,
       maxLength: 10,
       decoration: InputDecoration(labelText: requiredField ? '$label *' : label,
           hintText: 'YYYY-MM-DD', border: const OutlineInputBorder()),
@@ -152,7 +235,7 @@ class _CorrespondenceOutgoingFormPageState
   );
 
   void _validate() {
-    if (!_allowed) {
+    if (!_allowed || _testing) {
       return;
     }
     final valid = _form.currentState?.validate() ?? false;
@@ -160,19 +243,22 @@ class _CorrespondenceOutgoingFormPageState
   }
 
   void _reset() {
-    if (!_allowed) {
+    if (!_allowed || _testing || _mutation.needsReconciliation) {
       return;
     }
+    _mutation.resetCompleted();
     _form.currentState?.reset();
     for (final field in _fields) {
       field.clear();
     }
     setState(() {
+      _saved = false;
       _restored = false;
       _recoveryAvailable = null;
       _priority = LetterPriority.normal;
       _visibility = LetterVisibility.restricted;
       _validated = false;
+      _testMessage = null;
     });
     CorrespondenceFormRecovery.clear(outgoing: true);
   }
@@ -187,19 +273,19 @@ class _CorrespondenceOutgoingFormPageState
       padding: const EdgeInsets.all(20),
       children: [
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-          onPressed: widget.onBack, icon: const Icon(Icons.arrow_back),
+          onPressed: _testing ? null : widget.onBack, icon: const Icon(Icons.arrow_back),
           label: const Text('Kembali ke Surat Menyurat'),
         )),
         Text('Daftar Surat Keluar', style: AppTypography.headingLarge(isDark)),
         const SizedBox(height: 12),
         AppCard(child: const Text('MOD SIMULASI — Gunakan maklumat rekaan sahaja. '
-            'Pratonton borang draf sahaja. Tiada rekod disimpan atau dihantar.')),
+            'Rekod sementara dalam sesi tab pelayar. Tiada data dihantar.')),
         const SizedBox(height: 16),
-        if (_recoveryAvailable != null)
+        if (!_saved && _recoveryAvailable != null)
           AppCard(child: Text(_recoveryAvailable == false
               ? 'Penyimpanan input sementara tidak tersedia pada pelayar ini.'
               : _restored
-                  ? 'Input simulasi dipulihkan. Sila semak sebelum mendaftar.'
+                  ? 'Input simulasi dipulihkan. Sila semak sebelum menyimpan draf.'
                   : 'Input simulasi disimpan sementara dalam tab ini (30 minit).')),
         AppCard(child: Form(key: _form, child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -221,9 +307,9 @@ class _CorrespondenceOutgoingFormPageState
                 DropdownMenuItem(value: LetterPriority.urgent, child: Text('Keutamaan: Segera')),
                 DropdownMenuItem(value: LetterPriority.critical, child: Text('Keutamaan: Kritikal')),
               ],
-              onChanged: !_allowed ? null : (value) {
+              onChanged: _locked ? null : (value) {
                 if (value != null && _allowed) {
-                  setState(() { _priority = value; _validated = false; _persistInput(); });
+                  setState(() { _priority = value; _validated = false; _testMessage = null; _persistInput(); });
                 }
               },
             ),
@@ -233,9 +319,9 @@ class _CorrespondenceOutgoingFormPageState
                 DropdownMenuItem(value: LetterVisibility.restricted, child: Text('Keterlihatan: Terhad')),
                 DropdownMenuItem(value: LetterVisibility.normal, child: Text('Keterlihatan: Biasa')),
               ],
-              onChanged: !_allowed ? null : (value) {
+              onChanged: _locked ? null : (value) {
                 if (value != null && _allowed) {
-                  setState(() { _visibility = value; _validated = false; _persistInput(); });
+                  setState(() { _visibility = value; _validated = false; _testMessage = null; _persistInput(); });
                 }
               },
             ),
@@ -243,11 +329,14 @@ class _CorrespondenceOutgoingFormPageState
             _text(_notes, 'Catatan', 4000, lines: 3),
             const Text('* Medan wajib'),
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: _validate, child: const Text('Semak borang')),
-            OutlinedButton(onPressed: _reset, child: const Text('Set semula')),
-            const OutlinedButton(onPressed: null, child: Text('Simpan draf — belum aktif')),
-            const Text('Status awal selepas penciptaan: Draf. Penyimpanan belum diaktifkan.'),
-            if (_validated) const Text('Semakan input lulus.'),
+            OutlinedButton(onPressed: _locked ? null : _validate, child: const Text('Semak borang')),
+            OutlinedButton(onPressed: _testing || _mutation.needsReconciliation ? null : _reset, child: Text(_saved ? 'Cipta draf lain' : 'Set semula')),
+            OutlinedButton(onPressed: _canTest && !_testing && !_saved ? _testRequest : null,
+              child: Text(_testing ? 'Menyimpan...' : _mutation.needsReconciliation
+                  ? 'Cuba semula permintaan sama' : 'Simpan draf (simulasi)')),
+            if (!_canTest) const Text('Penyimpanan draf memerlukan peranan Pentadbiran atau Pegawai Teknikal serta permission pendaftaran.'),
+            if (_canTest && _testMessage != null) Text(_testMessage!),
+            if (_validated && !_saved) const Text('Semakan input lulus.'),
           ],
         ))),
       ],
