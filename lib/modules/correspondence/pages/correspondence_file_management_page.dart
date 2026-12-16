@@ -1,19 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_typography.dart';
+import '../../../core/services/supabase_access_profile_service.dart';
+import '../repositories/correspondence_form_recovery.dart';
 import '../../../widgets/app_card.dart';
 import '../models/correspondence_models.dart';
 
 /// Local synthetic catalogue only. No production data or RPC.
 class CorrespondenceFileManagementPage extends StatefulWidget {
   final List<FileReference> records;
+  final AccessSessionIdentity identity;
+  final bool Function(List<FileReference>) persistRecords;
   final bool Function() allowsAccess;
   final bool Function() allowsCreate;
   final bool Function() allowsUpdate;
   final VoidCallback onBack;
   final bool startCreating;
 
-  const CorrespondenceFileManagementPage({super.key, required this.records,
+  const CorrespondenceFileManagementPage({super.key, required this.records, required this.identity, required this.persistRecords,
     required this.allowsAccess, required this.allowsCreate,
     required this.allowsUpdate, required this.onBack, this.startCreating = false});
 
@@ -31,17 +35,57 @@ class _CorrespondenceFileManagementPageState extends State<CorrespondenceFileMan
   FileReference? _selected;
   bool _active = true;
   String? _error;
+  bool _recoveryAvailable = true;
 
   @override
   void initState() {
     super.initState();
-    if (widget.startCreating && widget.allowsAccess() && widget.allowsCreate()) {
+    final draft = FileManagementRecovery.read(FileManagementRecovery.draft, widget.identity);
+    if (draft != null && widget.allowsAccess()) {
+      final id = draft['id'];
+      final number = draft['number'];
+      final title = draft['title'];
+      final active = draft['active'];
+      FileReference? selected;
+      for (final record in widget.records) {
+        if (record.id == id && record.version == draft['version']) selected = record;
+      }
+      if (number is String && title is String && active is bool &&
+          number.runes.length <= 200 && title.runes.length <= 500 &&
+          (id == null ? widget.allowsCreate() : selected != null && widget.allowsUpdate())) {
+        _selected = selected;
+        _number.text = number;
+        _title.text = title;
+        _active = active;
+        _editing = true;
+      } else {
+        FileManagementRecovery.clear(FileManagementRecovery.draft);
+      }
+    }
+    if (!_editing && widget.startCreating && widget.allowsAccess() && widget.allowsCreate()) {
       _editing = true;
+    }
+    _number.addListener(_persistDraft);
+    _title.addListener(_persistDraft);
+    _persistDraft();
+  }
+
+  void _persistDraft() {
+    if (!_editing || !widget.allowsAccess() ||
+        !(_selected == null ? widget.allowsCreate() : widget.allowsUpdate())) return;
+    final saved = FileManagementRecovery.save(FileManagementRecovery.draft, widget.identity, {
+      'id': _selected?.id, 'version': _selected?.version,
+      'number': _number.text, 'title': _title.text, 'active': _active,
+    });
+    if (_recoveryAvailable != saved && mounted) {
+      setState(() => _recoveryAvailable = saved);
     }
   }
 
   @override
   void dispose() {
+    _number.removeListener(_persistDraft);
+    _title.removeListener(_persistDraft);
     _number.dispose();
     _title.dispose();
     super.dispose();
@@ -57,9 +101,11 @@ class _CorrespondenceFileManagementPageState extends State<CorrespondenceFileMan
       _error = null;
       _editing = true;
     });
+    _persistDraft();
   }
 
   void _cancel() {
+    FileManagementRecovery.clear(FileManagementRecovery.draft);
     setState(() {
       _editing = false;
       _selected = null;
@@ -101,11 +147,13 @@ class _CorrespondenceFileManagementPageState extends State<CorrespondenceFileMan
       'updated_at': now,
       'version': (old?.version ?? 0) + 1,
     });
-    if (old == null) {
-      widget.records.add(record);
-    } else {
-      widget.records[index] = record;
+    final next = widget.records.toList();
+    if (old == null) { next.add(record); } else { next[index] = record; }
+    if (!widget.persistRecords(next)) {
+      setState(() => _error = 'Simpanan sesi tidak tersedia. Rekod belum disimpan.');
+      return;
     }
+    widget.records..clear()..addAll(next);
     _cancel();
   }
 
@@ -123,7 +171,7 @@ class _CorrespondenceFileManagementPageState extends State<CorrespondenceFileMan
       Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _editing ? _cancel : widget.onBack, icon: const Icon(Icons.arrow_back), label: Text(_editing ? 'Kembali ke senarai fail' : 'Kembali ke Surat Menyurat'))),
       Text('Pengurusan Fail', style: AppTypography.headingLarge(dark)),
       const SizedBox(height: 8),
-      const Text('MOD SIMULASI — Rekod rekaan dalam memori modul sahaja. Jangan masukkan data rasmi.'),
+      const Text('MOD SIMULASI — Rekod rekaan dalam sesi pelayar sahaja. Jangan masukkan data rasmi.'),
       const SizedBox(height: 16),
       if (_editing) AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(_selected == null ? 'Tambah Nombor Fail' : 'Kemaskini Fail', style: AppTypography.headingSmall(dark)),
@@ -131,7 +179,8 @@ class _CorrespondenceFileManagementPageState extends State<CorrespondenceFileMan
         TextField(controller: _number, readOnly: _selected != null, enabled: canSave, decoration: const InputDecoration(labelText: 'Nombor fail induk')),
         const SizedBox(height: 12),
         TextField(controller: _title, enabled: canSave, decoration: const InputDecoration(labelText: 'Tajuk fail'), maxLines: 2),
-        if (_selected != null) SwitchListTile(title: const Text('Fail aktif'), value: _active, onChanged: canSave ? (v) => setState(() => _active = v) : null),
+        if (_selected != null) SwitchListTile(title: const Text('Fail aktif'), value: _active, onChanged: canSave ? (v) { setState(() => _active = v); _persistDraft(); } : null),
+        if (!_recoveryAvailable) const Text('Pemulihan input tidak tersedia dalam pelayar ini.'),
         if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         const SizedBox(height: 12),
         ElevatedButton(onPressed: canSave ? _save : null, child: const Text('Simpan (simulasi)')),
