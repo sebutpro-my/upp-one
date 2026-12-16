@@ -383,7 +383,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       target = own.single;
       final steps = _steps(target);
       if (!((operation == 'start' && steps == 0) ||
-          (operation == 'finish' && steps == 1))) return 'Peralihan tindakan tidak sah.';
+          (operation == 'finish' && steps == 1))) {
+        return 'Peralihan tindakan tidak sah.';
+      }
       replacement = {...target, 'action_steps': steps + 1,
         'action_notes': text, 'action_at': stamp};
     }
