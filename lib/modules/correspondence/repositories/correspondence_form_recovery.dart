@@ -88,11 +88,12 @@ class CorrespondenceFormRecovery {
 class FileManagementRecovery {
   static const draft = 'upp_one.simulation.file_editor.v1';
   static const catalogue = 'upp_one.simulation.file_catalogue.v1';
+  static const assignments = 'upp_one.simulation.assignments.v1';
   static const assignmentDraft = 'upp_one.simulation.assignment_editor.v1';
   static void clear(String key) {
     try { removeRecoveryValue(key); } catch (_) {}
   }
-  static void clearAll() { clear(draft); clear(catalogue); clear(assignmentDraft); }
+  static void clearAll() { clear(draft); clear(catalogue); clear(assignmentDraft); clear(assignments); }
   static Map<String, dynamic>? read(String key, AccessSessionIdentity identity) {
     try {
       final raw = readRecoveryValue(key);
