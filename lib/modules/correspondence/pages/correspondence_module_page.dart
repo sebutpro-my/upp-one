@@ -50,6 +50,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   CorrespondenceRuntime? _runtime;
   SimulatedCorrespondenceRegistration? _registrationStore;
   List<FileReference> _files = [];
+  List<JsonMap> _minutes = [];
   bool _startCreatingFile = false;
   String? _detailId;
   bool _incomingFormOpen = false;
@@ -178,6 +179,24 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           _files = rows.map(FileReference.fromJson).toList();
         } catch (_) { FileManagementRecovery.clear(FileManagementRecovery.catalogue); }
       }
+      _minutes = [];
+      final minutes = FileManagementRecovery.read(
+          FileManagementRecovery.assignments, widget.identity);
+      if (minutes != null) {
+        try {
+          _minutes = (minutes['records'] as List).map(RpcJson.object).toList();
+          for (final minute in _minutes) {
+            RpcJson.uuid(RpcJson.text(minute, 'record_id'));
+            RpcJson.text(minute, 'instruction');
+            RpcJson.timestamp(RpcJson.text(minute, 'created_at'));
+            RpcJson.list(minute['pics'], (value) => value as String);
+            RpcJson.optionalDate(minute, 'due');
+          }
+        } catch (_) {
+          _minutes = [];
+          FileManagementRecovery.clear(FileManagementRecovery.assignments);
+        }
+      }
       _registrationStore = SimulatedCorrespondenceRegistration(
         identity: widget.identity,
       );
@@ -257,13 +276,89 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     _saveSubpage();
   }
 
+  // Synthetic persona A is the sample "my actions" identity, never an auth user.
+  List<JsonMap> _snapshot() {
+    final base = _registrationStore!.snapshot();
+    final rows = <String, JsonMap>{for (final row in base) row['id'] as String: row};
+    for (final id in _minutes.map((m) => m['record_id'] as String).toSet()) {
+      final record = findSimulatedCorrespondence(id, base);
+      if (record == null) continue;
+      final history = _history(id);
+      final status = record.status == LetterStatus.awaitingMinutes
+          ? LetterStatus.awaitingAction : record.status;
+      rows[id] = <String, Object?>{
+        'id': record.id, 'direction': rpcEnumValue(record.direction),
+        'registration_number': record.registrationNumber,
+        'reference_number': record.referenceNumber,
+        'file_reference_id': record.fileReferenceId, 'subject': record.subject,
+        'letter_date': record.letterDate, 'received_date': record.receivedDate,
+        'outgoing_date': record.outgoingDate, 'category': record.category,
+        'priority': rpcEnumValue(record.priority),
+        'visibility': rpcEnumValue(record.visibility), 'status': rpcEnumValue(status),
+        'created_at': record.createdAt, 'updated_at': history.last['created_at'],
+        'version': record.version + history.length, 'archived_at': record.archivedAt,
+        'sender': record.sender, 'recipient': record.recipient, 'notes': record.notes,
+        'created_by': record.createdBy,
+        'simulation_assigned_to_me': history.any((m) =>
+            (m['pics'] as List).contains('Pegawai Simulasi A')) ||
+            record.status == LetterStatus.awaitingAction ||
+            record.status == LetterStatus.inProgress,
+      };
+    }
+    return rows.values.toList();
+  }
+
+  List<JsonMap> _history(String id) =>
+      _minutes.where((m) => m['record_id'] == id).toList();
+
+  String? _assign(String id, int version, String instruction,
+      List<String> pics, String due) {
+    if (!mounted || _runtime?.isAvailable != true || !widget.allowsAccess() ||
+        !widget.permissions.contains('correspondence.assign') ||
+        widget.allowsAssignment?.call() != true) {
+      return 'Akses penetapan tidak tersedia.';
+    }
+    final record = _findRecord(id);
+    if (record == null || record.version != version || record.isArchived ||
+        record.direction != LetterDirection.incoming ||
+        !const [LetterStatus.awaitingMinutes, LetterStatus.awaitingAction,
+          LetterStatus.inProgress].contains(record.status)) {
+      return 'Rekod berubah atau status tidak membenarkan penetapan.';
+    }
+    const names = ['Pegawai Simulasi A', 'Pegawai Simulasi B', 'Pegawai Simulasi C'];
+    if (instruction.trim().isEmpty || instruction.runes.length > 4000 ||
+        pics.isEmpty || pics.toSet().length != pics.length ||
+        !pics.every(names.contains)) {
+      return 'Maklumat minit atau PIC tidak sah.';
+    }
+    try {
+      if (due.isNotEmpty) RpcJson.date(due);
+    } catch (_) {
+      return 'Tarikh sasaran tidak sah.';
+    }
+    if (_history(id).any((m) => (m['pics'] as List).any(pics.contains))) {
+      return 'PIC sudah mempunyai penetapan aktif pada surat ini.';
+    }
+    final next = <JsonMap>[..._minutes, {
+      'record_id': id, 'instruction': instruction.trim(), 'pics': pics.toList(),
+      'due': due.isEmpty ? null : due,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }];
+    if (!FileManagementRecovery.save(FileManagementRecovery.assignments,
+        widget.identity, {'records': next})) {
+      return 'Minit tidak dapat disimpan dalam sesi pelayar.';
+    }
+    setState(() => _minutes = next);
+    return null;
+  }
+
   CorrespondenceRecord? _findRecord(String id) {
     if (_runtime?.isAvailable != true || !widget.allowsAccess() ||
         !widget.permissions.contains('correspondence.view')) {
       return null;
     }
     try {
-      return findSimulatedCorrespondence(id, _registrationStore!.snapshot());
+      return findSimulatedCorrespondence(id, _snapshot());
     } catch (_) {
       return null;
     }
@@ -352,6 +447,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         key: ValueKey(detailId),
         record: _findRecord(detailId),
         identity: widget.identity,
+        minutes: _history(detailId),
+        onAssign: (version, instruction, pics, due) =>
+            _assign(detailId, version, instruction, pics, due),
         allowsAssignment: () => mounted &&
             _runtime?.isAvailable == true && widget.allowsAccess() &&
             widget.permissions.contains('correspondence.assign') &&
@@ -399,7 +497,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           key: ValueKey(_destination),
           destination: _destination,
           scope: _runtime!.scope,
-          additionalRecords: _registrationStore!.snapshot,
+          additionalRecords: _snapshot,
           onOpenRecord: _openDetail,
           allowsAccess: () => mounted &&
               _runtime?.isAvailable == true &&
@@ -427,7 +525,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     SimulatedCorrespondenceDashboard? summary;
     try {
       summary = SimulatedCorrespondenceDashboard.load(
-        additionalRecords: _registrationStore!.snapshot(),
+        additionalRecords: _snapshot(),
       );
     } catch (_) {
       summary = null;
@@ -464,7 +562,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
               summary?.counts[CorrespondenceDashboardDestination.incoming]),
           _metric('Surat Keluar', Icons.send, isDark, CorrespondenceDashboardDestination.outgoing,
               summary?.counts[CorrespondenceDashboardDestination.outgoing]),
-          _metric('Tindakan Saya', Icons.assignment, isDark, CorrespondenceDashboardDestination.myActions,
+          _metric('Tindakan Saya (Simulasi A)', Icons.assignment, isDark, CorrespondenceDashboardDestination.myActions,
               summary?.counts[CorrespondenceDashboardDestination.myActions]),
           _metric('Selesai', Icons.check_circle_outline, isDark, CorrespondenceDashboardDestination.completed,
               summary?.counts[CorrespondenceDashboardDestination.completed]),
