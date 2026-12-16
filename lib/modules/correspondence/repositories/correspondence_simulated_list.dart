@@ -52,7 +52,9 @@ JsonMap _simulatedList(String name, JsonMap params,
       'visibility': 'restricted', 'status': status,
       'created_at': stamp, 'updated_at': stamp, 'version': 1,
     };
-    candidates.add(row);
+    if (!additionalRecords.any((item) => item['id'] == row['id'])) {
+      candidates.add(row);
+    }
   }
   candidates.sort((a, b) {
     final order = DateTime.parse(b['created_at'] as String)
@@ -75,7 +77,8 @@ JsonMap _simulatedList(String name, JsonMap params,
     }
     // Synthetic active assignment, not a real user or permission mapping.
     if (params['p_assigned_to_me'] == true &&
-        !(isIncoming && (status == 'awaiting_action' || status == 'in_progress'))) {
+        !(isIncoming && (status == 'awaiting_action' || status == 'in_progress') &&
+            (row['simulation_assigned_to_me'] != false))) {
       continue;
     }
     if (search.isNotEmpty && !['subject', 'registration_number', 'reference_number']
