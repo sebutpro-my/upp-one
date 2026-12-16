@@ -29,6 +29,8 @@ class CorrespondenceModulePage extends StatefulWidget {
 
   final bool Function()? allowsFileUpdate;
   final bool Function()? allowsAssignment;
+  final bool Function()? allowsPicAction;
+  final bool Function()? allowsIncomingClosure;
 
   const CorrespondenceModulePage({
     super.key,
@@ -39,6 +41,8 @@ class CorrespondenceModulePage extends StatefulWidget {
     this.allowsOutgoingRegistration,
     this.allowsFileUpdate,
     this.allowsAssignment,
+    this.allowsPicAction,
+    this.allowsIncomingClosure,
   });
 
   @override
@@ -197,6 +201,23 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           FileManagementRecovery.clear(FileManagementRecovery.assignments);
         }
       }
+      // Explicit, independent fixtures for the two simulation roles.
+      for (final fixture in <JsonMap>[
+        {'record_id': '00000000-0000-4000-8000-000000000030',
+          'instruction': 'Semak tapak dan sediakan laporan simulasi.',
+          'pics': ['Pegawai Simulasi A'], 'due': null,
+          'created_at': '2026-12-01T01:00:00Z'},
+        {'record_id': '00000000-0000-4000-8000-000000000032',
+          'instruction': 'Sediakan laporan semakan simulasi.',
+          'pics': ['Pegawai Simulasi A'], 'due': null,
+          'created_at': '2026-12-01T01:00:00Z', 'action_steps': 2,
+          'action_notes': 'Laporan simulasi telah disediakan.',
+          'action_at': '2026-12-01T02:00:00Z'},
+      ]) {
+        if (!_minutes.any((row) => row['record_id'] == fixture['record_id'])) {
+          _minutes.add(fixture);
+        }
+      }
       _registrationStore = SimulatedCorrespondenceRegistration(
         identity: widget.identity,
       );
@@ -284,8 +305,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       final record = findSimulatedCorrespondence(id, base);
       if (record == null) continue;
       final history = _history(id);
-      final status = record.status == LetterStatus.awaitingMinutes
+      final closed = history.any((m) => m['closed_at'] != null);
+      final started = history.any((m) => _steps(m) > 0);
+      final status = closed ? LetterStatus.completed : started
+          ? LetterStatus.inProgress : record.status == LetterStatus.awaitingMinutes
           ? LetterStatus.awaitingAction : record.status;
+      final timestamps = history.expand((m) => [m['created_at'],
+        m['action_at'], m['closed_at']]).whereType<String>().toList()
+        ..sort((a, b) => DateTime.parse(a).compareTo(DateTime.parse(b)));
       rows[id] = <String, Object?>{
         'id': record.id, 'direction': rpcEnumValue(record.direction),
         'registration_number': record.registrationNumber,
@@ -295,14 +322,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         'outgoing_date': record.outgoingDate, 'category': record.category,
         'priority': rpcEnumValue(record.priority),
         'visibility': rpcEnumValue(record.visibility), 'status': rpcEnumValue(status),
-        'created_at': record.createdAt, 'updated_at': history.last['created_at'],
-        'version': record.version + history.length, 'archived_at': record.archivedAt,
+        'created_at': record.createdAt, 'updated_at': timestamps.last,
+        'version': record.version + history.length +
+            history.fold<int>(0, (total, m) => total + _steps(m) +
+              (m['closed_at'] == null ? 0 : 1)), 'archived_at': record.archivedAt,
         'sender': record.sender, 'recipient': record.recipient, 'notes': record.notes,
         'created_by': record.createdBy,
-        'simulation_assigned_to_me': history.any((m) =>
-            (m['pics'] as List).contains('Pegawai Simulasi A')) ||
-            record.status == LetterStatus.awaitingAction ||
-            record.status == LetterStatus.inProgress,
+        'simulation_assigned_to_me': !closed && history.any((m) =>
+            (m['pics'] as List).contains('Pegawai Simulasi A') && _steps(m) < 2),
       };
     }
     return rows.values.toList();
@@ -310,6 +337,65 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
 
   List<JsonMap> _history(String id) =>
       _minutes.where((m) => m['record_id'] == id).toList();
+
+  int _steps(JsonMap row) => switch (row['action_steps']) {
+    1 => 1, 2 => 2, _ => 0,
+  };
+
+  bool get _canPic => mounted && _runtime?.isAvailable == true &&
+      widget.allowsAccess() && widget.permissions.contains('correspondence.update') &&
+      widget.allowsPicAction?.call() == true;
+
+  bool get _canClose => mounted && _runtime?.isAvailable == true &&
+      widget.allowsAccess() && widget.permissions.contains('correspondence.review') &&
+      widget.allowsIncomingClosure?.call() == true;
+
+  bool _allCompleted(List<JsonMap> history) => history.isNotEmpty &&
+      history.every((m) => _steps(m) == 2 && (m['pics'] as List).length == 1 &&
+          (m['pics'] as List).contains('Pegawai Simulasi A'));
+
+  String? _updateIncoming(String id, int version, String operation, String notes) {
+    final closing = operation == 'close';
+    if (closing ? !_canClose : !_canPic) return 'Akses tindakan tidak tersedia.';
+    final record = _findRecord(id);
+    if (record == null || record.version != version || record.isArchived ||
+        record.direction != LetterDirection.incoming ||
+        !const [LetterStatus.awaitingAction, LetterStatus.inProgress].contains(record.status)) {
+      return 'Rekod berubah atau status tidak membenarkan tindakan.';
+    }
+    final text = notes.trim();
+    if (text.runes.length > 4000 || (operation != 'start' && text.isEmpty)) {
+      return 'Masukkan catatan tindakan (maksimum 4000 aksara).';
+    }
+    final history = _history(id);
+    final stamp = DateTime.now().toUtc().toIso8601String();
+    JsonMap target;
+    JsonMap replacement;
+    if (closing) {
+      if (record.status != LetterStatus.inProgress || !_allCompleted(history)) {
+        return 'Semua PIC mesti menyelesaikan tugasan terlebih dahulu.';
+      }
+      target = history.last;
+      replacement = {...target, 'closure_instruction': text, 'closed_at': stamp};
+    } else {
+      final own = history.where((m) => (m['pics'] as List).contains('Pegawai Simulasi A')).toList();
+      if (own.length != 1) return 'Tugasan Simulasi A tidak tersedia.';
+      target = own.single;
+      final steps = _steps(target);
+      if (!((operation == 'start' && steps == 0) ||
+          (operation == 'finish' && steps == 1))) return 'Peralihan tindakan tidak sah.';
+      replacement = {...target, 'action_steps': steps + 1,
+        'action_notes': text, 'action_at': stamp};
+    }
+    final next = <JsonMap>[for (final row in _minutes)
+      if (identical(row, target)) replacement else row];
+    if (!FileManagementRecovery.save(FileManagementRecovery.assignments,
+        widget.identity, {'records': next})) {
+      return 'Tindakan tidak dapat disimpan dalam sesi pelayar.';
+    }
+    setState(() => _minutes = next);
+    return null;
+  }
 
   String? _assign(String id, int version, String instruction,
       List<String> pics, String due) {
@@ -448,6 +534,10 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         record: _findRecord(detailId),
         identity: widget.identity,
         minutes: _history(detailId),
+        allowsPicAction: () => _canPic,
+        allowsIncomingClosure: () => _canClose,
+        onIncomingAction: (version, operation, notes) =>
+            _updateIncoming(detailId, version, operation, notes),
         onAssign: (version, instruction, pics, due) =>
             _assign(detailId, version, instruction, pics, due),
         allowsAssignment: () => mounted &&
