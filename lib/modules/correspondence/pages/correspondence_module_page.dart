@@ -202,13 +202,17 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
 
   bool _persistFiles(List<FileReference> records) {
     if (!mounted || _runtime?.isAvailable != true || !widget.allowsAccess()) return false;
-    return FileManagementRecovery.save(FileManagementRecovery.catalogue, widget.identity, {
+    final saved = FileManagementRecovery.save(FileManagementRecovery.catalogue, widget.identity, {
       'records': records.map((r) => <String, Object?>{
         'id': r.id, 'file_number': r.fileNumber, 'title': r.title,
         'is_active': r.isActive, 'created_at': r.createdAt,
         'updated_at': r.updatedAt, 'version': r.version,
       }).toList(),
     });
+    if (saved) {
+      setState(() => _files = List<FileReference>.of(records));
+    }
+    return saved;
   }
 
   void _releaseRuntime() {
@@ -306,7 +310,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
       }
       return CorrespondenceOutgoingFormPage(
-        fileReferences: List<FileReference>.unmodifiable(_files),
+        fileReferences: List<FileReference>.unmodifiable(
+          _files.where((file) => file.isActive),
+        ),
         allowsAccess: () => _canPreviewOutgoing && _outgoingFormOpen,
         scope: _runtime!.scope,
         registrationStore: _registrationStore!,
@@ -431,7 +437,20 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           ),
           if (canCreate) OutlinedButton.icon(
             onPressed: _canPreviewOutgoing ? () {
+              final saved = FileManagementRecovery.read(
+                FileManagementRecovery.catalogue, widget.identity,
+              );
+              List<FileReference>? latest;
+              if (saved != null) {
+                try {
+                  latest = (saved['records'] as List)
+                      .map(FileReference.fromJson).toList();
+                } catch (_) {
+                  // Keep the current session catalogue if decoding fails.
+                }
+              }
               setState(() {
+                _files = latest ?? _files;
                 _incomingFormOpen = false;
                 _outgoingFormOpen = true;
               });
