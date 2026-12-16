@@ -157,3 +157,23 @@ class SimulatedCorrespondenceDashboard {
     );
   }
 }
+
+/// Resolve a synthetic record by stable ID, including session registrations.
+CorrespondenceRecord? findSimulatedCorrespondence(String id, List<JsonMap> additionalRecords) {
+  for (final row in additionalRecords) {
+    if (row['id'] == id) {
+      return CorrespondenceRecord.fromJson(row);
+    }
+  }
+  final request = CorrespondenceRequest.list(limit: 100);
+  final page = CorrespondencePage<CorrespondenceRecord>.fromJson(
+    _simulatedList(request.rpcName, request.params),
+    CorrespondenceRecord.fromJson,
+  );
+  for (final record in page.items) {
+    if (record.id == id) {
+      return record;
+    }
+  }
+  return null;
+}
