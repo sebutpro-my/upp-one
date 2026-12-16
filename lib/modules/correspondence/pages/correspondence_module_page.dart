@@ -8,6 +8,7 @@ import '../../../widgets/app_card.dart';
 import '../runtime/correspondence_runtime.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
+import 'correspondence_detail_page.dart';
 import 'correspondence_file_management_page.dart';
 import '../repositories/correspondence_simulated_file_references.dart';
 import 'correspondence_incoming_form_page.dart';
@@ -48,6 +49,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   SimulatedCorrespondenceRegistration? _registrationStore;
   List<FileReference> _files = [];
   bool _startCreatingFile = false;
+  String? _detailId;
   bool _incomingFormOpen = false;
   bool _outgoingFormOpen = false;
   static const subpageStorageKey = 'upp_one.correspondence.navigation.v1';
@@ -69,6 +71,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       writeRecoveryValue(subpageStorageKey, jsonEncode({
         'user': widget.identity.userId,
         'session': widget.identity.sessionId,
+        'detail_id': _detailId,
         'destination': _incomingFormOpen ? 'incomingForm' :
             _outgoingFormOpen ? 'outgoingForm' : _destination.name,
       }));
@@ -116,6 +119,12 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
             destination.allows(widget.permissions)) {
           _startCreatingFile = false;
           _destination = destination;
+          final detailId = data['detail_id'];
+          if (destination != CorrespondenceDashboardDestination.files &&
+              detailId is String && _findRecord(detailId) != null) {
+            _detailId = detailId;
+            return;
+          }
           if (destination == CorrespondenceDashboardDestination.dashboard) {
             _restoreFileEditorDestination();
           }
@@ -191,6 +200,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         FileManagementRecovery.clearAll();
         _clearSubpage();
       }
+      _detailId = null;
       _incomingFormOpen = false;
       _outgoingFormOpen = false;
       _destination = CorrespondenceDashboardDestination.dashboard;
@@ -236,11 +246,40 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return;
     }
     setState(() {
+      _detailId = null;
       _incomingFormOpen = false;
       _outgoingFormOpen = false;
       _startCreatingFile = false;
       _destination = destination;
     });
+    _saveSubpage();
+  }
+
+  CorrespondenceRecord? _findRecord(String id) {
+    if (_runtime?.isAvailable != true || !widget.allowsAccess() ||
+        !widget.permissions.contains('correspondence.view')) {
+      return null;
+    }
+    try {
+      return findSimulatedCorrespondence(id, _registrationStore!.snapshot());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _openDetail(CorrespondenceRecord record) {
+    if (!mounted || _findRecord(record.id) == null) {
+      return;
+    }
+    setState(() => _detailId = record.id);
+    _saveSubpage();
+  }
+
+  void _closeDetail() {
+    if (!mounted) {
+      return;
+    }
+    setState(() => _detailId = null);
     _saveSubpage();
   }
 
@@ -305,6 +344,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         !_destination.allows(widget.permissions)) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
     }
+    final detailId = _detailId;
+    if (detailId != null) {
+      return CorrespondenceDetailPage(
+        record: _findRecord(detailId),
+        allowsAccess: () => mounted && _findRecord(detailId) != null,
+        onBack: _closeDetail,
+      );
+    }
     if (_outgoingFormOpen) {
       if (!_canPreviewOutgoing) {
         return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
@@ -345,6 +392,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           destination: _destination,
           scope: _runtime!.scope,
           additionalRecords: _registrationStore!.snapshot,
+          onOpenRecord: _openDetail,
           allowsAccess: () => mounted &&
               _runtime?.isAvailable == true &&
               _destination.allows(widget.permissions),
@@ -489,7 +537,10 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                 const Text('Tiada surat simulasi.')
               else
                 for (final record in summary.recent) ...[
-                  Text(record.subject, style: AppTypography.bodyMedium(isDark)),
+                  TextButton(
+                    onPressed: () => _openDetail(record),
+                    child: Text(record.subject, style: AppTypography.bodyMedium(isDark)),
+                  ),
                   Text('${record.registrationNumber ?? "—"} · '
                       '${record.direction == LetterDirection.incoming ? "Surat Masuk" : "Surat Keluar"}',
                       style: AppTypography.caption(isDark)),
