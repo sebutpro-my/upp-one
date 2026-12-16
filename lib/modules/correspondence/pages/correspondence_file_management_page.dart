@@ -72,7 +72,9 @@ class _CorrespondenceFileManagementPageState extends State<CorrespondenceFileMan
 
   void _persistDraft() {
     if (!_editing || !widget.allowsAccess() ||
-        !(_selected == null ? widget.allowsCreate() : widget.allowsUpdate())) return;
+        !(_selected == null ? widget.allowsCreate() : widget.allowsUpdate())) {
+      return;
+    }
     final saved = FileManagementRecovery.save(FileManagementRecovery.draft, widget.identity, {
       'id': _selected?.id, 'version': _selected?.version,
       'number': _number.text, 'title': _title.text, 'active': _active,
