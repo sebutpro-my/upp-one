@@ -133,9 +133,31 @@ void main() {
     expect(store.snapshot(), isEmpty);
   });
   test('unsupported operation rejected locally', () async {
-    await expectLater(store.register('create_outgoing_correspondence', {},
+    await expectLater(store.register('submit_correspondence', {},
       allowsAccess: () => true), throwsA(errorCode('22023')));
     expect(store.snapshot(), isEmpty);
+  });
+  test('outgoing draft creation and replay synchronize dashboard and list', () async {
+    final request = CorrespondenceRequest.createOutgoing(
+      requestId: SimulatedCorrespondenceRegistration.newId(),
+      subject: 'Ujian surat keluar', sender: 'Unit simulasi A',
+      recipient: 'Organisasi simulasi B', referenceNumber: 'TEST/OUT/001',
+    );
+    final first = await save(request);
+    final replay = await save(request);
+    expect(first['status'], 'created');
+    expect(replay['id'], first['id']);
+    expect(replay['replayed'], isTrue);
+    final record = CorrespondenceRecord.fromJson(store.snapshot().single);
+    expect(record.direction, LetterDirection.outgoing);
+    expect(record.status, LetterStatus.draft);
+    expect(record.registrationNumber, isNull);
+    expect(record.referenceNumber, 'TEST/OUT/001');
+    expect(dashboard().counts[CorrespondenceDashboardDestination.outgoing], 19);
+    expect(dashboard().counts[CorrespondenceDashboardDestination.incoming], 18);
+    await list.search((cursor) => CorrespondenceRequest.list(
+      direction: LetterDirection.outgoing, search: 'TEST/OUT/001', cursor: cursor));
+    expect(list.items.single.id, first['id']);
   });
   test('separate stores isolate records', () async {
     await save(request());
