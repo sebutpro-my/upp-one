@@ -18,6 +18,7 @@ class CorrespondenceOutgoingFormPage extends StatefulWidget {
   final CorrespondenceReadScope scope;
   final bool Function() allowsRegistration;
   final SimulatedCorrespondenceRegistration registrationStore;
+  final List<FileReference> fileReferences;
 
   const CorrespondenceOutgoingFormPage({
     super.key,
@@ -26,6 +27,7 @@ class CorrespondenceOutgoingFormPage extends StatefulWidget {
     required this.scope,
     required this.allowsRegistration,
     required this.registrationStore,
+    this.fileReferences = const <FileReference>[],
   });
 
   @override
@@ -37,6 +39,11 @@ class _CorrespondenceOutgoingFormPageState
     extends State<CorrespondenceOutgoingFormPage> {
   final _form = GlobalKey<FormState>();
   final _reference = TextEditingController();
+  bool _pickerOpen = false;
+  String _fileQuery = '';
+  FileReference? _selectedFile;
+  final _volume = TextEditingController();
+  final _sequence = TextEditingController();
   final _subject = TextEditingController();
   final _sender = TextEditingController();
   final _recipient = TextEditingController();
@@ -165,6 +172,8 @@ class _CorrespondenceOutgoingFormPageState
   @override
   void dispose() {
     _mutation.dispose();
+    _volume.dispose();
+    _sequence.dispose();
     for (final field in _fields) {
       field.dispose();
     }
@@ -234,6 +243,86 @@ class _CorrespondenceOutgoingFormPageState
     ),
   );
 
+  bool get _canChooseReference => _allowed && widget.scope.isCurrent && !_locked;
+
+  String get _generatedReference {
+    final file = _selectedFile;
+    if (file == null) return '';
+    final volume = _volume.text.trim();
+    final sequence = _sequence.text.trim();
+    return '${file.fileNumber}${volume.isEmpty ? '' : ' JLD $volume'}'
+        '${sequence.isEmpty ? '' : ' ($sequence)'}';
+  }
+
+  Widget _referencePicker() {
+    final query = _fileQuery.trim().toLowerCase();
+    final matches = widget.fileReferences.where((file) => file.isActive &&
+        (file.fileNumber.toLowerCase().contains(query) ||
+            file.title.toLowerCase().contains(query))).toList()
+      ..sort((a, b) => a.fileNumber.compareTo(b.fileNumber));
+    final selected = _selectedFile;
+    final validSelection = selected != null && widget.fileReferences.any(
+        (file) => file.id == selected.id && file.isActive &&
+            file.fileNumber == selected.fileNumber);
+    final validParts = [_volume.text.trim(), _sequence.text.trim()].every(
+        (part) => part.isEmpty || RegExp(r'^[0-9]+$').hasMatch(part));
+    final generated = _generatedReference;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OutlinedButton.icon(
+        onPressed: !_canChooseReference ? null : () => setState(() {
+          _pickerOpen = !_pickerOpen;
+        }),
+        icon: const Icon(Icons.search),
+        label: Text(_pickerOpen ? 'Tutup carian fail' : 'Cari nombor fail induk'),
+      ),
+      if (_pickerOpen && _canChooseReference) ...[
+        const SizedBox(height: 8),
+        if (selected == null) ...[
+          TextField(
+            decoration: const InputDecoration(labelText: 'Cari nombor atau tajuk fail',
+                border: OutlineInputBorder()),
+            onChanged: (value) => setState(() => _fileQuery = value),
+          ),
+          const SizedBox(height: 8),
+          if (matches.isEmpty) const Text('Tiada fail aktif sepadan. Isi rujukan secara manual.'),
+          for (final file in matches.take(20))
+            TextButton(onPressed: () {
+              if (!_canChooseReference) return;
+              setState(() => _selectedFile = file);
+            }, child: Text('${file.fileNumber} — ${file.title}')),
+          if (matches.length > 20) const Text('Perincikan carian untuk melihat padanan lain.'),
+        ] else ...[
+          Text('${selected.fileNumber} — ${selected.title}'),
+          TextButton(onPressed: () => setState(() {
+            _selectedFile = null;
+            _fileQuery = '';
+          }), child: const Text('Tukar fail')),
+          TextField(controller: _volume, maxLength: 10,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Jilid (pilihan)'),
+            onChanged: (_) => setState(() {})),
+          TextField(controller: _sequence, maxLength: 10,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'No. turutan (pilihan)'),
+            onChanged: (_) => setState(() {})),
+          if (!validParts) const Text('Jilid dan turutan mesti dalam angka.'),
+          if (generated.runes.length > 200) const Text('Rujukan melebihi 200 aksara.'),
+          if (!validSelection) const Text('Fail tidak lagi aktif. Pilih fail lain.'),
+          Text('Pratonton: $generated'),
+          OutlinedButton(onPressed: !validSelection || !validParts || generated.runes.length > 200
+              ? null : () {
+            if (!_canChooseReference) return;
+            _reference.text = generated;
+            _pickerOpen = false;
+            _changed();
+          }, child: const Text('Gunakan nombor rujukan')),
+        ],
+      ],
+      const Text('Rujukan boleh diisi atau disambung secara manual.'),
+      const SizedBox(height: 8),
+    ]);
+  }
+
   void _validate() {
     if (!_allowed || _testing) {
       return;
@@ -252,6 +341,11 @@ class _CorrespondenceOutgoingFormPageState
       field.clear();
     }
     setState(() {
+      _pickerOpen = false;
+      _fileQuery = '';
+      _selectedFile = null;
+      _volume.clear();
+      _sequence.clear();
       _saved = false;
       _restored = false;
       _recoveryAvailable = null;
@@ -292,13 +386,14 @@ class _CorrespondenceOutgoingFormPageState
           children: [
             Text('Maklumat surat', style: AppTypography.headingSmall(isDark)),
             const SizedBox(height: 12),
+            _referencePicker(),
             _text(_reference, 'Nombor rujukan surat', 200),
             _date(_letterDate, 'Tarikh surat'),
             _text(_subject, 'Tajuk surat', 500, requiredField: true, lines: 2),
             _text(_sender, 'Pengirim', 500, requiredField: true),
             _text(_recipient, 'Penerima', 500, requiredField: true),
             _text(_category, 'Kategori', 100),
-            const Text('Nombor fail dan lampiran belum tersedia.'),
+            const Text('Lampiran dan pautan rekod fail sebenar belum tersedia.'),
             const SizedBox(height: 12),
             DropdownButton<LetterPriority>(
               isExpanded: true, value: _priority,
