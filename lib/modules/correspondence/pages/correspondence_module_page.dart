@@ -16,6 +16,7 @@ import '../repositories/correspondence_simulated_list.dart';
 import '../repositories/correspondence_simulated_registration.dart';
 import '../models/correspondence_models.dart';
 import '../repositories/form_recovery_storage.dart';
+import '../repositories/correspondence_form_recovery.dart';
 
 /// Development dashboard. No correspondence RPC is called from this page.
 class CorrespondenceModulePage extends StatefulWidget {
@@ -84,6 +85,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     try {
       final raw = readRecoveryValue(subpageStorageKey);
       if (raw == null) {
+        _restoreFileEditorDestination();
         return;
       }
       final data = jsonDecode(raw);
@@ -113,7 +115,10 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         if (destination.name == data['destination'] &&
             destination.allows(widget.permissions)) {
           _startCreatingFile = false;
-      _destination = destination;
+          _destination = destination;
+          if (destination == CorrespondenceDashboardDestination.dashboard) {
+            _restoreFileEditorDestination();
+          }
           return;
         }
       }
@@ -121,6 +126,16 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     } catch (_) {
       _clearSubpage();
     }
+  }
+
+  void _restoreFileEditorDestination() {
+    if (!widget.permissions.contains('correspondence.view')) return;
+    final draft = FileManagementRecovery.read(FileManagementRecovery.draft, widget.identity);
+    if (draft == null) return;
+    final allowed = draft['id'] == null
+        ? widget.permissions.contains('correspondence.create') && (widget.allowsIncomingRegistration?.call() ?? false)
+        : widget.permissions.contains('correspondence.update') && (widget.allowsFileUpdate?.call() ?? false);
+    if (allowed) _destination = CorrespondenceDashboardDestination.files;
   }
 
   bool get _canPreviewIncoming => mounted &&
@@ -145,6 +160,13 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         allowsAccess: () => mounted && widget.allowsAccess(),
       );
       _files = createSimulatedFileReferences().toList();
+      final saved = FileManagementRecovery.read(FileManagementRecovery.catalogue, widget.identity);
+      if (saved != null) {
+        try {
+          final rows = saved['records'] as List;
+          _files = rows.map(FileReference.fromJson).toList();
+        } catch (_) { FileManagementRecovery.clear(FileManagementRecovery.catalogue); }
+      }
       _registrationStore = SimulatedCorrespondenceRegistration(
         identity: widget.identity,
       );
@@ -166,6 +188,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           !oldWidget.permissions.containsAll(widget.permissions);
       if (identityChanged || permissionsChanged) {
         SimulatedCorrespondenceRegistration.clearRecovery();
+        FileManagementRecovery.clearAll();
         _clearSubpage();
       }
       _incomingFormOpen = false;
@@ -175,6 +198,17 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _initializeRuntime();
       _restoreSubpage();
     }
+  }
+
+  bool _persistFiles(List<FileReference> records) {
+    if (!mounted || _runtime?.isAvailable != true || !widget.allowsAccess()) return false;
+    return FileManagementRecovery.save(FileManagementRecovery.catalogue, widget.identity, {
+      'records': records.map((r) => <String, Object?>{
+        'id': r.id, 'file_number': r.fileNumber, 'title': r.title,
+        'is_active': r.isActive, 'created_at': r.createdAt,
+        'updated_at': r.updatedAt, 'version': r.version,
+      }).toList(),
+    });
   }
 
   void _releaseRuntime() {
@@ -313,6 +347,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       }
       return CorrespondenceFileManagementPage(
         records: _files,
+        identity: widget.identity,
+        persistRecords: _persistFiles,
         startCreating: _startCreatingFile,
         allowsAccess: () => mounted && _runtime?.isAvailable == true &&
             widget.allowsAccess() && widget.permissions.contains('correspondence.view'),
