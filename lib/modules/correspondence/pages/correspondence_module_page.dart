@@ -28,6 +28,7 @@ class CorrespondenceModulePage extends StatefulWidget {
   final bool Function()? allowsOutgoingRegistration;
 
   final bool Function()? allowsFileUpdate;
+  final bool Function()? allowsAssignment;
 
   const CorrespondenceModulePage({
     super.key,
@@ -37,6 +38,7 @@ class CorrespondenceModulePage extends StatefulWidget {
     this.allowsIncomingRegistration,
     this.allowsOutgoingRegistration,
     this.allowsFileUpdate,
+    this.allowsAssignment,
   });
 
   @override
@@ -347,7 +349,13 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     final detailId = _detailId;
     if (detailId != null) {
       return CorrespondenceDetailPage(
+        key: ValueKey(detailId),
         record: _findRecord(detailId),
+        identity: widget.identity,
+        allowsAssignment: () => mounted &&
+            _runtime?.isAvailable == true && widget.allowsAccess() &&
+            widget.permissions.contains('correspondence.assign') &&
+            (widget.allowsAssignment?.call() ?? false),
         allowsAccess: () => mounted && _findRecord(detailId) != null,
         onBack: _closeDetail,
       );
