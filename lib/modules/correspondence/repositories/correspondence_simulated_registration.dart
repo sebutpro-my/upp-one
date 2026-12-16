@@ -56,9 +56,13 @@ class SimulatedCorrespondenceRegistration {
       for (final entry in records.entries) {
         final row = RpcJson.object(entry.value);
         final record = CorrespondenceRecord.fromJson(row);
-        if (record.registrationNumber?.trim().toLowerCase() != entry.key ||
-            record.direction != LetterDirection.incoming ||
-            record.status != LetterStatus.registered ||
+        final validIncoming = record.direction == LetterDirection.incoming &&
+            record.status == LetterStatus.registered &&
+            record.registrationNumber?.trim().toLowerCase() == entry.key;
+        final validOutgoing = record.direction == LetterDirection.outgoing &&
+            record.status == LetterStatus.draft &&
+            record.registrationNumber == null && entry.key == 'outgoing:${record.id}';
+        if ((!validIncoming && !validOutgoing) ||
             !record.subject.startsWith('[SIMULASI] ') || !ids.add(record.id)) {
           throw const FormatException('Invalid simulation record');
         }
@@ -69,7 +73,9 @@ class SimulatedCorrespondenceRegistration {
         final id = RpcJson.uuid(entry.value as String);
         final payload = payloads[key] as String;
         final fields = RpcJson.object(jsonDecode(payload));
-        final number = RpcJson.text(fields, 'registration_number').trim().toLowerCase();
+        final number = fields.containsKey('registration_number')
+            ? RpcJson.text(fields, 'registration_number').trim().toLowerCase()
+            : 'outgoing:$id';
         if (restoredRecords[number]?['id'] != id ||
             restoredRequests.containsValue(id)) {
           throw const FormatException('Invalid simulation request');
@@ -134,13 +140,19 @@ class SimulatedCorrespondenceRegistration {
   Future<Object?> register(String name, JsonMap params,
       {required bool Function() allowsAccess}) async {
     _check(allowsAccess);
-    if (name != 'register_incoming_correspondence') {
+    final outgoing = name == 'create_outgoing_correspondence';
+    if (!outgoing && name != 'register_incoming_correspondence') {
       throw const PostgrestException(message: 'Unsupported operation', code: '22023');
     }
     final requestId = RpcJson.uuid(params['p_request_id'] as String);
     final data = RpcJson.object(params['p_data']);
-    final registration = (data['registration_number'] as String).trim().toLowerCase();
+    final registration = outgoing ? '' :
+        (data['registration_number'] as String).trim().toLowerCase();
     final payload = jsonEncode(data);
+    if (outgoing && (data.containsKey('registration_number') ||
+        data.containsKey('received_date'))) {
+      throw const PostgrestException(message: 'Invalid outgoing fields', code: '22023');
+    }
     final fixture = CorrespondenceRequest.list(search: registration, limit: 100);
     final page = CorrespondencePage<CorrespondenceRecord>.fromJson(
       await simulatedCorrespondenceListRpc(fixture.rpcName, fixture.params),
@@ -157,21 +169,23 @@ class SimulatedCorrespondenceRegistration {
       return <String, Object?>{'id': previous, 'version': 1,
         'status': 'unchanged', 'replayed': true};
     }
-    if (page.items.any((r) => r.registrationNumber?.toLowerCase() == registration) ||
-        _records.containsKey(registration)) {
+    if (!outgoing && (page.items.any((r) => r.registrationNumber?.toLowerCase() == registration) ||
+        _records.containsKey(registration))) {
       throw const PostgrestException(message: 'Duplicate registration', code: '23505');
     }
     final id = newId();
     final stamp = DateTime.now().toUtc().toIso8601String();
     final row = Map<String, Object?>.unmodifiable({
-      ...data, 'id': id, 'direction': 'incoming', 'status': 'registered',
+      ...data, 'id': id, 'direction': outgoing ? 'outgoing' : 'incoming',
+      'status': outgoing ? 'draft' : 'registered',
       'subject': '[SIMULASI] ${data['subject']}',
       'created_at': stamp, 'updated_at': stamp, 'version': 1,
     });
     // Validate with the same parser used by dashboard, list and recovery.
     CorrespondenceRecord.fromJson(row);
-    _persist(registration, row, requestId, id, payload);
-    _records[registration] = row;
+    final recordKey = outgoing ? 'outgoing:$id' : registration;
+    _persist(recordKey, row, requestId, id, payload);
+    _records[recordKey] = row;
     _requests[requestId] = id;
     _payloads[requestId] = payload;
     return <String, Object?>{'id': id, 'version': 1,
