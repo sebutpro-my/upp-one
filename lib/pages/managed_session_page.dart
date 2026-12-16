@@ -1282,6 +1282,22 @@ final processing = _busy ||
                                 _accessProfileRuntime?.controller.result.profile
                                     ?.hasRole(role) == true;
                           },
+                          allowsPicAction: () {
+                            final role = UserRole.fromCode('technical_officer');
+                            return allowsCorrespondence() &&
+                                allowsSettingsAction('correspondence.update') &&
+                                role != null &&
+                                _accessProfileRuntime?.controller.result.profile
+                                    ?.hasRole(role) == true;
+                          },
+                          allowsIncomingClosure: () {
+                            final role = UserRole.fromCode('unit_head');
+                            return allowsCorrespondence() &&
+                                allowsSettingsAction('correspondence.review') &&
+                                role != null &&
+                                _accessProfileRuntime?.controller.result.profile
+                                    ?.hasRole(role) == true;
+                          },
                           allowsAssignment: () {
                             final role = UserRole.fromCode('unit_head');
                             return allowsCorrespondence() &&
