@@ -17,12 +17,16 @@ class CorrespondenceDetailPage extends StatelessWidget {
   final bool Function()? allowsIncomingClosure;
   final String? Function(int, String, String)? onIncomingAction;
   final List<JsonMap> minutes;
+  final List<JsonMap> outgoingHistory;
+  final bool Function(String)? allowsOutgoingAction;
+  final String? Function(int, String, String)? onOutgoingAction;
   final String? Function(int, String, List<String>, String)? onAssign;
 
   const CorrespondenceDetailPage({super.key, required this.record,
     required this.allowsAccess, required this.onBack,
     this.identity, this.allowsAssignment, this.minutes = const [], this.onAssign,
-    this.allowsPicAction, this.allowsIncomingClosure, this.onIncomingAction});
+    this.allowsPicAction, this.allowsIncomingClosure, this.onIncomingAction,
+    this.outgoingHistory = const [], this.allowsOutgoingAction, this.onOutgoingAction});
 
   String _status(LetterStatus value) => switch (value) {
     LetterStatus.registered => 'Berdaftar',
@@ -151,6 +155,35 @@ class CorrespondenceDetailPage extends StatelessWidget {
                 allowed: () => allowsAccess() && allowsIncomingClosure?.call() == true,
                 submit: (op, notes) => onIncomingAction!(r.version, op, notes)),
           ],
+        ]),
+      if (r.direction == LetterDirection.outgoing)
+        _section('Aliran surat keluar (simulasi)', [
+          const Text('Rekod status sahaja — bukan tandatangan atau penghantaran sebenar.'),
+          for (final event in outgoingHistory) ...[
+            _field('Status tindakan', switch (event['status']) {
+              'under_review' => 'Dalam semakan', 'returned' => 'Dikembalikan',
+              'awaiting_signature' => 'Menunggu tandatangan',
+              'signed' => 'Ditandatangani', 'sent' => 'Dihantar', _ => 'Tidak tersedia',
+            }),
+            _field('Catatan aliran', event['notes'] as String?),
+            _field('Masa tindakan (UTC)', event['created_at'] as String?),
+            const Divider(),
+          ],
+          if (!r.isArchived && onOutgoingAction != null)
+            for (final operation in switch (r.status) {
+              LetterStatus.draft || LetterStatus.returned => const ['submit'],
+              LetterStatus.underReview => const ['return', 'approve'],
+              LetterStatus.awaitingSignature => const ['sign'],
+              LetterStatus.signed => const ['send'],
+              _ => const <String>[],
+            })
+              if (allowsOutgoingAction?.call(operation) == true)
+                _OutgoingActionForm(
+                  key: ValueKey('${r.id}-${r.version}-$operation'),
+                  operation: operation,
+                  allowed: () => allowsAccess() && allowsOutgoingAction?.call(operation) == true,
+                  submit: (notes) => onOutgoingAction!(r.version, operation, notes),
+                ),
         ]),
       _section('Sejarah rekod', [
         _field('Rekod diwujudkan (UTC)', r.createdAt),
@@ -356,5 +389,46 @@ class _IncomingActionFormState extends State<_IncomingActionForm> {
         if (error != null && mounted) setState(() => _error = error);
       }, child: Text(label)),
     ]);
+  }
+}
+
+class _OutgoingActionForm extends StatefulWidget {
+  final String operation;
+  final bool Function() allowed;
+  final String? Function(String) submit;
+  const _OutgoingActionForm({super.key, required this.operation,
+    required this.allowed, required this.submit});
+  @override
+  State<_OutgoingActionForm> createState() => _OutgoingActionFormState();
+}
+
+class _OutgoingActionFormState extends State<_OutgoingActionForm> {
+  final _notes = TextEditingController();
+  String? _error;
+  @override
+  void dispose() { _notes.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.allowed()) return const SizedBox.shrink();
+    final label = switch (widget.operation) {
+      'submit' => 'Hantar untuk semakan',
+      'return' => 'Kembalikan untuk pembetulan',
+      'approve' => 'Lulus untuk tandatangan',
+      'sign' => 'Rekod surat ditandatangani',
+      'send' => 'Rekod surat dihantar',
+      _ => 'Tindakan tidak tersedia',
+    };
+    return Padding(padding: const EdgeInsets.only(bottom: 16), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextField(controller: _notes, maxLength: 4000, maxLines: 2,
+          decoration: InputDecoration(labelText: 'Catatan: $label *')),
+        if (_error != null) Text(_error!),
+        ElevatedButton(onPressed: () {
+          if (!widget.allowed()) return;
+          final error = widget.submit(_notes.text);
+          if (error != null && mounted) setState(() => _error = error);
+        }, child: Text('$label (simulasi)')),
+      ],
+    ));
   }
 }
