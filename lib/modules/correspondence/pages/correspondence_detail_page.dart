@@ -7,6 +7,8 @@ import '../../../core/services/supabase_access_profile_service.dart';
 import '../repositories/correspondence_form_recovery.dart';
 import '../widgets/correspondence_pdf_upload_panel.dart';
 import '../controllers/correspondence_pdf_preview_controller.dart';
+import '../controllers/correspondence_document_access_controller.dart';
+import '../widgets/correspondence_document_list_panel.dart';
 
 /// Read-only synthetic detail view. No live RPC or fabricated audit events.
 class CorrespondenceDetailPage extends StatelessWidget {
@@ -210,6 +212,17 @@ class CorrespondenceDetailPage extends StatelessWidget {
 
               allowsUpload: () => false,
             ),
+          if (allowsDocumentView?.call() == true) ...[
+            const SizedBox(height: 16),
+            const Divider(),
+            _SimulatedRegisteredDocuments(
+              key: ValueKey('registered-documents-${r.id}'),
+              recordId: r.id,
+              allowsAccess: () =>
+                  allowsAccess() &&
+                  allowsDocumentView?.call() == true,
+            ),
+          ],
         ]),
 
         const SizedBox(height: 12),
@@ -970,6 +983,74 @@ class _OutgoingActionFormState
           ),
         ],
       ),
+    );
+  }
+}
+
+// UI-only simulation. Never construct a live service or issue an RPC
+// for a correspondence record supplied by the simulation module.
+class _SimulatedRegisteredDocuments extends StatefulWidget {
+  const _SimulatedRegisteredDocuments({
+    super.key,
+    required this.recordId,
+    required this.allowsAccess,
+  });
+
+  final String recordId;
+  final bool Function() allowsAccess;
+
+  @override
+  State<_SimulatedRegisteredDocuments> createState() =>
+      _SimulatedRegisteredDocumentsState();
+}
+
+class _SimulatedRegisteredDocumentsState
+    extends State<_SimulatedRegisteredDocuments> {
+  late final CorrespondenceDocumentAccessController _controller;
+
+  bool _hasAccess() => mounted && widget.allowsAccess();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = CorrespondenceDocumentAccessController.simulation(
+      isContextActive: _hasAccess,
+      canViewDocuments: _hasAccess,
+    );
+    _controller.selectCorrespondence(widget.recordId);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SimulatedRegisteredDocuments oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.recordId != widget.recordId) {
+      _controller.selectCorrespondence(widget.recordId);
+    } else {
+      _controller.synchronizeAccess();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'MOD SIMULASI — senarai ini tidak membaca dokumen sebenar.',
+        ),
+        const SizedBox(height: 8),
+        CorrespondenceDocumentListPanel(
+          controller: _controller,
+          isContextActive: _hasAccess,
+          allowsDocumentAccess: false,
+        ),
+      ],
     );
   }
 }
