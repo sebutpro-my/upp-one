@@ -9,6 +9,7 @@ import '../repositories/supabase_correspondence_repository.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
+import 'correspondence_live_detail_page.dart';
 
 /// Isolated live read-only list. No simulation data or write callbacks.
 class CorrespondenceLiveListPage extends StatefulWidget {
@@ -34,6 +35,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
   String _priority = '';
   String _status = '';
   String? _error;
+  String? _detailId;
   Timer? _searchDebounce;
   CorrespondenceRequest? _prepared;
   late final CorrespondenceListController _list;
@@ -67,6 +69,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
     if (!identical(oldWidget.scope, widget.scope) ||
         oldWidget.destination != widget.destination || !_list.canRead) {
       _searchDebounce?.cancel();
+      _detailId = null;
       _list.invalidate();
     }
   }
@@ -163,6 +166,26 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
     super.dispose();
   }
 
+  void _openDetail(CorrespondenceRecord record) {
+    if (!mounted || !widget.allowsAccess() || !_list.canRead ||
+        _list.phase != CorrespondenceReadPhase.ready ||
+        !_list.items.any((item) => item.id == record.id)) {
+      return;
+    }
+    _searchDebounce?.cancel();
+    setState(() => _detailId = record.id);
+  }
+
+  void _closeDetail() {
+    if (!mounted) {
+      return;
+    }
+    setState(() => _detailId = null);
+    if (widget.allowsAccess() && _list.canRead) {
+      unawaited(_apply());
+    }
+  }
+
   Widget _choice(String label, String value, Map<String, String> options,
       ValueChanged<String?>? onChanged) {
     return Column(
@@ -186,6 +209,17 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
   Widget build(BuildContext context) {
     if (!widget.allowsAccess() || !_list.canRead) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
+    }
+    final detailId = _detailId;
+    if (detailId != null) {
+      return CorrespondenceLiveDetailPage(
+        key: ValueKey(detailId),
+        recordId: detailId,
+        scope: widget.scope,
+        allowsAccess: () => mounted && _detailId == detailId &&
+            widget.allowsAccess() && _list.canRead,
+        onBack: _closeDetail,
+      );
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return ListView(
@@ -301,6 +335,13 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
                       for (final record in items) ...[
                         const Divider(),
                         Text(record.subject, style: AppTypography.bodyMedium(isDark)),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () => _openDetail(record),
+                            child: const Text('Lihat butiran'),
+                          ),
+                        ),
                         Text('${record.registrationNumber ?? "—"} · ${record.referenceNumber ?? "—"}'),
                         Text('${record.direction == LetterDirection.incoming ? "Surat masuk" : "Surat keluar"} · ${_statusLabels[record.status] ?? record.status.name}'),
                         Text('Keutamaan: ${switch (record.priority) { LetterPriority.normal => "Biasa", LetterPriority.urgent => "Segera", LetterPriority.critical => "Kritikal" }}'),
