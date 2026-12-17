@@ -18,13 +18,11 @@ enum CorrespondenceTransactionPhase {
 }
 
 class CorrespondenceTransactionRecovery {
-  CorrespondenceTransactionRecovery({
-    required AccessSessionIdentity identity,
-    required bool Function() isSameSession,
-    required bool Function(String) allowsOperation,
-  }) : _identity = identity,
-       _isSameSession = isSameSession,
-       _allowsOperation = allowsOperation;
+    CorrespondenceTransactionRecovery({
+    required this._identity,
+    required this._isSameSession,
+    required this._allowsOperation,
+  });
 
   final AccessSessionIdentity _identity;
   final bool Function() _isSameSession;
