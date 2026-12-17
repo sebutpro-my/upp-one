@@ -10,6 +10,7 @@ import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
 import 'correspondence_live_list_page.dart';
 import 'correspondence_live_file_page.dart';
+import 'correspondence_live_dashboard.dart';
 import 'correspondence_detail_page.dart';
 import 'correspondence_file_management_page.dart';
 import '../repositories/correspondence_simulated_file_references.dart';
@@ -877,6 +878,18 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
               const Text('Rekod Supabase mengikut akses akaun anda. '
                   'Bacaan sahaja; tiada pendaftaran atau perubahan data.'),
               const SizedBox(height: 12),
+              CorrespondenceLiveDashboard(
+                key: ValueKey(_runtime!.scope),
+                scope: _runtime!.scope,
+                allowsAccess: () => mounted &&
+                    _runtime?.isAvailable == true && widget.allowsAccess() &&
+                    _liveDestination == null && _detailId == null &&
+                    !_incomingFormOpen && !_outgoingFormOpen &&
+                    _destination == CorrespondenceDashboardDestination.dashboard &&
+                    widget.permissions.contains('correspondence.view'),
+                onOpen: _openLiveRead,
+              ),
+              const Divider(),
               for (final destination in _liveDestinations)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
