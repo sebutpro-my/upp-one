@@ -130,12 +130,16 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
       if (controller.result.isReady) {
         if (!controller.policy.allows(
           module: AccessModule.dashboard, action: AccessAction.view,
-        )) return false;
+        )) {
+          return false;
+        }
         for (final code in _pdfPreviewPermissions) {
           final permission = UserPermission.fromCode(code);
           if (permission == null || !controller.policy.allows(
             module: permission.module, action: permission.action,
-          )) return false;
+          )) {
+            return false;
+          }
         }
       }
       return true;
@@ -347,7 +351,9 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
 
   void _startAccessProfileRuntime() {
     if (!mounted || _sessionEnded || _accessTerminationStarted ||
-        _busy || !_identityMatches || _accessProfileRuntime != null) return;
+        _busy || !_identityMatches || _accessProfileRuntime != null) {
+      return;
+    }
     try {
       final factory = widget.accessProfileRuntimeFactory;
       if (factory == null && (_usesCustomSession || !SupabaseService.isInitialized)) {
@@ -393,11 +399,15 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   Future<void> _retryAccessProfile() async {
     if (!mounted || _sessionEnded || _accessTerminationStarted ||
         _initializing || _busy || _accessRetrying || !_identityMatches ||
-        _localError != null) return;
+        _localError != null) {
+      return;
+    }
     final coordinator = _coordinator;
     final lifecycle = _lifecycle;
     if (coordinator == null || lifecycle == null || coordinator.isTerminationPending ||
-        !coordinator.allowsProtectedContent || !lifecycle.isReady) return;
+        !coordinator.allowsProtectedContent || !lifecycle.isReady) {
+      return;
+    }
     setState(() { _accessRetrying = true; });
     final runtime = _accessProfileRuntime;
     try {
@@ -407,7 +417,9 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
         _stopAccessProfileRuntime();
         if (!mounted || _sessionEnded || _accessTerminationStarted || _busy ||
             !_identityMatches || _localError != null || coordinator.isTerminationPending ||
-            !coordinator.allowsProtectedContent || !lifecycle.isReady) return;
+            !coordinator.allowsProtectedContent || !lifecycle.isReady) {
+          return;
+        }
         _startAccessProfileRuntime();
       }
     } catch (_) {
@@ -466,7 +478,9 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _endCallbackScheduled = false;
       if (!mounted || _sessionEnded || _readSessionExists() != false ||
-          _busy || (_coordinator?.isProcessing ?? false)) return;
+          _busy || (_coordinator?.isProcessing ?? false)) {
+        return;
+      }
       _clearPdfPreview();
       setState(() { _sessionEnded = true; });
       widget.onSessionEnded();
@@ -483,7 +497,9 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     final coordinator = _coordinator;
     final lifecycle = _lifecycle;
     if (_busy || !_identityMatches || coordinator == null || lifecycle == null ||
-        !lifecycle.isReady || !coordinator.isStorageReady || !_inactivityController.isWarning) return;
+        !lifecycle.isReady || !coordinator.isStorageReady || !_inactivityController.isWarning) {
+      return;
+    }
     setState(() { _busy = true; });
     try {
       await coordinator.continueSession();
@@ -808,7 +824,9 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                   final runtime = _accessProfileRuntime;
                   if (!mounted || !_canConfirmLogout || _accessTerminationStarted ||
                       runtime == null || !runtime.isHealthy || !runtime.allowsProtectedContent ||
-                      !runtime.controller.result.isReady) return;
+                      !runtime.controller.result.isReady) {
+                    return;
+                  }
                   final policy = runtime.controller.policy;
                   if (!policy.allows(module: AccessModule.dashboard, action: AccessAction.view)) return;
                   final allowed = AppNavigationItem.items.any((item) {
@@ -835,7 +853,9 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                   final runtime = _accessProfileRuntime;
                   if (!mounted || !_canConfirmLogout || _accessTerminationStarted ||
                       runtime == null || !runtime.isHealthy || !runtime.allowsProtectedContent ||
-                      !runtime.controller.result.isReady) return false;
+                      !runtime.controller.result.isReady) {
+                    return false;
+                  }
                   final permission = UserPermission.fromCode(code);
                   final policy = runtime.controller.policy;
                   return permission != null &&
