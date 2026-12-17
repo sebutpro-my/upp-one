@@ -8,6 +8,7 @@ import '../../../widgets/app_card.dart';
 import '../runtime/correspondence_runtime.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
+import 'correspondence_live_list_page.dart';
 import 'correspondence_detail_page.dart';
 import 'correspondence_file_management_page.dart';
 import '../repositories/correspondence_simulated_file_references.dart';
@@ -20,7 +21,7 @@ import '../repositories/form_recovery_storage.dart';
 import '../repositories/correspondence_form_recovery.dart';
 import '../controllers/correspondence_pdf_preview_controller.dart';
 
-/// Development dashboard. No correspondence RPC is called from this page.
+/// Development dashboard with isolated, authorized live read navigation.
 class CorrespondenceModulePage extends StatefulWidget {
   final AccessSessionIdentity identity;
   final bool Function() allowsAccess;
@@ -62,6 +63,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   List<FileReference> _files = [];
   List<JsonMap> _minutes = [];
   List<JsonMap> _outgoingHistory = [];
+  CorrespondenceDashboardDestination? _liveDestination;
   bool _startCreatingFile = false;
   String? _detailId;
   bool _incomingFormOpen = false;
@@ -287,6 +289,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         FileManagementRecovery.clearAll();
         _clearSubpage();
       }
+      _liveDestination = null;
       _detailId = null;
       _incomingFormOpen = false;
       _outgoingFormOpen = false;
@@ -342,6 +345,25 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _destination = destination;
     });
     _saveSubpage();
+  }
+
+  static const _liveDestinations = [
+    CorrespondenceDashboardDestination.incoming,
+    CorrespondenceDashboardDestination.outgoing,
+    CorrespondenceDashboardDestination.myActions,
+    CorrespondenceDashboardDestination.completed,
+    CorrespondenceDashboardDestination.search,
+  ];
+
+  void _openLiveRead(CorrespondenceDashboardDestination destination) {
+    if (!mounted || !widget.allowsAccess() ||
+        _runtime?.isAvailable != true ||
+        !destination.allows(widget.permissions) ||
+        !_liveDestinations.contains(destination)) {
+      return;
+    }
+    _clearPdfPreview();
+    setState(() => _liveDestination = destination);
   }
 
   // Synthetic persona A is the sample "my actions" identity, never an auth user.
@@ -683,6 +705,24 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         !_destination.allows(widget.permissions)) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
     }
+    final liveDestination = _liveDestination;
+    if (liveDestination != null) {
+      final runtime = _runtime!;
+      return CorrespondenceLiveListPage(
+        key: ValueKey(liveDestination),
+        destination: liveDestination,
+        scope: runtime.scope,
+        allowsAccess: () => mounted &&
+            identical(_runtime, runtime) && runtime.isAvailable &&
+            widget.allowsAccess() && _liveDestination == liveDestination &&
+            liveDestination.allows(widget.permissions),
+        onBack: () {
+          if (mounted) {
+            setState(() => _liveDestination = null);
+          }
+        },
+      );
+    }
     final detailId = _detailId;
     if (detailId != null) {
       return CorrespondenceDetailPage(
@@ -804,12 +844,40 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
               Text('Modul dalam pembangunan',
                   style: AppTypography.headingSmall(isDark)),
               const SizedBox(height: 8),
-              const Text('MOD SIMULASI — Statistik dan surat terkini menggunakan '
-                  'data rekaan sahaja. Data operasi sebenar belum dibenarkan.'),
+              const Text('MOD SIMULASI — Statistik, surat terkini dan borang di bawah '
+                  'menggunakan data rekaan sahaja. Bacaan sebenar tersedia secara berasingan.'),
             ],
           ),
         ),
         const SizedBox(height: 20),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Bacaan Rekod Sebenar',
+                  style: AppTypography.headingSmall(isDark)),
+              const SizedBox(height: 8),
+              const Text('Rekod Supabase mengikut akses akaun anda. '
+                  'Bacaan sahaja; tiada pendaftaran atau perubahan data.'),
+              const SizedBox(height: 12),
+              for (final destination in _liveDestinations)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: widget.allowsAccess() &&
+                            destination.allows(widget.permissions)
+                        ? () => _openLiveRead(destination)
+                        : null,
+                    icon: const Icon(Icons.search),
+                    label: Text('${destination.label} (sebenar)'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text('Dashboard Simulasi', style: AppTypography.headingSmall(isDark)),
+        const SizedBox(height: 12),
         _responsiveTiles([
           _metric('Surat Masuk', Icons.inbox, isDark, CorrespondenceDashboardDestination.incoming,
               summary?.counts[CorrespondenceDashboardDestination.incoming]),
