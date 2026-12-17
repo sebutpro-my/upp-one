@@ -1,0 +1,206 @@
+// UPP ONE — 3.5C-1A. In-memory transaction context; no network or storage.
+import 'dart:math';
+
+import '../../../core/services/supabase_access_profile_service.dart';
+import '../models/correspondence_request_models.dart';
+import '../models/correspondence_result_models.dart';
+
+/// A single transaction slot owned above the protected feature widget.
+/// The owner must clear it on logout, identity change or permission revocation.
+/// A lost response is not proof that a server transaction failed.
+enum CorrespondenceTransactionPhase {
+  idle,
+  dispatched,
+  outcomeUnknown,
+  conflict,
+  confirmed,
+  rejected,
+}
+
+class CorrespondenceTransactionRecovery {
+  CorrespondenceTransactionRecovery({
+    required AccessSessionIdentity identity,
+    required bool Function() isSameSession,
+    required bool Function(String) allowsOperation,
+  }) : _identity = identity,
+       _isSameSession = isSameSession,
+       _allowsOperation = allowsOperation;
+
+  final AccessSessionIdentity _identity;
+  final bool Function() _isSameSession;
+  final bool Function(String) _allowsOperation;
+  CorrespondenceRequest? _request;
+  CorrespondenceMutationResult? _result;
+  CorrespondenceTransactionPhase _phase = CorrespondenceTransactionPhase.idle;
+  int _generation = 0;
+  bool _disposed = false;
+
+  static const _creationNames = {
+    'create_file_reference',
+    'register_incoming_correspondence',
+    'create_outgoing_correspondence',
+  };
+  static const _supportedNames = {
+    ..._creationNames,
+    'update_file_reference',
+    'update_correspondence',
+  };
+
+  static String newRequestId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  bool _matches(AccessSessionIdentity identity) {
+    try {
+      return !_disposed && _identity.isValid && identity.isValid &&
+          _identity.matches(identity) && _isSameSession();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _allowed(String name) {
+    try {
+      return _supportedNames.contains(name) && _allowsOperation(name);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Do not call clear merely because the protected widget is temporarily
+  /// removed for session revalidation. No request is exposed while unauthorized.
+  CorrespondenceTransactionPhase phase(AccessSessionIdentity identity) {
+    if (!_matches(identity)) {
+      return CorrespondenceTransactionPhase.idle;
+    }
+    return _phase;
+  }
+
+  /// Claim a new transaction before invoking the mutation controller.
+  /// A non-null ticket does not mean that a request reached the server.
+  int? begin(AccessSessionIdentity identity, CorrespondenceRequest request) {
+    if (!_matches(identity) || !_allowed(request.rpcName) ||
+        _phase != CorrespondenceTransactionPhase.idle) {
+      return null;
+    }
+    _request = request;
+    _result = null;
+    _phase = CorrespondenceTransactionPhase.dispatched;
+    return ++_generation;
+  }
+
+  bool _accepts(AccessSessionIdentity identity, int ticket) =>
+      _matches(identity) && ticket == _generation &&
+      _phase == CorrespondenceTransactionPhase.dispatched;
+
+  /// Only use if the caller can prove that no RPC was invoked.
+  bool markNotDispatched(AccessSessionIdentity identity, int ticket) {
+    if (!_accepts(identity, ticket)) {
+      return false;
+    }
+    clear();
+    return true;
+  }
+
+  /// Called when the outcome cannot be established, including disposal of
+  /// the feature widget while a request is in flight.
+  bool markUnknown(AccessSessionIdentity identity, int ticket) {
+    if (!_accepts(identity, ticket)) {
+      return false;
+    }
+    _phase = CorrespondenceTransactionPhase.outcomeUnknown;
+    ++_generation;
+    return true;
+  }
+
+  bool recordResult(AccessSessionIdentity identity, int ticket,
+      CorrespondenceMutationResult result) {
+    final request = _request;
+    if (!_accepts(identity, ticket) || request == null ||
+        !_allowed(request.rpcName)) {
+      return false;
+    }
+    _result = result;
+    _phase = result.isConflict
+        ? CorrespondenceTransactionPhase.conflict
+        : CorrespondenceTransactionPhase.confirmed;
+    ++_generation;
+    return true;
+  }
+
+  /// Only definitive failures from the existing mutation contract are accepted.
+  bool recordRejection(AccessSessionIdentity identity, int ticket,
+      CorrespondenceError error) {
+    final request = _request;
+    if (!_accepts(identity, ticket) || request == null ||
+        !_allowed(request.rpcName)) {
+      return false;
+    }
+    if (error != CorrespondenceError.invalidInput &&
+        error != CorrespondenceError.duplicate &&
+        error != CorrespondenceError.notFound) {
+      return markUnknown(identity, ticket);
+    }
+    _phase = CorrespondenceTransactionPhase.rejected;
+    ++_generation;
+    return true;
+  }
+
+  CorrespondenceMutationResult? result(AccessSessionIdentity identity) {
+    final request = _request;
+    if (!_matches(identity) || request == null || !_allowed(request.rpcName)) {
+      return null;
+    }
+    return _result;
+  }
+
+  /// Explicit same-payload creation replay only. Never generates a new UUID.
+  /// The caller must check the live backend idempotency contract before use.
+  ({int ticket, CorrespondenceRequest request})? retryCreation(
+      AccessSessionIdentity identity) {
+    final request = _request;
+    if (!_matches(identity) || request == null ||
+        _phase != CorrespondenceTransactionPhase.outcomeUnknown ||
+        !_creationNames.contains(request.rpcName) ||
+        !_allowed(request.rpcName)) {
+      return null;
+    }
+    _phase = CorrespondenceTransactionPhase.dispatched;
+    return (ticket: ++_generation, request: request);
+  }
+
+  /// Acknowledge only AFTER authoritative reconciliation by the caller.
+  /// This class cannot prove that reconciliation has taken place.
+  bool acknowledgeReconciled(AccessSessionIdentity identity) {
+    final request = _request;
+    if (!_matches(identity) || request == null || !_allowed(request.rpcName) ||
+        _phase == CorrespondenceTransactionPhase.dispatched ||
+        _phase == CorrespondenceTransactionPhase.idle) {
+      return false;
+    }
+    clear();
+    return true;
+  }
+
+  /// Security cleanup, not an acknowledgement of a server-side outcome.
+  void clear() {
+    ++_generation;
+    _request = null;
+    _result = null;
+    _phase = CorrespondenceTransactionPhase.idle;
+  }
+
+  void dispose() {
+    if (_disposed) {
+      return;
+    }
+    clear();
+    _disposed = true;
+  }
+}
