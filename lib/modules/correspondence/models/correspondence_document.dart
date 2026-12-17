@@ -1,10 +1,10 @@
 
-/// =====================================================
-/// UPP ONE
-/// MODULE 3.4C-1
-/// CORRESPONDENCE DOCUMENT DATA MODELS
-/// Version: 1.0
-/// =====================================================
+// =====================================================
+// UPP ONE
+// MODULE 3.4C-1
+// CORRESPONDENCE DOCUMENT DATA MODELS
+// Version: 1.0
+// =====================================================
 
 final RegExp _documentUuidPattern = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
@@ -484,13 +484,13 @@ class CorrespondenceDocumentList {
 /// persistent application cache or diagnostic logs.
 
 class CorrespondenceDocumentAccessGrant {
-  const CorrespondenceDocumentAccessGrant._({
+    const CorrespondenceDocumentAccessGrant._({
     required this.correspondenceId,
     required this.documentId,
     required this.action,
-    required Uri signedUri,
+    required this._signedUri,
     required this.expiresAt,
-  }) : _signedUri = signedUri;
+  });
 
   final String correspondenceId;
 
@@ -600,7 +600,7 @@ class CorrespondenceDocumentAccessGrant {
       correspondenceId: correspondenceId,
       documentId: documentId,
       action: expectedAction,
-      signedUri: signedUri,
+      _signedUri: signedUri,
       expiresAt: expiresAt,
     );
   }
