@@ -1,5 +1,5 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:upp_one/modules/correspondence/controllers/correspondence_document_access_controller.dart';
 import 'package:upp_one/modules/correspondence/models/correspondence_document.dart';
