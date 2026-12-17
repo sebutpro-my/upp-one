@@ -124,17 +124,13 @@ class _DocumentSessionSnapshot {
 // =====================================================
 
 class CorrespondenceDocumentAccessService {
-  CorrespondenceDocumentAccessService({
-    required SupabaseClient client,
-    required Uri storageOrigin,
-    required bool Function() isSessionActive,
-    required bool Function() canViewDocuments,
-    required bool Function() canDownloadDocuments,
-  })  : _client = client,
-        _storageOrigin = storageOrigin,
-        _isSessionActive = isSessionActive,
-        _canViewDocuments = canViewDocuments,
-        _canDownloadDocuments = canDownloadDocuments {
+CorrespondenceDocumentAccessService({
+    required this._client,
+    required this._storageOrigin,
+    required this._isSessionActive,
+    required this._canViewDocuments,
+    required this._canDownloadDocuments,
+  }) {
     if (_storageOrigin.scheme != 'https' ||
         !_storageOrigin.hasAuthority ||
         _storageOrigin.userInfo.isNotEmpty ||
