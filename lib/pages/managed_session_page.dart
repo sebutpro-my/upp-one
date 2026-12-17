@@ -1266,7 +1266,9 @@ final processing = _busy ||
                 } else if (selected == AppDestination.correspondence) {
                   final identity = SupabaseAccessProfileService.currentIdentity();
                   final permissions = operationalPermissions
-                      .where((code) => code.startsWith('correspondence.'))
+                      .where((code) =>
+                          code.startsWith('correspondence.') ||
+                          code.startsWith('documents.'))
                       .toList()..sort();
                   content = identity == null || !allowsCorrespondence()
                       ? const SizedBox.shrink()
@@ -1274,6 +1276,15 @@ final processing = _busy ||
                           key: ValueKey('correspondence-${identity.userId}-${identity.sessionId}-${permissions.join(",")}'),
                           identity: identity,
                           allowsAccess: allowsCorrespondence,
+                          allowsDocumentAction: (code) {
+                            return allowsCorrespondence() &&
+                                const {
+                                  'documents.view',
+                                  'documents.create',
+                                  'correspondence.update',
+                                }.contains(code) &&
+                                allowsSettingsAction(code);
+                          },
                           allowsIncomingRegistration: () {
                             final role = UserRole.fromCode('administration');
                             return allowsCorrespondence() &&
