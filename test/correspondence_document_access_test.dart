@@ -1,8 +1,8 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/modules/correspondence/models/correspondence_document.dart';
-import '../lib/modules/correspondence/services/correspondence_document_access_service.dart';
+import 'package:upp_one/modules/correspondence/models/correspondence_document.dart';
+import 'package:upp_one/modules/correspondence/services/correspondence_document_access_service.dart';
 
 // =====================================================
 // UPP ONE
