@@ -9,6 +9,7 @@ import '../runtime/correspondence_runtime.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
 import 'correspondence_live_list_page.dart';
+import 'correspondence_live_file_page.dart';
 import 'correspondence_detail_page.dart';
 import 'correspondence_file_management_page.dart';
 import '../repositories/correspondence_simulated_file_references.dart';
@@ -353,6 +354,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     CorrespondenceDashboardDestination.myActions,
     CorrespondenceDashboardDestination.completed,
     CorrespondenceDashboardDestination.search,
+    CorrespondenceDashboardDestination.files,
   ];
 
   void _openLiveRead(CorrespondenceDashboardDestination destination) {
@@ -708,6 +710,21 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     final liveDestination = _liveDestination;
     if (liveDestination != null) {
       final runtime = _runtime!;
+      if (liveDestination == CorrespondenceDashboardDestination.files) {
+        return CorrespondenceLiveFilePage(
+          key: ValueKey(runtime.scope),
+          scope: runtime.scope,
+          allowsAccess: () => mounted &&
+              identical(_runtime, runtime) && runtime.isAvailable &&
+              widget.allowsAccess() && _liveDestination == liveDestination &&
+              liveDestination.allows(widget.permissions),
+          onBack: () {
+            if (mounted) {
+              setState(() => _liveDestination = null);
+            }
+          },
+        );
+      }
       return CorrespondenceLiveListPage(
         key: ValueKey(liveDestination),
         destination: liveDestination,
