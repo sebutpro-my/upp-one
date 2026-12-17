@@ -600,7 +600,7 @@ class CorrespondenceDocumentAccessGrant {
       correspondenceId: correspondenceId,
       documentId: documentId,
       action: expectedAction,
-      _signedUri: signedUri,
+      signedUri: signedUri,
       expiresAt: expiresAt,
     );
   }
