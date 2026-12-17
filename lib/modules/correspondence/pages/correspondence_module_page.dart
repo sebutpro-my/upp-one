@@ -24,6 +24,7 @@ class CorrespondenceModulePage extends StatefulWidget {
   final AccessSessionIdentity identity;
   final bool Function() allowsAccess;
   final Set<String> permissions;
+  final bool Function(String)? allowsDocumentAction;
   final bool Function()? allowsIncomingRegistration;
   final bool Function()? allowsOutgoingRegistration;
 
@@ -38,6 +39,7 @@ class CorrespondenceModulePage extends StatefulWidget {
     required this.identity,
     required this.allowsAccess,
     this.permissions = const <String>{},
+    this.allowsDocumentAction,
     this.allowsIncomingRegistration,
     this.allowsOutgoingRegistration,
     this.allowsFileUpdate,
@@ -543,7 +545,56 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return null;
     }
   }
+  
+bool _canViewDocuments(String recordId) {
+  try {
+    return mounted &&
+        _runtime?.isAvailable == true &&
+        widget.allowsAccess() &&
+        _detailId == recordId &&
+        _findRecord(recordId) != null &&
+        widget.permissions.contains('correspondence.view') &&
+        widget.permissions.contains('documents.view') &&
+        widget.allowsDocumentAction?.call(
+          'documents.view',
+        ) == true;
+  } catch (_) {
+    return false;
+  }
+}
 
+bool _canPreviewDocumentUpload(String recordId) {
+  try {
+    if (!_canViewDocuments(recordId)) {
+      return false;
+    }
+
+    final record = _findRecord(recordId);
+
+    if (record == null ||
+        record.isArchived ||
+        record.status == LetterStatus.cancelled ||
+        record.status == LetterStatus.completed ||
+        record.status == LetterStatus.sent) {
+      return false;
+    }
+
+    return widget.permissions.contains(
+          'documents.create',
+        ) &&
+        widget.permissions.contains(
+          'correspondence.update',
+        ) &&
+        widget.allowsDocumentAction?.call(
+          'documents.create',
+        ) == true &&
+        widget.allowsDocumentAction?.call(
+          'correspondence.update',
+        ) == true;
+  } catch (_) {
+    return false;
+  }
+}
   void _openDetail(CorrespondenceRecord record) {
     if (!mounted || _findRecord(record.id) == null) {
       return;
@@ -627,6 +678,10 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         key: ValueKey(detailId),
         record: _findRecord(detailId),
         identity: widget.identity,
+        allowsDocumentView: () =>
+            _canViewDocuments(detailId),
+        allowsDocumentPreview: () =>
+            _canPreviewDocumentUpload(detailId),
         minutes: _history(detailId),
         outgoingHistory: _outgoingEvents(detailId),
         allowsOutgoingAction: _canOutgoing,
