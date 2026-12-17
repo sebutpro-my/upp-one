@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../controllers/correspondence_pdf_preview_controller.dart';
 import '../services/correspondence_pdf_picker_service.dart';
 import '../services/correspondence_pdf_upload_service.dart';
 
@@ -11,9 +12,16 @@ typedef CorrespondencePdfSubmit = Future<void> Function(
 
 class CorrespondencePdfUploadPanel extends StatefulWidget {
   final bool Function() allowsAccess;
+
   final bool Function()? allowsUpload;
+
   final bool isSimulation;
+
   final CorrespondencePdfSubmit? onUpload;
+
+  final CorrespondencePdfPreviewController? previewController;
+
+  final String? recordId;
 
   const CorrespondencePdfUploadPanel({
     super.key,
@@ -21,6 +29,8 @@ class CorrespondencePdfUploadPanel extends StatefulWidget {
     this.allowsUpload,
     this.isSimulation = true,
     this.onUpload,
+    this.previewController,
+    this.recordId,
   });
 
   @override
@@ -30,22 +40,20 @@ class CorrespondencePdfUploadPanel extends StatefulWidget {
 
 class _CorrespondencePdfUploadPanelState
     extends State<CorrespondencePdfUploadPanel> {
-  final _picker = const CorrespondencePdfPickerService();
-
   final _title = TextEditingController();
 
-  CorrespondenceSelectedPdf? _selectedPdf;
+  late CorrespondencePdfPreviewController _controller;
 
-  CorrespondenceDocumentKind _kind =
-      CorrespondenceDocumentKind.original;
+  bool _ownsController = false;
 
-  bool _picking = false;
   bool _uploading = false;
 
-  String? _error;
-  String? _message;
+  String? _uploadError;
 
-  bool get _busy => _picking || _uploading;
+  String? _uploadMessage;
+
+  String get _recordId =>
+      widget.recordId ?? 'local-preview';
 
   bool get _canAccess {
     try {
@@ -55,10 +63,16 @@ class _CorrespondencePdfUploadPanelState
     }
   }
 
+  bool get _busy =>
+      _controller.isPicking || _uploading;
+
   bool get _canUpload {
     try {
       return _canAccess &&
           !widget.isSimulation &&
+          widget.previewController != null &&
+          widget.recordId != null &&
+          _controller.recordId == _recordId &&
           widget.allowsUpload?.call() == true &&
           widget.onUpload != null;
     } catch (_) {
@@ -66,87 +80,181 @@ class _CorrespondencePdfUploadPanelState
     }
   }
 
-  Future<void> _pickPdf() async {
-    if (!_canAccess || _busy) return;
+  @override
+  void initState() {
+    super.initState();
 
-    setState(() {
-      _picking = true;
-      _error = null;
-      _message = null;
-    });
+    _attachController();
+  }
 
-    try {
-      final result = await _picker.pickPdf();
+  void _attachController() {
+    final supplied = widget.previewController;
 
-      if (!mounted || !_canAccess) return;
+    _ownsController = supplied == null;
 
-      if (result == null) return;
+    _controller = supplied ??
+        CorrespondencePdfPreviewController(
+          isSameSession: () =>
+              mounted && _canAccess,
+        );
 
-      setState(() {
-        _selectedPdf = result;
+    if (_canAccess) {
+      _controller.openRecord(_recordId);
+    }
 
-        if (_title.text.trim().isEmpty) {
-          _title.text = result.fileName.substring(
-            0,
-            result.fileName.length - 4,
-          );
-        }
+    _controller.addListener(_onControllerChanged);
 
-        _message = 'Fail PDF dipilih.';
-      });
-    } on CorrespondencePdfException catch (error) {
-      if (!mounted || !_canAccess) return;
+    _syncTitle();
+  }
 
-      setState(() {
-        _error = error.message;
-      });
-    } catch (_) {
-      if (!mounted || !_canAccess) return;
+  void _detachController() {
+    _controller.removeListener(_onControllerChanged);
 
-      setState(() {
-        _error = 'Pemilihan fail tidak dapat diselesaikan.';
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _picking = false;
-
-          if (!_canAccess) {
-            _selectedPdf = null;
-            _title.clear();
-            _error = null;
-            _message = null;
-          }
-        });
-      }
+    if (_ownsController) {
+      _controller.dispose();
     }
   }
 
-  void _clearSelection() {
-    if (_busy) return;
+  void _syncTitle() {
+    final nextTitle =
+        _canAccess &&
+                _controller.recordId == _recordId
+            ? _controller.title
+            : '';
+
+    if (_title.text == nextTitle) {
+      return;
+    }
+
+    _title.value = TextEditingValue(
+      text: nextTitle,
+      selection: TextSelection.collapsed(
+        offset: nextTitle.length,
+      ),
+    );
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+
+    _syncTitle();
+
+    setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(
+    covariant CorrespondencePdfUploadPanel oldWidget,
+  ) {
+    super.didUpdateWidget(oldWidget);
+
+    final controllerChanged = !identical(
+      oldWidget.previewController,
+      widget.previewController,
+    );
+
+    final recordChanged =
+        oldWidget.recordId != widget.recordId;
+
+    final modeChanged =
+        oldWidget.isSimulation != widget.isSimulation;
+
+    if (controllerChanged ||
+        recordChanged ||
+        modeChanged) {
+      _detachController();
+
+      _uploadError = null;
+      _uploadMessage = null;
+
+      _attachController();
+
+      return;
+    }
+
+    if (_canAccess) {
+      _controller.openRecord(_recordId);
+    }
+
+    _syncTitle();
+  }
+
+  Future<void> _pickPdf() async {
+    if (!_canAccess || _busy) return;
+
+    if (!_controller.openRecord(_recordId)) {
+      return;
+    }
 
     setState(() {
-      _selectedPdf = null;
-      _title.clear();
-      _error = null;
-      _message = null;
-
-      _kind = CorrespondenceDocumentKind.original;
+      _uploadError = null;
+      _uploadMessage = null;
     });
+
+    await _controller.pickPdf(
+      recordId: _recordId,
+      allowsAccess: () => _canAccess,
+    );
+  }
+
+  void _updateTitle(String value) {
+    if (!_canAccess || _busy) return;
+
+    _uploadError = null;
+
+    _controller.updateTitle(
+      recordId: _recordId,
+      value: value,
+    );
+  }
+
+  void _updateKind(
+    CorrespondenceDocumentKind? value,
+  ) {
+    if (!_canAccess ||
+        _busy ||
+        value == null) {
+      return;
+    }
+
+    _controller.updateKind(
+      recordId: _recordId,
+      value: value,
+    );
+  }
+
+  void _clearSelection() {
+    if (!_canAccess || _busy) return;
+
+    _uploadError = null;
+    _uploadMessage = null;
+
+    _controller.clearSelection(
+      recordId: _recordId,
+    );
   }
 
   Future<void> _upload() async {
     if (!_canUpload || _busy) return;
 
-    final pdf = _selectedPdf;
-    final title = _title.text.trim();
+    final controller = _controller;
+    final recordId = _recordId;
+
+    final pdf = controller.selectedPdf;
+
+    final title = controller.title.trim();
+
+    final kind = controller.kind;
+
     final submit = widget.onUpload;
 
-    if (pdf == null || submit == null) return;
+    if (pdf == null || submit == null) {
+      return;
+    }
 
     if (title.isEmpty) {
       setState(() {
-        _error = 'Masukkan tajuk dokumen.';
+        _uploadError = 'Masukkan tajuk dokumen.';
       });
 
       return;
@@ -156,7 +264,7 @@ class _CorrespondencePdfUploadPanelState
       CorrespondencePdfPickerService.validate(pdf);
     } on CorrespondencePdfException catch (error) {
       setState(() {
-        _error = error.message;
+        _uploadError = error.message;
       });
 
       return;
@@ -166,45 +274,53 @@ class _CorrespondencePdfUploadPanelState
 
     setState(() {
       _uploading = true;
-      _error = null;
-      _message = null;
+      _uploadError = null;
+      _uploadMessage = null;
     });
 
     try {
-      await submit(pdf, _kind, title);
+      await submit(
+        pdf,
+        kind,
+        title,
+      );
 
-      if (!mounted || !_canUpload) return;
+      if (!mounted ||
+          !_canUpload ||
+          !identical(controller, _controller) ||
+          recordId != _recordId) {
+        return;
+      }
+
+      controller.clearSelection(
+        recordId: recordId,
+      );
 
       setState(() {
-        _selectedPdf = null;
-        _title.clear();
-
-        _kind = CorrespondenceDocumentKind.original;
-
-        _message = 'Dokumen berjaya dimuat naik.';
+        _uploadMessage =
+            'Dokumen berjaya dimuat naik.';
       });
     } on CorrespondencePdfUploadException catch (error) {
       if (!mounted || !_canAccess) return;
 
       setState(() {
-        _error = error.message;
+        _uploadError = error.message;
       });
     } catch (_) {
       if (!mounted || !_canAccess) return;
 
       setState(() {
-        _error = 'Status muat naik tidak dapat disahkan.';
+        _uploadError =
+            'Status muat naik tidak dapat disahkan.';
       });
     } finally {
       if (mounted) {
         setState(() {
           _uploading = false;
 
-          if (!_canUpload) {
-            _selectedPdf = null;
-            _title.clear();
-            _error = null;
-            _message = null;
+          if (!_canAccess) {
+            _uploadError = null;
+            _uploadMessage = null;
           }
         });
       }
@@ -212,24 +328,9 @@ class _CorrespondencePdfUploadPanelState
   }
 
   @override
-  void didUpdateWidget(
-    covariant CorrespondencePdfUploadPanel oldWidget,
-  ) {
-    super.didUpdateWidget(oldWidget);
-
-    if (!_canAccess ||
-        oldWidget.isSimulation != widget.isSimulation) {
-      _selectedPdf = null;
-      _title.clear();
-      _error = null;
-      _message = null;
-      _kind = CorrespondenceDocumentKind.original;
-    }
-  }
-
-  @override
   void dispose() {
-    _selectedPdf = null;
+    _detachController();
+
     _title.dispose();
 
     super.dispose();
@@ -237,13 +338,23 @@ class _CorrespondencePdfUploadPanelState
 
   @override
   Widget build(BuildContext context) {
-    if (!_canAccess) {
+    if (!_canAccess ||
+        _controller.recordId != _recordId) {
       return const Text(
         'Akses dokumen tidak tersedia.',
       );
     }
 
-    final pdf = _selectedPdf;
+    final pdf = _controller.selectedPdf;
+
+    final kind = _controller.kind;
+
+    final error =
+        _uploadError ?? _controller.error;
+
+    final message =
+        _uploadMessage ?? _controller.message;
+
     final colors = Theme.of(context).colorScheme;
 
     return Column(
@@ -276,56 +387,61 @@ class _CorrespondencePdfUploadPanelState
 
         DropdownButtonFormField<
             CorrespondenceDocumentKind>(
-          key: ValueKey(_kind),
-          initialValue: _kind,
+          key: ValueKey(kind),
+
+          initialValue: kind,
+
           decoration: const InputDecoration(
             labelText: 'Jenis dokumen',
           ),
+
           items: const [
             DropdownMenuItem(
               value: CorrespondenceDocumentKind.original,
               child: Text('Dokumen asal'),
             ),
+
             DropdownMenuItem(
               value: CorrespondenceDocumentKind.attachment,
               child: Text('Lampiran tambahan'),
             ),
           ],
+
           onChanged: _busy
               ? null
-              : (value) {
-                  if (!_canAccess || value == null) return;
-
-                  setState(() {
-                    _kind = value;
-                  });
-                },
+              : _updateKind,
         ),
 
         const SizedBox(height: 12),
 
         TextField(
           controller: _title,
+
           enabled: !_busy,
+
           decoration: const InputDecoration(
             labelText: 'Tajuk dokumen',
             hintText: 'Masukkan tajuk dokumen',
           ),
-          onChanged: (_) {
-            if (!_canAccess) return;
 
-            setState(() {
-              _error = null;
-            });
-          },
+          onChanged: _updateTitle,
         ),
 
         const SizedBox(height: 16),
 
         OutlinedButton.icon(
-          key: const Key('correspondence_pdf_pick'),
-          onPressed: _busy ? null : _pickPdf,
-          icon: const Icon(Icons.picture_as_pdf),
+          key: const Key(
+            'correspondence_pdf_pick',
+          ),
+
+          onPressed: _busy
+              ? null
+              : _pickPdf,
+
+          icon: const Icon(
+            Icons.picture_as_pdf,
+          ),
+
           label: Text(
             pdf == null
                 ? 'Pilih Fail PDF'
@@ -338,14 +454,20 @@ class _CorrespondencePdfUploadPanelState
 
           Container(
             padding: const EdgeInsets.all(12),
+
             decoration: BoxDecoration(
               border: Border.all(
                 color: colors.outline,
               ),
-              borderRadius: BorderRadius.circular(12),
+
+              borderRadius:
+                  BorderRadius.circular(12),
             ),
+
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
+
               children: [
                 Icon(
                   Icons.picture_as_pdf,
@@ -359,17 +481,22 @@ class _CorrespondencePdfUploadPanelState
                   child: Column(
                     crossAxisAlignment:
                         CrossAxisAlignment.start,
+
                     children: [
                       Text(
                         pdf.fileName,
+
                         style: const TextStyle(
-                          fontWeight: FontWeight.w600,
+                          fontWeight:
+                              FontWeight.w600,
                         ),
                       ),
 
                       const SizedBox(height: 4),
 
-                      Text(pdf.formattedSize),
+                      Text(
+                        pdf.formattedSize,
+                      ),
 
                       const Text(
                         'Fail PDF dipilih',
@@ -380,9 +507,14 @@ class _CorrespondencePdfUploadPanelState
 
                 IconButton(
                   tooltip: 'Buang pilihan fail',
-                  onPressed:
-                      _busy ? null : _clearSelection,
-                  icon: const Icon(Icons.close),
+
+                  onPressed: _busy
+                      ? null
+                      : _clearSelection,
+
+                  icon: const Icon(
+                    Icons.close,
+                  ),
                 ),
               ],
             ),
@@ -397,28 +529,30 @@ class _CorrespondencePdfUploadPanelState
           const SizedBox(height: 8),
 
           Text(
-            _picking
+            _controller.isPicking
                 ? 'Membaca fail PDF...'
                 : 'Memproses muat naik...',
           ),
         ],
 
-        if (_error != null) ...[
+        if (error != null) ...[
           const SizedBox(height: 12),
 
           Text(
-            _error!,
+            error,
+
             style: TextStyle(
               color: colors.error,
             ),
           ),
         ],
 
-        if (_message != null) ...[
+        if (message != null) ...[
           const SizedBox(height: 12),
 
           Text(
-            _message!,
+            message,
+
             style: TextStyle(
               color: colors.primary,
             ),
@@ -428,15 +562,24 @@ class _CorrespondencePdfUploadPanelState
         const SizedBox(height: 16),
 
         ElevatedButton.icon(
-          key: const Key('correspondence_pdf_upload'),
+          key: const Key(
+            'correspondence_pdf_upload',
+          ),
+
           onPressed: !_canUpload ||
                   _busy ||
                   pdf == null ||
-                  _title.text.trim().isEmpty
+                  _controller.title.trim().isEmpty
               ? null
               : _upload,
-          icon: const Icon(Icons.cloud_upload_outlined),
-          label: const Text('Muat Naik PDF'),
+
+          icon: const Icon(
+            Icons.cloud_upload_outlined,
+          ),
+
+          label: const Text(
+            'Muat Naik PDF',
+          ),
         ),
 
         if (!_canUpload) ...[
