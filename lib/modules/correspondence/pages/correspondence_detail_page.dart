@@ -6,6 +6,7 @@ import '../models/correspondence_models.dart';
 import '../../../core/services/supabase_access_profile_service.dart';
 import '../repositories/correspondence_form_recovery.dart';
 import '../widgets/correspondence_pdf_upload_panel.dart';
+import '../controllers/correspondence_pdf_preview_controller.dart';
 
 /// Read-only synthetic detail view. No live RPC or fabricated audit events.
 class CorrespondenceDetailPage extends StatelessWidget {
@@ -13,6 +14,8 @@ class CorrespondenceDetailPage extends StatelessWidget {
   final bool Function() allowsAccess;
   final VoidCallback onBack;
   final AccessSessionIdentity? identity;
+
+  final CorrespondencePdfPreviewController? pdfPreviewController;
 
   final bool Function()? allowsDocumentView;
   final bool Function()? allowsDocumentPreview;
@@ -36,6 +39,7 @@ class CorrespondenceDetailPage extends StatelessWidget {
     required this.allowsAccess,
     required this.onBack,
     this.identity,
+    this.pdfPreviewController,
     this.allowsDocumentView,
     this.allowsDocumentPreview,
     this.allowsAssignment,
@@ -192,11 +196,18 @@ class CorrespondenceDetailPage extends StatelessWidget {
           else
             CorrespondencePdfUploadPanel(
               key: ValueKey('pdf-preview-${r.id}'),
+
+              recordId: r.id,
+
+              previewController: pdfPreviewController,
+
               isSimulation: true,
+
               allowsAccess: () =>
                   allowsAccess() &&
                   allowsDocumentView?.call() == true &&
                   allowsDocumentPreview?.call() == true,
+
               allowsUpload: () => false,
             ),
         ]),
@@ -210,18 +221,22 @@ class CorrespondenceDetailPage extends StatelessWidget {
                 'Arahan minit',
                 minute['instruction'] as String,
               ),
+
               _field(
                 'PIC',
                 (minute['pics'] as List).join(', '),
               ),
+
               _field(
                 'Tarikh sasaran',
                 minute['due'] as String?,
               ),
+
               _field(
                 'Masa penetapan (UTC)',
                 minute['created_at'] as String,
               ),
+
               const Divider(),
             ],
 
@@ -235,16 +250,22 @@ class CorrespondenceDetailPage extends StatelessWidget {
               ].contains(r.status))
             _AssignmentPreview(
               key: ValueKey(r.id),
+
               recordId: r.id,
+
               identity: identity!,
+
               version: r.version,
+
               onAssign: onAssign,
+
               assigned: minutes
                   .expand(
                     (m) => (m['pics'] as List)
                         .whereType<String>(),
                   )
                   .toSet(),
+
               allowsAccess: () =>
                   allowsAccess() &&
                   allowsAssignment?.call() == true,
