@@ -18,6 +18,7 @@ import '../repositories/correspondence_simulated_registration.dart';
 import '../models/correspondence_models.dart';
 import '../repositories/form_recovery_storage.dart';
 import '../repositories/correspondence_form_recovery.dart';
+import '../controllers/correspondence_pdf_preview_controller.dart';
 
 /// Development dashboard. No correspondence RPC is called from this page.
 class CorrespondenceModulePage extends StatefulWidget {
@@ -25,9 +26,9 @@ class CorrespondenceModulePage extends StatefulWidget {
   final bool Function() allowsAccess;
   final Set<String> permissions;
   final bool Function(String)? allowsDocumentAction;
+  final CorrespondencePdfPreviewController? pdfPreviewController;
   final bool Function()? allowsIncomingRegistration;
   final bool Function()? allowsOutgoingRegistration;
-
   final bool Function()? allowsFileUpdate;
   final bool Function()? allowsAssignment;
   final bool Function()? allowsPicAction;
@@ -40,6 +41,7 @@ class CorrespondenceModulePage extends StatefulWidget {
     required this.allowsAccess,
     this.permissions = const <String>{},
     this.allowsDocumentAction,
+    this.pdfPreviewController,
     this.allowsIncomingRegistration,
     this.allowsOutgoingRegistration,
     this.allowsFileUpdate,
@@ -65,6 +67,13 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   bool _incomingFormOpen = false;
   bool _outgoingFormOpen = false;
   static const subpageStorageKey = 'upp_one.correspondence.navigation.v1';
+
+  // Explicit navigation or definitive access loss only. Never clear on dispose:
+  // the Session Guard can dispose this page during a temporary recheck.
+  void _clearPdfPreview() {
+    final controller = widget.pdfPreviewController;
+    if (controller?.recordId != null) controller!.clear();
+  }
 
   void _clearSubpage() {
     try {
@@ -167,11 +176,21 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   CorrespondenceDashboardDestination _destination =
       CorrespondenceDashboardDestination.dashboard;
 
+  // Only retain a preview when the same record is restored and is eligible.
+  void _reconcilePdfPreview() {
+    final preview = widget.pdfPreviewController;
+    final id = preview?.recordId;
+    if (id != null && (_detailId != id || !_canPreviewDocumentUpload(id))) {
+      _clearPdfPreview();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _initializeRuntime();
     _restoreSubpage();
+    _reconcilePdfPreview();
   }
 
   void _initializeRuntime() {
@@ -263,6 +282,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           oldWidget.permissions.length != widget.permissions.length ||
           !oldWidget.permissions.containsAll(widget.permissions);
       if (identityChanged || permissionsChanged) {
+        _clearPdfPreview();
         SimulatedCorrespondenceRegistration.clearRecovery();
         FileManagementRecovery.clearAll();
         _clearSubpage();
@@ -274,6 +294,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _releaseRuntime();
       _initializeRuntime();
       _restoreSubpage();
+      _reconcilePdfPreview();
     }
   }
 
@@ -312,6 +333,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         !destination.allows(widget.permissions)) {
       return;
     }
+    _clearPdfPreview();
     setState(() {
       _detailId = null;
       _incomingFormOpen = false;
@@ -425,6 +447,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         widget.identity, {'records': _minutes, 'outgoing_history': next})) {
       return 'Tindakan tidak dapat disimpan dalam sesi pelayar.';
     }
+    if (nextStatus == 'sent') _clearPdfPreview();
     setState(() => _outgoingHistory = next);
     return null;
   }
@@ -489,6 +512,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         widget.identity, {'records': next, 'outgoing_history': _outgoingHistory})) {
       return 'Tindakan tidak dapat disimpan dalam sesi pelayar.';
     }
+    if (closing) _clearPdfPreview();
     setState(() => _minutes = next);
     return null;
   }
@@ -545,60 +569,46 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return null;
     }
   }
-  
-bool _canViewDocuments(String recordId) {
-  try {
-    return mounted &&
-        _runtime?.isAvailable == true &&
-        widget.allowsAccess() &&
-        _detailId == recordId &&
-        _findRecord(recordId) != null &&
-        widget.permissions.contains('correspondence.view') &&
-        widget.permissions.contains('documents.view') &&
-        widget.allowsDocumentAction?.call(
-          'documents.view',
-        ) == true;
-  } catch (_) {
-    return false;
-  }
-}
 
-bool _canPreviewDocumentUpload(String recordId) {
-  try {
-    if (!_canViewDocuments(recordId)) {
+  bool _canViewDocuments(String recordId) {
+    try {
+      return mounted &&
+          _runtime?.isAvailable == true &&
+          widget.allowsAccess() &&
+          _detailId == recordId &&
+          _findRecord(recordId) != null &&
+          widget.permissions.contains('correspondence.view') &&
+          widget.permissions.contains('documents.view') &&
+          widget.allowsDocumentAction?.call('documents.view') == true;
+    } catch (_) {
       return false;
     }
+  }
 
-    final record = _findRecord(recordId);
-
-    if (record == null ||
-        record.isArchived ||
-        record.status == LetterStatus.cancelled ||
-        record.status == LetterStatus.completed ||
-        record.status == LetterStatus.sent) {
+  bool _canPreviewDocumentUpload(String recordId) {
+    try {
+      if (!_canViewDocuments(recordId)) return false;
+      final record = _findRecord(recordId);
+      if (record == null || record.isArchived ||
+          record.status == LetterStatus.cancelled ||
+          record.status == LetterStatus.completed ||
+          record.status == LetterStatus.sent) {
+        return false;
+      }
+      return widget.permissions.contains('documents.create') &&
+          widget.permissions.contains('correspondence.update') &&
+          widget.allowsDocumentAction?.call('documents.create') == true &&
+          widget.allowsDocumentAction?.call('correspondence.update') == true;
+    } catch (_) {
       return false;
     }
-
-    return widget.permissions.contains(
-          'documents.create',
-        ) &&
-        widget.permissions.contains(
-          'correspondence.update',
-        ) &&
-        widget.allowsDocumentAction?.call(
-          'documents.create',
-        ) == true &&
-        widget.allowsDocumentAction?.call(
-          'correspondence.update',
-        ) == true;
-  } catch (_) {
-    return false;
   }
-}
+
   void _openDetail(CorrespondenceRecord record) {
     if (!mounted || _findRecord(record.id) == null) {
       return;
     }
+    if (_detailId != record.id) _clearPdfPreview();
     setState(() => _detailId = record.id);
     _saveSubpage();
   }
@@ -607,6 +617,7 @@ bool _canPreviewDocumentUpload(String recordId) {
     if (!mounted) {
       return;
     }
+    _clearPdfPreview();
     setState(() => _detailId = null);
     _saveSubpage();
   }
@@ -678,10 +689,9 @@ bool _canPreviewDocumentUpload(String recordId) {
         key: ValueKey(detailId),
         record: _findRecord(detailId),
         identity: widget.identity,
-        allowsDocumentView: () =>
-            _canViewDocuments(detailId),
-        allowsDocumentPreview: () =>
-            _canPreviewDocumentUpload(detailId),
+        pdfPreviewController: widget.pdfPreviewController,
+        allowsDocumentView: () => _canViewDocuments(detailId),
+        allowsDocumentPreview: () => _canPreviewDocumentUpload(detailId),
         minutes: _history(detailId),
         outgoingHistory: _outgoingEvents(detailId),
         allowsOutgoingAction: _canOutgoing,
@@ -819,6 +829,7 @@ bool _canPreviewDocumentUpload(String recordId) {
           if (canCreate) OutlinedButton.icon(
             onPressed: () {
               if (_canPreviewIncoming) {
+                _clearPdfPreview();
                 setState(() {
                   _incomingFormOpen = true;
                   _outgoingFormOpen = false;
@@ -846,6 +857,7 @@ bool _canPreviewDocumentUpload(String recordId) {
                   // Keep the current session catalogue if decoding fails.
                 }
               }
+              _clearPdfPreview();
               setState(() {
                 _files = latest ?? _files;
                 _incomingFormOpen = false;
