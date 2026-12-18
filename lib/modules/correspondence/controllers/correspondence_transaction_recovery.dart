@@ -2,6 +2,7 @@
 import 'dart:math';
 
 import '../../../core/services/supabase_access_profile_service.dart';
+import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
 import '../models/correspondence_result_models.dart';
 
@@ -25,6 +26,14 @@ typedef CorrespondenceTransactionSnapshot = ({
   CorrespondenceMutationResult? result,
 });
 
+/// UI-only draft; independent of the transaction slot and never serialized.
+typedef LiveFileEditorDraft = ({
+  FileReference? original,
+  String number,
+  String title,
+  bool active,
+});
+
 class CorrespondenceTransactionRecovery {
   CorrespondenceTransactionRecovery({
     required this._identity,
@@ -40,6 +49,48 @@ class CorrespondenceTransactionRecovery {
   CorrespondenceTransactionPhase _phase = CorrespondenceTransactionPhase.idle;
   int _generation = 0;
   bool _disposed = false;
+  bool _filePageOpen = false;
+  LiveFileEditorDraft? _fileDraft;
+
+  bool _allowsFilePage(AccessSessionIdentity identity) =>
+      _matches(identity) && (_allowed('create_file_reference') ||
+          _allowed('update_file_reference'));
+
+  bool filePageOpen(AccessSessionIdentity identity) =>
+      _allowsFilePage(identity) && _filePageOpen;
+
+  void openFilePage(AccessSessionIdentity identity) {
+    if (_allowsFilePage(identity)) _filePageOpen = true;
+  }
+
+  bool _allowsDraft(AccessSessionIdentity identity, FileReference? original) =>
+      filePageOpen(identity) && _phase == CorrespondenceTransactionPhase.idle &&
+      _allowed(original == null ? 'create_file_reference' : 'update_file_reference');
+
+  LiveFileEditorDraft? fileDraft(AccessSessionIdentity identity) {
+    final draft = _fileDraft;
+    return draft != null && _allowsDraft(identity, draft.original) ? draft : null;
+  }
+
+  void saveFileDraft(AccessSessionIdentity identity, LiveFileEditorDraft draft) {
+    if (!_allowsDraft(identity, draft.original) ||
+        draft.number.length > 2000 || draft.title.length > 4000) {
+      return;
+    }
+    if (draft.original != null && draft.original!.fileNumber != draft.number) {
+      return;
+    }
+    _fileDraft = draft;
+  }
+
+  void clearFileDraft() {
+    _fileDraft = null;
+  }
+
+  void clearFilePage() {
+    _filePageOpen = false;
+    clearFileDraft();
+  }
 
   static const _creationNames = {
     'create_file_reference',
@@ -94,6 +145,10 @@ class CorrespondenceTransactionRecovery {
     if (!_matches(identity) || !_allowed(request.rpcName) ||
         _phase != CorrespondenceTransactionPhase.idle) {
       return null;
+    }
+    if (request.rpcName == 'create_file_reference' ||
+        request.rpcName == 'update_file_reference') {
+      clearFileDraft();
     }
     _request = request;
     _result = null;
@@ -230,6 +285,7 @@ class CorrespondenceTransactionRecovery {
     if (_disposed) {
       return;
     }
+    clearFilePage();
     clear();
     _disposed = true;
   }
