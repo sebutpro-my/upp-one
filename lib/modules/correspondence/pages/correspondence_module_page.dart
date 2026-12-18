@@ -206,6 +206,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _runtime = CorrespondenceRuntime.foundation(
         identity: widget.identity,
         allowsAccess: () => mounted && widget.allowsAccess(),
+        transactionRecovery: widget.transactionRecovery,
       );
       _files = createSimulatedFileReferences().toList();
       final saved = FileManagementRecovery.read(FileManagementRecovery.catalogue, widget.identity);
@@ -282,6 +283,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   void didUpdateWidget(covariant CorrespondenceModulePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.identity.matches(widget.identity) ||
+        !identical(oldWidget.transactionRecovery, widget.transactionRecovery) ||
         oldWidget.permissions.length != widget.permissions.length ||
         !oldWidget.permissions.containsAll(widget.permissions) ||
         _runtime?.isAvailable != true) {
