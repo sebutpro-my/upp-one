@@ -45,6 +45,7 @@ import '../modules/correspondence/repositories/correspondence_form_recovery.dart
 import '../modules/correspondence/repositories/form_recovery_storage.dart';
 import '../modules/correspondence/repositories/correspondence_simulated_registration.dart';
 import '../modules/correspondence/controllers/correspondence_pdf_preview_controller.dart';
+import '../modules/correspondence/controllers/correspondence_transaction_recovery.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -95,6 +96,142 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   // Owned by this managed session, above SessionGuard. No PDF is persisted.
   late final CorrespondencePdfPreviewController _pdfPreviewController;
   AccessSessionIdentity? _pdfPreviewIdentity;
+
+  // Session-owned transaction context; never persisted or owned by a form.
+  CorrespondenceTransactionRecovery? _transactionRecovery;
+  AccessSessionIdentity? _transactionIdentity;
+  Set<String> _transactionOperations = const {};
+
+  bool _isSameTransactionSession(AccessSessionIdentity identity) {
+    try {
+      if (!mounted || _usesCustomSession || _sessionEnded ||
+          _accessTerminationStarted || !_identityMatches ||
+          _inactivityController.isExpired ||
+          _coordinator?.isTerminationPending == true ||
+          _coordinator?.isEnded == true || _localError != null ||
+          _lifecycle?.errorMessage != null || !SupabaseService.isInitialized ||
+          SupabaseService.recoverySession.blocksNormalAccess) {
+        return false;
+      }
+      final current = SupabaseAccessProfileService.currentIdentity();
+      final runtime = _accessProfileRuntime;
+      return current != null && current.isValid && identity.isValid &&
+          identity.matches(current) && current.sessionId == _boundSessionId &&
+          runtime != null && runtime.isHealthy &&
+          !runtime.controller.result.hasError;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Evaluate the current policy, never a permission snapshot from a form.
+  Set<String> _resolvedTransactionOperations() {
+    final runtime = _accessProfileRuntime;
+    if (runtime == null || !runtime.isHealthy ||
+        !runtime.controller.result.isReady) {
+      return const {};
+    }
+    final controller = runtime.controller;
+    bool allows(String code) {
+      final permission = UserPermission.fromCode(code);
+      return permission != null && controller.policy.allows(
+        module: permission.module, action: permission.action,
+      );
+    }
+    if (!allows('dashboard.view') || !allows('correspondence.view')) {
+      return const {};
+    }
+    final profile = controller.result.profile;
+    final administration = UserRole.fromCode('administration');
+    final technical = UserRole.fromCode('technical_officer');
+    final isAdministration = administration != null &&
+        profile?.hasRole(administration) == true;
+    final isTechnical = technical != null && profile?.hasRole(technical) == true;
+    final canCreate = allows('correspondence.create');
+    final canUpdate = allows('correspondence.update');
+    return {
+      if (canCreate && isAdministration) ...{
+        'create_file_reference', 'register_incoming_correspondence',
+      },
+      if (canCreate && (isAdministration || isTechnical))
+        'create_outgoing_correspondence',
+      if (canUpdate && isAdministration) 'update_file_reference',
+      // Record-specific update eligibility remains a backend requirement.
+      if (canUpdate && (isAdministration || isTechnical)) 'update_correspondence',
+    };
+  }
+
+  bool _allowsTransactionOperation(AccessSessionIdentity identity, String name) {
+    try {
+      return _isSameTransactionSession(identity) && _correspondenceOpen &&
+          _canConfirmLogout &&
+          _accessProfileRuntime?.allowsProtectedContent == true &&
+          _resolvedTransactionOperations().contains(name);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _clearTransactionRecovery() {
+    _transactionRecovery?.dispose();
+    _transactionRecovery = null;
+    _transactionIdentity = null;
+    _transactionOperations = const {};
+  }
+
+  void _synchronizeTransactionRecovery() {
+    final identity = _transactionIdentity;
+    if (identity == null) {
+      return;
+    }
+    if (!_isSameTransactionSession(identity)) {
+      _clearTransactionRecovery();
+      return;
+    }
+    // Temporary profile loading is not a resolved permission denial.
+    if (_accessProfileRuntime?.controller.result.isReady != true) {
+      return;
+    }
+    // Conservatively discard the context if any previously authorized
+    // transaction operation is revoked. Do not interpret this as rollback.
+    final current = _resolvedTransactionOperations();
+    if (!current.containsAll(_transactionOperations)) {
+      _clearTransactionRecovery();
+      return;
+    }
+    _transactionOperations = {..._transactionOperations, ...current};
+  }
+
+  CorrespondenceTransactionRecovery? _transactionRecoveryFor(
+    AccessSessionIdentity identity,
+  ) {
+    _synchronizeTransactionRecovery();
+    if (!_isSameTransactionSession(identity) || !_canConfirmLogout ||
+        !_correspondenceOpen ||
+        _accessProfileRuntime?.allowsProtectedContent != true) {
+      return null;
+    }
+    final operations = _resolvedTransactionOperations();
+    if (operations.isEmpty) {
+      return null;
+    }
+    final existing = _transactionRecovery;
+    if (existing != null && _transactionIdentity?.matches(identity) == true) {
+      // Track newly granted operations too, so later revocation is detected.
+      _transactionOperations = {..._transactionOperations, ...operations};
+      return existing;
+    }
+    _clearTransactionRecovery();
+    final recovery = CorrespondenceTransactionRecovery(
+      identity: identity,
+      isSameSession: () => _isSameTransactionSession(identity),
+      allowsOperation: (name) => _allowsTransactionOperation(identity, name),
+    );
+    _transactionIdentity = identity;
+    _transactionOperations = operations;
+    _transactionRecovery = recovery;
+    return recovery;
+  }
 
   static const _pdfPreviewPermissions = <String>{
     'correspondence.view',
@@ -150,6 +287,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
 
   // Observe resolved access changes even while SessionGuard hides the UI.
   void _onPdfAccessProfileChanged() {
+    _synchronizeTransactionRecovery();
     if (mounted && _pdfPreviewController.recordId != null &&
         !_isSamePdfPreviewSession()) {
       _clearPdfPreview();
@@ -379,6 +517,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   }
 
   void _stopAccessProfileRuntime() {
+    _clearTransactionRecovery();
     _clearPdfPreview();
     final runtime = _accessProfileRuntime;
     _accessProfileRuntime = null;
@@ -447,6 +586,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
 
   void _onStateChanged() {
     if (!mounted || _sessionEnded) return;
+    _synchronizeTransactionRecovery();
     final coordinator = _coordinator;
     if (_pdfPreviewController.recordId != null && !_isSamePdfPreviewSession()) {
       _clearPdfPreview();
@@ -481,6 +621,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
           _busy || (_coordinator?.isProcessing ?? false)) {
         return;
       }
+      _clearTransactionRecovery();
       _clearPdfPreview();
       setState(() { _sessionEnded = true; });
       widget.onSessionEnded();
@@ -673,6 +814,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        _synchronizeTransactionRecovery();
         final runtimeAvailable = runtime.isHealthy;
         final result = runtimeAvailable ? controller.result :
           const AccessProfileResult.failed(error: AccessProfileError.serviceUnavailable);
@@ -889,6 +1031,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                       identity: identity,
                       allowsAccess: allowsCorrespondence,
                       pdfPreviewController: _pdfPreviewController,
+                      transactionRecovery: _transactionRecoveryFor(identity),
                       allowsDocumentAction: (code) {
                         return allowsCorrespondence() && const {
                           'documents.view', 'documents.create', 'correspondence.update',
