@@ -10,6 +10,7 @@ import '../models/correspondence_dashboard_navigation.dart';
 import 'correspondence_list_page.dart';
 import 'correspondence_live_list_page.dart';
 import 'correspondence_live_file_page.dart';
+import 'correspondence_live_incoming_form_page.dart';
 import 'correspondence_live_dashboard.dart';
 import 'correspondence_detail_page.dart';
 import 'correspondence_file_management_page.dart';
@@ -73,6 +74,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   bool _startCreatingFile = false;
   String? _detailId;
   bool _incomingFormOpen = false;
+  bool _liveIncomingOpen = false;
   bool _outgoingFormOpen = false;
   static const subpageStorageKey = 'upp_one.correspondence.navigation.v1';
 
@@ -199,6 +201,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     _initializeRuntime();
     _restoreSubpage();
     _restoreLiveFilePage();
+    _restoreLiveIncomingPage();
     _reconcilePdfPreview();
   }
 
@@ -212,6 +215,45 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _outgoingFormOpen = false;
       _liveDestination = CorrespondenceDashboardDestination.files;
     }
+  }
+
+  bool get _canLiveIncoming => mounted &&
+      _runtime?.isAvailable == true && _runtime?.liveMutation != null &&
+      widget.transactionRecovery != null && widget.allowsAccess() &&
+      widget.permissions.contains('correspondence.view') &&
+      widget.permissions.contains('correspondence.create') &&
+      widget.allowsIncomingRegistration?.call() == true;
+
+  void _restoreLiveIncomingPage() {
+    if (_canLiveIncoming &&
+        widget.transactionRecovery?.incomingPageOpen(widget.identity) == true) {
+      _destination = CorrespondenceDashboardDestination.dashboard;
+      _detailId = null;
+      _incomingFormOpen = false;
+      _outgoingFormOpen = false;
+      _liveDestination = null;
+      _liveIncomingOpen = true;
+    }
+  }
+
+  void _openLiveIncoming() {
+    if (!_canLiveIncoming) {
+      return;
+    }
+    final recovery = widget.transactionRecovery!;
+    recovery.openIncomingPage(widget.identity);
+    if (!recovery.incomingPageOpen(widget.identity)) {
+      return;
+    }
+    _clearPdfPreview();
+    setState(() {
+      _destination = CorrespondenceDashboardDestination.dashboard;
+      _detailId = null;
+      _incomingFormOpen = false;
+      _outgoingFormOpen = false;
+      _liveDestination = null;
+      _liveIncomingOpen = true;
+    });
   }
 
   void _initializeRuntime() {
@@ -306,12 +348,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           !oldWidget.permissions.containsAll(widget.permissions);
       if (identityChanged || permissionsChanged) {
         oldWidget.transactionRecovery?.clearFilePage();
+        oldWidget.transactionRecovery?.clearIncomingPage();
         _clearPdfPreview();
         SimulatedCorrespondenceRegistration.clearRecovery();
         FileManagementRecovery.clearAll();
         _clearSubpage();
       }
       _liveDestination = null;
+      _liveIncomingOpen = false;
       _detailId = null;
       _incomingFormOpen = false;
       _outgoingFormOpen = false;
@@ -320,6 +364,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _initializeRuntime();
       _restoreSubpage();
       _restoreLiveFilePage();
+      _restoreLiveIncomingPage();
       _reconcilePdfPreview();
     }
   }
@@ -388,6 +433,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     }
     _clearPdfPreview();
     final recovery = widget.transactionRecovery;
+    recovery?.clearIncomingPage();
     if (destination == CorrespondenceDashboardDestination.files) {
       recovery?.openFilePage(widget.identity);
     } else {
@@ -735,6 +781,29 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         !_destination.allows(widget.permissions)) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
     }
+    if (_liveIncomingOpen) {
+      final runtime = _runtime!;
+      final recovery = widget.transactionRecovery;
+      final mutation = runtime.liveMutation;
+      if (!_canLiveIncoming || recovery == null || mutation == null) {
+        return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
+      }
+      return CorrespondenceLiveIncomingFormPage(
+        key: ValueKey(runtime.scope),
+        scope: runtime.scope,
+        mutation: mutation,
+        recovery: recovery,
+        allowsAccess: () => _liveIncomingOpen && _canLiveIncoming &&
+            identical(_runtime, runtime) &&
+            identical(widget.transactionRecovery, recovery),
+        onBack: () {
+          if (mounted) {
+            recovery.clearIncomingPage();
+            setState(() => _liveIncomingOpen = false);
+          }
+        },
+      );
+    }
     final liveDestination = _liveDestination;
     if (liveDestination != null) {
       final runtime = _runtime!;
@@ -923,13 +992,21 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                 scope: _runtime!.scope,
                 allowsAccess: () => mounted &&
                     _runtime?.isAvailable == true && widget.allowsAccess() &&
-                    _liveDestination == null && _detailId == null &&
+                    _liveDestination == null && !_liveIncomingOpen && _detailId == null &&
                     !_incomingFormOpen && !_outgoingFormOpen &&
                     _destination == CorrespondenceDashboardDestination.dashboard &&
                     widget.permissions.contains('correspondence.view'),
                 onOpen: _openLiveRead,
               ),
               const Divider(),
+              if (_canLiveIncoming) ...[
+                OutlinedButton.icon(
+                  onPressed: _openLiveIncoming,
+                  icon: const Icon(Icons.mail_outline),
+                  label: const Text('Daftar Surat Masuk (sebenar)'),
+                ),
+                const SizedBox(height: 8),
+              ],
               for (final destination in _liveDestinations)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
