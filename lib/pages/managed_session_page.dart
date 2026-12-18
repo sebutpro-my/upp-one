@@ -301,6 +301,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   }
 
   void _clearNavigation() {
+    _transactionRecovery?.clearFilePage();
     _clearPdfPreview();
     _navigationRestored = true;
     try {
@@ -312,7 +313,10 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   }
 
   void _setDestination(AppDestination destination) {
-    if (destination != AppDestination.correspondence) _clearPdfPreview();
+    if (destination != AppDestination.correspondence) {
+      _transactionRecovery?.clearFilePage();
+      _clearPdfPreview();
+    }
     _staffOpen = destination == AppDestination.staff;
     _profileOpen = destination == AppDestination.profile;
     _settingsOpen = destination == AppDestination.settings;
