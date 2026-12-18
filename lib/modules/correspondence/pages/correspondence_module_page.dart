@@ -198,7 +198,20 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     super.initState();
     _initializeRuntime();
     _restoreSubpage();
+    _restoreLiveFilePage();
     _reconcilePdfPreview();
+  }
+
+  void _restoreLiveFilePage() {
+    if (_runtime?.isAvailable == true && widget.allowsAccess() &&
+        CorrespondenceDashboardDestination.files.allows(widget.permissions) &&
+        widget.transactionRecovery?.filePageOpen(widget.identity) == true) {
+      _destination = CorrespondenceDashboardDestination.dashboard;
+      _detailId = null;
+      _incomingFormOpen = false;
+      _outgoingFormOpen = false;
+      _liveDestination = CorrespondenceDashboardDestination.files;
+    }
   }
 
   void _initializeRuntime() {
@@ -292,6 +305,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           oldWidget.permissions.length != widget.permissions.length ||
           !oldWidget.permissions.containsAll(widget.permissions);
       if (identityChanged || permissionsChanged) {
+        oldWidget.transactionRecovery?.clearFilePage();
         _clearPdfPreview();
         SimulatedCorrespondenceRegistration.clearRecovery();
         FileManagementRecovery.clearAll();
@@ -305,6 +319,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _releaseRuntime();
       _initializeRuntime();
       _restoreSubpage();
+      _restoreLiveFilePage();
       _reconcilePdfPreview();
     }
   }
@@ -372,6 +387,12 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return;
     }
     _clearPdfPreview();
+    final recovery = widget.transactionRecovery;
+    if (destination == CorrespondenceDashboardDestination.files) {
+      recovery?.openFilePage(widget.identity);
+    } else {
+      recovery?.clearFilePage();
+    }
     setState(() => _liveDestination = destination);
   }
 
@@ -722,6 +743,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           key: ValueKey(runtime.scope),
           scope: runtime.scope,
           mutation: runtime.liveMutation,
+          recovery: widget.transactionRecovery,
           allowsAccess: () => mounted &&
               identical(_runtime, runtime) && runtime.isAvailable &&
               widget.allowsAccess() && _liveDestination == liveDestination &&
@@ -738,6 +760,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
               widget.allowsFileUpdate?.call() == true,
           onBack: () {
             if (mounted) {
+              widget.transactionRecovery?.clearFilePage();
               setState(() => _liveDestination = null);
             }
           },
