@@ -22,6 +22,7 @@ import '../models/correspondence_models.dart';
 import '../repositories/form_recovery_storage.dart';
 import '../repositories/correspondence_form_recovery.dart';
 import '../controllers/correspondence_pdf_preview_controller.dart';
+import '../controllers/correspondence_transaction_recovery.dart';
 
 /// Development dashboard with isolated, authorized live read navigation.
 class CorrespondenceModulePage extends StatefulWidget {
@@ -30,6 +31,8 @@ class CorrespondenceModulePage extends StatefulWidget {
   final Set<String> permissions;
   final bool Function(String)? allowsDocumentAction;
   final CorrespondencePdfPreviewController? pdfPreviewController;
+  // Borrowed from ManagedSessionPage; this widget must not dispose it.
+  final CorrespondenceTransactionRecovery? transactionRecovery;
   final bool Function()? allowsIncomingRegistration;
   final bool Function()? allowsOutgoingRegistration;
   final bool Function()? allowsFileUpdate;
@@ -45,6 +48,7 @@ class CorrespondenceModulePage extends StatefulWidget {
     this.permissions = const <String>{},
     this.allowsDocumentAction,
     this.pdfPreviewController,
+    this.transactionRecovery,
     this.allowsIncomingRegistration,
     this.allowsOutgoingRegistration,
     this.allowsFileUpdate,
