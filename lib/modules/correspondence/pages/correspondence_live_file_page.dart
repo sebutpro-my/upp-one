@@ -25,6 +25,7 @@ class CorrespondenceLiveFilePage extends StatefulWidget {
     this.allowsCreate,
     this.allowsUpdate,
     this.mutation,
+    this.recovery,
   });
 
   final CorrespondenceReadScope scope;
@@ -33,6 +34,7 @@ class CorrespondenceLiveFilePage extends StatefulWidget {
   final bool Function()? allowsCreate;
   final bool Function()? allowsUpdate;
   final CorrespondenceLiveMutationController? mutation;
+  final CorrespondenceTransactionRecovery? recovery;
 
   @override
   State<CorrespondenceLiveFilePage> createState() =>
@@ -49,6 +51,8 @@ class _CorrespondenceLiveFilePageState
   String? _inputError;
   bool _editing = false;
   FileReference? _selected;
+  LiveFileEditorDraft? _restoredDraft;
+  bool _restoringDraft = true;
   CorrespondenceFileTransactionController? _transactions;
   CorrespondenceLiveMutationController? _boundMutation;
   FileReferenceVerification? _proof;
@@ -302,6 +306,97 @@ class _CorrespondenceLiveFilePageState
   bool get _canUpdate => _allowed && widget.allowsUpdate?.call() == true;
   bool get _canEdit => _selected == null ? _canCreate : _canUpdate;
 
+  void _saveDraft(String number, String title, bool active) {
+    if (!_editing || !_canEdit || _transactionBusy) {
+      return;
+    }
+    widget.recovery?.saveFileDraft(widget.scope.identity, (
+      original: _selected,
+      number: number,
+      title: title,
+      active: active,
+    ));
+  }
+
+  // Restore only after the Foundation scope and current operation are valid.
+  // An existing record must still have the same authoritative version.
+  Future<void> _restoreDraftOrLoad() async {
+    if (!_allowed) {
+      return;
+    }
+    final recovery = widget.recovery;
+    final identity = widget.scope.identity;
+    final draft = recovery?.fileDraft(identity);
+    if (draft == null || _pending) {
+      setState(() => _restoringDraft = false);
+      await _apply();
+      return;
+    }
+    final original = draft.original;
+    FileReference? fresh;
+    if (original != null && _canUpdate) {
+      try {
+        final repository = SupabaseCorrespondenceRepository();
+        CorrespondenceCursor? cursor;
+        for (var pageIndex = 0; pageIndex < 20; pageIndex++) {
+          if (!_allowed || !_canUpdate ||
+              !identical(widget.recovery, recovery)) {
+            return;
+          }
+          final page = await repository.listFiles(
+            CorrespondenceRequest.listFiles(
+              search: original.fileNumber, activeOnly: false,
+              limit: 100, cursor: cursor,
+            ),
+            expectedIdentity: identity,
+          );
+          if (!_allowed || !_canUpdate ||
+              !identical(widget.recovery, recovery)) {
+            return;
+          }
+          for (final item in page.items) {
+            if (item.id == original.id) {
+              fresh = item;
+              break;
+            }
+          }
+          cursor = page.nextCursor;
+          if (fresh != null || cursor == null) {
+            break;
+          }
+        }
+      } catch (_) {
+        // Never use an unverified cached record for updating.
+      }
+    }
+    if (!_allowed || !identical(widget.recovery, recovery) ||
+        recovery?.fileDraft(identity) != draft) {
+      if (_allowed && mounted) {
+        setState(() => _restoringDraft = false);
+        await _apply();
+      }
+      return;
+    }
+    final canRestore = original == null ? _canCreate :
+        _canUpdate && fresh != null && fresh.version == original.version &&
+            fresh.fileNumber == original.fileNumber;
+    if (canRestore) {
+      setState(() {
+        _selected = fresh;
+        _restoredDraft = draft;
+        _editing = true;
+        _restoringDraft = false;
+      });
+      return;
+    }
+    recovery?.clearFileDraft();
+    setState(() {
+      _restoringDraft = false;
+      _transactionMessage = 'Draf tidak dapat disahkan. Buka semula rekod.';
+    });
+    await _apply();
+  }
+
   void _openEditor(FileReference? record) {
     if (_transactionBusy || _pending ||
         (record == null ? !_canCreate : !_canUpdate)) {
@@ -315,15 +410,20 @@ class _CorrespondenceLiveFilePageState
     _debounce = null;
     setState(() {
       _selected = record;
+      _restoredDraft = null;
       _editing = true;
     });
+    _saveDraft(record?.fileNumber ?? '', record?.title ?? '',
+        record?.isActive ?? true);
   }
 
   void _closeEditor() {
     if (!mounted || _transactionBusy) return;
+    widget.recovery?.clearFileDraft();
     setState(() {
       _editing = false;
       _selected = null;
+      _restoredDraft = null;
       _transactionMessage = null;
     });
     if (_allowed && _waiting) unawaited(_apply());
@@ -347,7 +447,7 @@ class _CorrespondenceLiveFilePageState
     _bindTransactions();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_allowed) {
-        unawaited(_apply());
+        unawaited(_restoreDraftOrLoad());
       }
     });
   }
@@ -360,6 +460,7 @@ class _CorrespondenceLiveFilePageState
       _bindTransactions();
       _editing = false;
       _selected = null;
+      _restoredDraft = null;
     }
     if (!identical(oldWidget.scope, widget.scope) || !_allowed) {
       _debounce?.cancel();
@@ -368,9 +469,11 @@ class _CorrespondenceLiveFilePageState
       _transactionMessage = null;
       _selected = null;
       _editing = false;
+      _restoredDraft = null;
     } else if (_editing && !_canEdit) {
       _selected = null;
       _editing = false;
+      _restoredDraft = null;
     }
   }
 
@@ -467,11 +570,15 @@ class _CorrespondenceLiveFilePageState
             _buildTransactionPanel(),
             const SizedBox(height: 12),
           ],
-          if (_editing) ...[
+          if (_restoringDraft)
+            const Center(child: CircularProgressIndicator())
+          else if (_editing) ...[
             if (_canEdit)
               _FileEditorPreview(
                 key: ValueKey(_selected?.id ?? 'new-file'),
                 record: _selected,
+                initialDraft: _restoredDraft,
+                onDraftChanged: _saveDraft,
                 allowsAccess: () => _editing && _canEdit,
                 canSave: () => _canSave,
                 isBusy: _transactionBusy,
@@ -606,6 +713,8 @@ class _FileEditorPreview extends StatefulWidget {
   const _FileEditorPreview({
     super.key,
     required this.record,
+    required this.initialDraft,
+    required this.onDraftChanged,
     required this.allowsAccess,
     required this.canSave,
     required this.isBusy,
@@ -614,6 +723,8 @@ class _FileEditorPreview extends StatefulWidget {
   });
 
   final FileReference? record;
+  final LiveFileEditorDraft? initialDraft;
+  final void Function(String, String, bool) onDraftChanged;
   final bool Function() allowsAccess;
   final bool Function() canSave;
   final bool isBusy;
@@ -634,9 +745,14 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
   @override
   void initState() {
     super.initState();
-    _number = TextEditingController(text: widget.record?.fileNumber ?? '');
-    _title = TextEditingController(text: widget.record?.title ?? '');
-    _active = widget.record?.isActive ?? true;
+    final draft = widget.initialDraft;
+    _number = TextEditingController(
+      text: draft?.number ?? widget.record?.fileNumber ?? '',
+    );
+    _title = TextEditingController(
+      text: draft?.title ?? widget.record?.title ?? '',
+    );
+    _active = draft?.active ?? widget.record?.isActive ?? true;
   }
 
   bool _validText(String value, int max) =>
@@ -644,6 +760,7 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
 
   void _inputChanged() {
     if (!mounted || !widget.allowsAccess()) return;
+    widget.onDraftChanged(_number.text, _title.text, _active);
     if (_reviewed || _error != null) {
       setState(() {
         _reviewed = false;
@@ -724,6 +841,7 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
                   _reviewed = false;
                   _error = null;
                 });
+                widget.onDraftChanged(_number.text, _title.text, _active);
               },
             ),
             Text('Versi rekod: ${record.version}'),
