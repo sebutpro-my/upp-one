@@ -159,7 +159,9 @@ class _CorrespondenceLiveFilePageState
   Future<void> _retryCreation() async {
     final tx = _transactions;
     if (!_allowed || _transactionBusy || tx == null ||
-        !_writeReleased || !tx.canRetryCreation) return;
+        !_writeReleased || !tx.canRetryCreation) {
+      return;
+    }
     setState(() {
       _transactionBusy = true;
       _proof = null;
@@ -186,7 +188,9 @@ class _CorrespondenceLiveFilePageState
     final tx = _transactions;
     final phase = tx?.filePhase;
     if (!_allowed || _transactionBusy || tx == null ||
-        phase == null || phase == CorrespondenceTransactionPhase.dispatched) return;
+        phase == null || phase == CorrespondenceTransactionPhase.dispatched) {
+      return;
+    }
     setState(() {
       _transactionBusy = true;
       _proof = null;
@@ -300,7 +304,9 @@ class _CorrespondenceLiveFilePageState
 
   void _openEditor(FileReference? record) {
     if (_transactionBusy || _pending ||
-        (record == null ? !_canCreate : !_canUpdate)) return;
+        (record == null ? !_canCreate : !_canUpdate)) {
+      return;
+    }
     if (record != null && !_files.items.any(
         (item) => item.id == record.id && item.version == record.version)) {
       return;
