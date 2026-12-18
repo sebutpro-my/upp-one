@@ -725,6 +725,16 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
               identical(_runtime, runtime) && runtime.isAvailable &&
               widget.allowsAccess() && _liveDestination == liveDestination &&
               liveDestination.allows(widget.permissions),
+          allowsCreate: () => mounted &&
+              identical(_runtime, runtime) && runtime.isAvailable &&
+              widget.allowsAccess() && _liveDestination == liveDestination &&
+              widget.permissions.contains('correspondence.create') &&
+              widget.allowsIncomingRegistration?.call() == true,
+          allowsUpdate: () => mounted &&
+              identical(_runtime, runtime) && runtime.isAvailable &&
+              widget.allowsAccess() && _liveDestination == liveDestination &&
+              widget.permissions.contains('correspondence.update') &&
+              widget.allowsFileUpdate?.call() == true,
           onBack: () {
             if (mounted) {
               setState(() => _liveDestination = null);
