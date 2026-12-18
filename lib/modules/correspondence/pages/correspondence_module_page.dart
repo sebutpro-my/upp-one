@@ -11,6 +11,7 @@ import 'correspondence_list_page.dart';
 import 'correspondence_live_list_page.dart';
 import 'correspondence_live_file_page.dart';
 import 'correspondence_live_incoming_form_page.dart';
+import 'correspondence_live_outgoing_form_page.dart';
 import 'correspondence_live_dashboard.dart';
 import 'correspondence_detail_page.dart';
 import 'correspondence_file_management_page.dart';
@@ -75,6 +76,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   String? _detailId;
   bool _incomingFormOpen = false;
   bool _liveIncomingOpen = false;
+  bool _liveOutgoingOpen = false;
   bool _outgoingFormOpen = false;
   static const subpageStorageKey = 'upp_one.correspondence.navigation.v1';
 
@@ -202,6 +204,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     _restoreSubpage();
     _restoreLiveFilePage();
     _restoreLiveIncomingPage();
+    _restoreLiveOutgoingPage();
     _reconcilePdfPreview();
   }
 
@@ -232,6 +235,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _incomingFormOpen = false;
       _outgoingFormOpen = false;
       _liveDestination = null;
+      _liveOutgoingOpen = false;
       _liveIncomingOpen = true;
     }
   }
@@ -252,7 +256,49 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _incomingFormOpen = false;
       _outgoingFormOpen = false;
       _liveDestination = null;
+      _liveOutgoingOpen = false;
       _liveIncomingOpen = true;
+    });
+  }
+
+  bool get _canLiveOutgoing => mounted &&
+      _runtime?.isAvailable == true && _runtime?.liveMutation != null &&
+      widget.transactionRecovery != null && widget.allowsAccess() &&
+      widget.permissions.contains('correspondence.view') &&
+      widget.permissions.contains('correspondence.create') &&
+      widget.allowsOutgoingRegistration?.call() == true;
+
+  void _restoreLiveOutgoingPage() {
+    if (_canLiveOutgoing &&
+        widget.transactionRecovery?.outgoingPageOpen(widget.identity) == true) {
+      _destination = CorrespondenceDashboardDestination.dashboard;
+      _detailId = null;
+      _incomingFormOpen = false;
+      _outgoingFormOpen = false;
+      _liveDestination = null;
+      _liveIncomingOpen = false;
+      _liveOutgoingOpen = true;
+    }
+  }
+
+  void _openLiveOutgoing() {
+    if (!_canLiveOutgoing) {
+      return;
+    }
+    final recovery = widget.transactionRecovery!;
+    recovery.openOutgoingPage(widget.identity);
+    if (!recovery.outgoingPageOpen(widget.identity)) {
+      return;
+    }
+    _clearPdfPreview();
+    setState(() {
+      _destination = CorrespondenceDashboardDestination.dashboard;
+      _detailId = null;
+      _incomingFormOpen = false;
+      _outgoingFormOpen = false;
+      _liveDestination = null;
+      _liveIncomingOpen = false;
+      _liveOutgoingOpen = true;
     });
   }
 
@@ -349,6 +395,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       if (identityChanged || permissionsChanged) {
         oldWidget.transactionRecovery?.clearFilePage();
         oldWidget.transactionRecovery?.clearIncomingPage();
+        oldWidget.transactionRecovery?.clearOutgoingPage();
         _clearPdfPreview();
         SimulatedCorrespondenceRegistration.clearRecovery();
         FileManagementRecovery.clearAll();
@@ -356,6 +403,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       }
       _liveDestination = null;
       _liveIncomingOpen = false;
+      _liveOutgoingOpen = false;
       _detailId = null;
       _incomingFormOpen = false;
       _outgoingFormOpen = false;
@@ -365,6 +413,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       _restoreSubpage();
       _restoreLiveFilePage();
       _restoreLiveIncomingPage();
+      _restoreLiveOutgoingPage();
       _reconcilePdfPreview();
     }
   }
@@ -434,6 +483,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     _clearPdfPreview();
     final recovery = widget.transactionRecovery;
     recovery?.clearIncomingPage();
+    recovery?.clearOutgoingPage();
     if (destination == CorrespondenceDashboardDestination.files) {
       recovery?.openFilePage(widget.identity);
     } else {
@@ -804,6 +854,29 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         },
       );
     }
+    if (_liveOutgoingOpen) {
+      final runtime = _runtime!;
+      final recovery = widget.transactionRecovery;
+      final mutation = runtime.liveMutation;
+      if (!_canLiveOutgoing || recovery == null || mutation == null) {
+        return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
+      }
+      return CorrespondenceLiveOutgoingFormPage(
+        key: ValueKey(runtime.scope),
+        scope: runtime.scope,
+        mutation: mutation,
+        recovery: recovery,
+        allowsAccess: () => _liveOutgoingOpen && _canLiveOutgoing &&
+            identical(_runtime, runtime) &&
+            identical(widget.transactionRecovery, recovery),
+        onBack: () {
+          if (mounted) {
+            recovery.clearOutgoingPage();
+            setState(() => _liveOutgoingOpen = false);
+          }
+        },
+      );
+    }
     final liveDestination = _liveDestination;
     if (liveDestination != null) {
       final runtime = _runtime!;
@@ -992,7 +1065,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                 scope: _runtime!.scope,
                 allowsAccess: () => mounted &&
                     _runtime?.isAvailable == true && widget.allowsAccess() &&
-                    _liveDestination == null && !_liveIncomingOpen && _detailId == null &&
+                    _liveDestination == null && !_liveIncomingOpen && !_liveOutgoingOpen && _detailId == null &&
                     !_incomingFormOpen && !_outgoingFormOpen &&
                     _destination == CorrespondenceDashboardDestination.dashboard &&
                     widget.permissions.contains('correspondence.view'),
@@ -1004,6 +1077,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                   onPressed: _openLiveIncoming,
                   icon: const Icon(Icons.mail_outline),
                   label: const Text('Daftar Surat Masuk (sebenar)'),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (_canLiveOutgoing) ...[
+                OutlinedButton.icon(
+                  onPressed: _openLiveOutgoing,
+                  icon: const Icon(Icons.send),
+                  label: const Text('Daftar Surat Keluar (sebenar)'),
                 ),
                 const SizedBox(height: 8),
               ],
