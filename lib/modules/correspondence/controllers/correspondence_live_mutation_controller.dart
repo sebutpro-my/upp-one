@@ -107,7 +107,8 @@ class CorrespondenceLiveMutationController
       }
 
       final error = controller.error;
-      if (controller.phase == CorrespondenceMutationPhase.failed &&
+      // A refusal of a replay does not prove the original write failed.
+      if (!replay && controller.phase == CorrespondenceMutationPhase.failed &&
           error != null) {
         if (!_recovery.recordRejection(identity, ticket, error)) {
           _recovery.markUnknown(identity, ticket);
@@ -143,6 +144,27 @@ class CorrespondenceLiveMutationController
     } else {
       _recovery.markNotDispatched(scope.identity, ticket);
     }
+  }
+
+  /// Feature-specific recovery view. No letter payload is exposed here.
+  CorrespondenceTransactionSnapshot? get fileTransaction => canRead
+      ? _recovery.snapshot(scope.identity, const {
+          'create_file_reference', 'update_file_reference',
+        })
+      : null;
+
+  /// Use only with authoritative evidence for this exact generation.
+  bool acknowledgeFileTransaction(int generation) {
+    final snapshot = fileTransaction;
+    if (!canRead || _activeTicket != null || snapshot == null ||
+        snapshot.generation != generation) {
+      return false;
+    }
+    final acknowledged = _recovery.acknowledgeSnapshot(
+      scope.identity, generation,
+    );
+    if (acknowledged) notifyListeners();
+    return acknowledged;
   }
 
   /// Call only after an authorized authoritative read has reconciled the
