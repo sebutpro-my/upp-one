@@ -49,6 +49,23 @@ typedef LiveIncomingEditorDraft = ({
   LetterVisibility visibility,
 });
 
+typedef LiveOutgoingEditorDraft = ({
+  FileReference? selectedFile,
+  String fileQuery,
+  String volume,
+  String sequence,
+  bool pickerOpen,
+  String referenceNumber,
+  String subject,
+  String sender,
+  String recipient,
+  String letterDate,
+  String category,
+  String notes,
+  LetterPriority priority,
+  LetterVisibility visibility,
+});
+
 class CorrespondenceTransactionRecovery {
   CorrespondenceTransactionRecovery({
     required this._identity,
@@ -78,6 +95,7 @@ class CorrespondenceTransactionRecovery {
   void openIncomingPage(AccessSessionIdentity identity) {
     if (_allowsIncomingPage(identity)) {
       clearFilePage();
+      clearOutgoingPage();
       _incomingPageOpen = true;
     }
   }
@@ -117,6 +135,59 @@ class CorrespondenceTransactionRecovery {
     clearIncomingDraft();
   }
 
+  bool _outgoingPageOpen = false;
+  LiveOutgoingEditorDraft? _outgoingDraft;
+
+  bool _allowsOutgoingPage(AccessSessionIdentity identity) =>
+      _matches(identity) && _allowed('create_outgoing_correspondence');
+
+  bool outgoingPageOpen(AccessSessionIdentity identity) =>
+      _allowsOutgoingPage(identity) && _outgoingPageOpen;
+
+  void openOutgoingPage(AccessSessionIdentity identity) {
+    if (_allowsOutgoingPage(identity)) {
+      clearFilePage();
+      clearIncomingPage();
+      _outgoingPageOpen = true;
+    }
+  }
+
+  bool _allowsOutgoingDraft(AccessSessionIdentity identity) =>
+      outgoingPageOpen(identity) && _phase == CorrespondenceTransactionPhase.idle;
+
+  LiveOutgoingEditorDraft? outgoingDraft(AccessSessionIdentity identity) =>
+      _allowsOutgoingDraft(identity) ? _outgoingDraft : null;
+
+  void saveOutgoingDraft(
+    AccessSessionIdentity identity,
+    LiveOutgoingEditorDraft draft,
+  ) {
+    // UTF-16 bounds accommodate Unicode graphemes in editable fields.
+    if (!_allowsOutgoingDraft(identity) ||
+        draft.fileQuery.length > 2000 ||
+        draft.volume.length > 100 ||
+        draft.sequence.length > 100 ||
+        draft.referenceNumber.length > 2000 ||
+        draft.subject.length > 5000 ||
+        draft.sender.length > 5000 ||
+        draft.recipient.length > 5000 ||
+        draft.letterDate.length > 100 ||
+        draft.category.length > 1000 ||
+        draft.notes.length > 40000) {
+      return;
+    }
+    _outgoingDraft = draft;
+  }
+
+  void clearOutgoingDraft() {
+    _outgoingDraft = null;
+  }
+
+  void clearOutgoingPage() {
+    _outgoingPageOpen = false;
+    clearOutgoingDraft();
+  }
+
   bool _allowsFilePage(AccessSessionIdentity identity) =>
       _matches(identity) && (_allowed('create_file_reference') ||
           _allowed('update_file_reference'));
@@ -127,6 +198,7 @@ class CorrespondenceTransactionRecovery {
   void openFilePage(AccessSessionIdentity identity) {
     if (_allowsFilePage(identity)) {
       clearIncomingPage();
+      clearOutgoingPage();
       _filePageOpen = true;
     }
   }
@@ -219,6 +291,8 @@ class CorrespondenceTransactionRecovery {
       clearFileDraft();
     } else if (request.rpcName == 'register_incoming_correspondence') {
       clearIncomingDraft();
+    } else if (request.rpcName == 'create_outgoing_correspondence') {
+      clearOutgoingDraft();
     }
     _request = request;
     _result = null;
@@ -357,6 +431,7 @@ class CorrespondenceTransactionRecovery {
     }
     clearFilePage();
     clearIncomingPage();
+    clearOutgoingPage();
     clear();
     _disposed = true;
   }
