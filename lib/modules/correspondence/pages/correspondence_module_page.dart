@@ -721,6 +721,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         return CorrespondenceLiveFilePage(
           key: ValueKey(runtime.scope),
           scope: runtime.scope,
+          mutation: runtime.liveMutation,
           allowsAccess: () => mounted &&
               identical(_runtime, runtime) && runtime.isAvailable &&
               widget.allowsAccess() && _liveDestination == liveDestination &&
