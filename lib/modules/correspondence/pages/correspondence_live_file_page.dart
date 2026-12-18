@@ -4,13 +4,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
+import '../controllers/correspondence_file_transaction_controller.dart';
+import '../controllers/correspondence_live_mutation_controller.dart';
 import '../controllers/correspondence_read_controllers.dart';
+import '../controllers/correspondence_transaction_recovery.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
 import '../repositories/supabase_correspondence_repository.dart';
 
-// UPP ONE — Module 3.5C-2B. Live catalogue with read-only editor preview.
-// No write RPC is connected to this page.
+// UPP ONE — Module 3.5C-2C-2. Guarded file editor integration.
+// Production dispatch remains disabled by correspondenceFileWritesEnabled.
+bool get _writeReleased => correspondenceFileWritesEnabled;
+
 class CorrespondenceLiveFilePage extends StatefulWidget {
   const CorrespondenceLiveFilePage({
     super.key,
@@ -19,6 +24,7 @@ class CorrespondenceLiveFilePage extends StatefulWidget {
     required this.onBack,
     this.allowsCreate,
     this.allowsUpdate,
+    this.mutation,
   });
 
   final CorrespondenceReadScope scope;
@@ -26,6 +32,7 @@ class CorrespondenceLiveFilePage extends StatefulWidget {
   final VoidCallback onBack;
   final bool Function()? allowsCreate;
   final bool Function()? allowsUpdate;
+  final CorrespondenceLiveMutationController? mutation;
 
   @override
   State<CorrespondenceLiveFilePage> createState() =>
@@ -42,13 +49,258 @@ class _CorrespondenceLiveFilePageState
   String? _inputError;
   bool _editing = false;
   FileReference? _selected;
+  CorrespondenceFileTransactionController? _transactions;
+  CorrespondenceLiveMutationController? _boundMutation;
+  FileReferenceVerification? _proof;
+  String? _transactionMessage;
+  bool _transactionBusy = false;
+  bool _mutationRefreshScheduled = false;
+
+  bool get _pending => _transactions?.hasPendingTransaction == true;
+
+  bool get _canSave => _editing && _canEdit && !_transactionBusy &&
+      _writeReleased &&
+      (_selected == null
+          ? _transactions?.canCreate == true
+          : _transactions?.canUpdate == true);
+
+  FileReferenceVerification? get _visibleProof {
+    final proof = _proof;
+    final transaction = _transactions;
+    final snapshot = _boundMutation?.fileTransaction;
+    if (!_allowed || proof == null || transaction == null ||
+        snapshot == null || snapshot.generation != proof.generation ||
+        transaction.filePhase != proof.phase) {
+      return null;
+    }
+    return proof;
+  }
+
+  void _bindTransactions() {
+    _boundMutation?.removeListener(_onMutationChanged);
+    _transactions?.dispose();
+    _boundMutation = widget.mutation;
+    _transactions = null;
+    _proof = null;
+    _transactionMessage = null;
+    _transactionBusy = false;
+    final mutation = _boundMutation;
+    if (mutation == null || !identical(mutation.scope, widget.scope)) return;
+    _transactions = CorrespondenceFileTransactionController(
+      mutation: mutation,
+      repository: SupabaseCorrespondenceRepository(),
+      allowsAccess: () => _allowed && identical(widget.mutation, mutation),
+      allowsCreate: () => _canCreate,
+      allowsUpdate: () => _canUpdate,
+    );
+    mutation.addListener(_onMutationChanged);
+  }
+
+  void _onMutationChanged() {
+    if (!mounted || _mutationRefreshScheduled) return;
+    _mutationRefreshScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _mutationRefreshScheduled = false;
+      if (!mounted) return;
+      setState(() {
+        if (_visibleProof == null) _proof = null;
+      });
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  bool _sameTransactionController(CorrespondenceFileTransactionController tx) =>
+      mounted && identical(_transactions, tx);
+
+  Future<void> _submitEditor(String number, String title, bool active) async {
+    final tx = _transactions;
+    if (!_canSave || tx == null) return;
+    final record = _selected;
+    setState(() {
+      _transactionBusy = true;
+      _proof = null;
+      _transactionMessage = null;
+    });
+    try {
+      final accepted = record == null
+          ? await tx.create(fileNumber: number, title: title)
+          : await tx.update(original: record, title: title, isActive: active);
+      if (!_sameTransactionController(tx) || !_allowed) return;
+      setState(() {
+        if (tx.hasPendingTransaction) {
+          _editing = false;
+          _selected = null;
+        } else if (!accepted) {
+          _transactionMessage = 'Transaksi tidak tersedia. Semak akses dan sesi.';
+        } else {
+          _editing = false;
+          _selected = null;
+          _transactionMessage =
+              'Keputusan transaksi tidak tersedia. Jangan anggap rekod disimpan.';
+        }
+      });
+    } catch (_) {
+      if (_sameTransactionController(tx) && _allowed) {
+        setState(() {
+          if (tx.hasPendingTransaction) {
+            _editing = false;
+            _selected = null;
+          }
+          _transactionMessage = 'Keputusan tidak dapat dipastikan. Semak transaksi.';
+        });
+      }
+    } finally {
+      if (_sameTransactionController(tx)) {
+        setState(() => _transactionBusy = false);
+      }
+    }
+  }
+
+  Future<void> _retryCreation() async {
+    final tx = _transactions;
+    if (!_allowed || _transactionBusy || tx == null ||
+        !_writeReleased || !tx.canRetryCreation) return;
+    setState(() {
+      _transactionBusy = true;
+      _proof = null;
+      _transactionMessage = null;
+    });
+    try {
+      final accepted = await tx.retryCreation();
+      if (_sameTransactionController(tx) && _allowed && !accepted) {
+        setState(() => _transactionMessage =
+            'Percubaan semula tidak diterima. Semak akses dan transaksi.');
+      }
+    } catch (_) {
+      if (_sameTransactionController(tx) && _allowed) {
+        setState(() => _transactionMessage = 'Keputusan belum dapat dipastikan.');
+      }
+    } finally {
+      if (_sameTransactionController(tx)) {
+        setState(() => _transactionBusy = false);
+      }
+    }
+  }
+
+  Future<void> _verifyTransaction() async {
+    final tx = _transactions;
+    final phase = tx?.filePhase;
+    if (!_allowed || _transactionBusy || tx == null ||
+        phase == null || phase == CorrespondenceTransactionPhase.dispatched) return;
+    setState(() {
+      _transactionBusy = true;
+      _proof = null;
+      _transactionMessage = null;
+    });
+    try {
+      final proof = await tx.verify();
+      if (!_sameTransactionController(tx) || !_allowed) return;
+      setState(() {
+        _proof = proof;
+        if (proof == null) {
+          _transactionMessage =
+              'Bukti rekod belum mencukupi. Transaksi kekal belum selesai.';
+        }
+      });
+    } catch (_) {
+      if (_sameTransactionController(tx) && _allowed) {
+        setState(() => _transactionMessage =
+            'Semakan rekod gagal. Transaksi dikekalkan.');
+      }
+    } finally {
+      if (_sameTransactionController(tx)) {
+        setState(() => _transactionBusy = false);
+      }
+    }
+  }
+
+  void _acknowledgeVerification() {
+    final tx = _transactions;
+    final proof = _visibleProof;
+    if (!_allowed || _transactionBusy || tx == null || proof == null) return;
+    if (!tx.acknowledgeVerified(proof)) {
+      setState(() {
+        _proof = null;
+        _transactionMessage = 'Bukti telah berubah. Semak semula transaksi.';
+      });
+      return;
+    }
+    setState(() {
+      _proof = null;
+      _transactionMessage = 'Semakan rekod selesai. Senarai dimuat semula.';
+    });
+    unawaited(_apply());
+  }
+
+  Widget _buildTransactionPanel() {
+    final tx = _transactions;
+    if (tx == null || !_pending) return const SizedBox.shrink();
+    final phase = tx.filePhase;
+    final proof = _visibleProof;
+    final record = proof?.record;
+    final status = switch (phase) {
+      CorrespondenceTransactionPhase.dispatched =>
+        'Transaksi sedang diproses. Jangan hantar semula.',
+      CorrespondenceTransactionPhase.confirmed =>
+        'Backend mengesahkan transaksi. Semak rekod semasa.',
+      CorrespondenceTransactionPhase.conflict =>
+        'Versi rekod telah berubah. Semak rekod sebelum meneruskan.',
+      CorrespondenceTransactionPhase.rejected =>
+        'Backend menolak transaksi. Semak rekod semasa.',
+      CorrespondenceTransactionPhase.outcomeUnknown =>
+        'Keputusan belum diketahui. Jangan cipta transaksi baharu.',
+      _ => 'Transaksi lain masih belum selesai atau akses terhad.',
+    };
+    final unknownCreation = phase == CorrespondenceTransactionPhase.outcomeUnknown &&
+        _boundMutation?.fileTransaction?.request.rpcName == 'create_file_reference';
+    final canVerify = phase != null && !unknownCreation &&
+        phase != CorrespondenceTransactionPhase.dispatched &&
+        phase != CorrespondenceTransactionPhase.idle;
+    return AppCard(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(status),
+        if (unknownCreation)
+          const Text('Pendaftaran belum pasti perlu diulang dengan UUID asal.'),
+        if (record != null) ...[
+          const Divider(),
+          Text(record.fileNumber),
+          Text(record.title),
+          Text(record.isActive ? 'Aktif' : 'Tidak aktif'),
+          Text('Versi semasa: ${record.version}'),
+        ] else if (proof != null)
+          const Text('Tiada rekod sepadan daripada semakan yang lengkap.'),
+        if (proof != null &&
+            phase == CorrespondenceTransactionPhase.outcomeUnknown)
+          const Text('Rekod semasa tidak membuktikan transaksi asal berjaya.'),
+        if (_transactionBusy || phase == CorrespondenceTransactionPhase.dispatched)
+          const Center(child: CircularProgressIndicator()),
+        if (tx.canRetryCreation)
+          OutlinedButton(
+            onPressed: _transactionBusy ? null : _retryCreation,
+            child: const Text('Cuba semula transaksi asal'),
+          ),
+        if (canVerify)
+          OutlinedButton(
+            onPressed: _transactionBusy ? null : _verifyTransaction,
+            child: const Text('Semak rekod daripada backend'),
+          ),
+        if (proof != null)
+          ElevatedButton(
+            onPressed: _transactionBusy ? null : _acknowledgeVerification,
+            child: const Text('Sahkan semakan rekod'),
+          ),
+      ],
+    ));
+  }
 
   bool get _canCreate => _allowed && widget.allowsCreate?.call() == true;
   bool get _canUpdate => _allowed && widget.allowsUpdate?.call() == true;
   bool get _canEdit => _selected == null ? _canCreate : _canUpdate;
 
   void _openEditor(FileReference? record) {
-    if (record == null ? !_canCreate : !_canUpdate) return;
+    if (_transactionBusy || _pending ||
+        (record == null ? !_canCreate : !_canUpdate)) return;
     if (record != null && !_files.items.any(
         (item) => item.id == record.id && item.version == record.version)) {
       return;
@@ -62,10 +314,11 @@ class _CorrespondenceLiveFilePageState
   }
 
   void _closeEditor() {
-    if (!mounted) return;
+    if (!mounted || _transactionBusy) return;
     setState(() {
       _editing = false;
       _selected = null;
+      _transactionMessage = null;
     });
     if (_allowed && _waiting) unawaited(_apply());
   }
@@ -85,6 +338,7 @@ class _CorrespondenceLiveFilePageState
       ),
       SupabaseCorrespondenceRepository(),
     );
+    _bindTransactions();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_allowed) {
         unawaited(_apply());
@@ -95,9 +349,17 @@ class _CorrespondenceLiveFilePageState
   @override
   void didUpdateWidget(covariant CorrespondenceLiveFilePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.mutation, widget.mutation) ||
+        !identical(oldWidget.scope, widget.scope)) {
+      _bindTransactions();
+      _editing = false;
+      _selected = null;
+    }
     if (!identical(oldWidget.scope, widget.scope) || !_allowed) {
       _debounce?.cancel();
       _files.invalidate();
+      _proof = null;
+      _transactionMessage = null;
       _selected = null;
       _editing = false;
     } else if (_editing && !_canEdit) {
@@ -156,6 +418,8 @@ class _CorrespondenceLiveFilePageState
   @override
   void dispose() {
     _debounce?.cancel();
+    _boundMutation?.removeListener(_onMutationChanged);
+    _transactions?.dispose();
     _files.dispose();
     _search.dispose();
     super.dispose();
@@ -170,7 +434,9 @@ class _CorrespondenceLiveFilePageState
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: _editing ? _closeEditor : widget.onBack,
+            onPressed: _transactionBusy
+                ? null
+                : (_editing ? _closeEditor : widget.onBack),
             icon: const Icon(Icons.arrow_back),
             label: Text(_editing
                 ? 'Kembali ke senarai fail'
@@ -179,77 +445,93 @@ class _CorrespondenceLiveFilePageState
         ),
         Text('Pengurusan Fail', style: AppTypography.headingLarge(dark)),
         const SizedBox(height: 8),
-        const Text('MOD BACAAN SEBENAR — Katalog Supabase. '
-            'Borang tersedia untuk semakan sahaja; simpanan belum diaktifkan.'),
+        Text(_writeReleased
+            ? 'Katalog Supabase — urus nombor fail melalui transaksi selamat.'
+            : 'MOD BACAAN SEBENAR — Katalog Supabase. '
+                'Borang tersedia untuk semakan sahaja; simpanan belum diaktifkan.'),
         const SizedBox(height: 16),
         if (!_allowed)
           const Text('Akses tidak tersedia.')
-        else if (_editing) ...[
-          if (_canEdit)
-            _FileEditorPreview(
-              key: ValueKey(_selected?.id ?? 'new-file'),
-              record: _selected,
-              allowsAccess: () => _editing && _canEdit,
-              onCancel: _closeEditor,
-            )
-          else
-            const Text('Akses borang tidak tersedia.'),
-        ] else ...[
-          if (_canCreate) ...[
-            OutlinedButton.icon(
-              onPressed: () => _openEditor(null),
-              icon: const Icon(Icons.add),
-              label: const Text('Daftar Nombor Fail'),
-            ),
+        else ...[
+          if (_transactionMessage != null) ...[
+            Text(_transactionMessage!),
             const SizedBox(height: 12),
           ],
-          AppCard(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: _search,
-                maxLength: 200,
-                decoration: const InputDecoration(
-                  labelText: 'Cari nombor atau tajuk fail',
-                  prefixIcon: Icon(Icons.search),
-                ),
-                onChanged: (_) => _scheduleSearch(),
-                onSubmitted: (_) => unawaited(_apply()),
+          if (_pending && !_editing) ...[
+            _buildTransactionPanel(),
+            const SizedBox(height: 12),
+          ],
+          if (_editing) ...[
+            if (_canEdit)
+              _FileEditorPreview(
+                key: ValueKey(_selected?.id ?? 'new-file'),
+                record: _selected,
+                allowsAccess: () => _editing && _canEdit,
+                canSave: () => _canSave,
+                isBusy: _transactionBusy,
+                onSave: _submitEditor,
+                onCancel: _closeEditor,
+              )
+            else
+              const Text('Akses borang tidak tersedia.'),
+          ] else ...[
+            if (_canCreate) ...[
+              OutlinedButton.icon(
+                onPressed: _pending || _transactionBusy
+                    ? null : () => _openEditor(null),
+                icon: const Icon(Icons.add),
+                label: const Text('Daftar Nombor Fail'),
               ),
-              DropdownButton<bool>(
-                isExpanded: true,
-                value: _activeOnly,
-                items: const [
-                  DropdownMenuItem(value: false, child: Text('Semua status')),
-                  DropdownMenuItem(value: true, child: Text('Aktif sahaja')),
-                ],
-                onChanged: (value) {
-                  if (value == null || !_allowed) {
-                    return;
-                  }
-                  setState(() => _activeOnly = value);
-                  unawaited(_apply());
-                },
-              ),
-              TextButton(
-                onPressed: () {
-                  if (!_allowed) {
-                    return;
-                  }
-                  _search.clear();
-                  setState(() => _activeOnly = false);
-                  unawaited(_apply());
-                },
-                child: const Text('Set semula'),
-              ),
-              if (_inputError != null) Text(_inputError!),
+              const SizedBox(height: 12),
             ],
-          )),
-          const SizedBox(height: 16),
-          AnimatedBuilder(
-            animation: _files,
-            builder: (context, _) => _buildResults(dark),
-          ),
+            AppCard(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _search,
+                  maxLength: 200,
+                  decoration: const InputDecoration(
+                    labelText: 'Cari nombor atau tajuk fail',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                  onChanged: (_) => _scheduleSearch(),
+                  onSubmitted: (_) => unawaited(_apply()),
+                ),
+                DropdownButton<bool>(
+                  isExpanded: true,
+                  value: _activeOnly,
+                  items: const [
+                    DropdownMenuItem(value: false, child: Text('Semua status')),
+                    DropdownMenuItem(value: true, child: Text('Aktif sahaja')),
+                  ],
+                  onChanged: (value) {
+                    if (value == null || !_allowed) {
+                      return;
+                    }
+                    setState(() => _activeOnly = value);
+                    unawaited(_apply());
+                  },
+                ),
+                TextButton(
+                  onPressed: () {
+                    if (!_allowed) {
+                      return;
+                    }
+                    _search.clear();
+                    setState(() => _activeOnly = false);
+                    unawaited(_apply());
+                  },
+                  child: const Text('Set semula'),
+                ),
+                if (_inputError != null) Text(_inputError!),
+              ],
+            )),
+            const SizedBox(height: 16),
+            AnimatedBuilder(
+              animation: _files,
+              builder: (context, _) => _buildResults(dark),
+            ),
+          ],
         ],
       ],
     );
@@ -293,7 +575,8 @@ class _CorrespondenceLiveFilePageState
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () => _openEditor(record),
+                onPressed: _pending || _transactionBusy
+                    ? null : () => _openEditor(record),
                 icon: const Icon(Icons.edit),
                 label: const Text('Kemaskini'),
               ),
@@ -312,17 +595,23 @@ class _CorrespondenceLiveFilePageState
 }
 
 
-/// Memory-only preview. This widget has no transport, storage or save callback.
+/// Memory-only form. Dispatch is delegated to the guarded page controller.
 class _FileEditorPreview extends StatefulWidget {
   const _FileEditorPreview({
     super.key,
     required this.record,
     required this.allowsAccess,
+    required this.canSave,
+    required this.isBusy,
+    required this.onSave,
     required this.onCancel,
   });
 
   final FileReference? record;
   final bool Function() allowsAccess;
+  final bool Function() canSave;
+  final bool isBusy;
+  final Future<void> Function(String, String, bool) onSave;
   final VoidCallback onCancel;
 
   @override
@@ -344,14 +633,8 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
     _active = widget.record?.isActive ?? true;
   }
 
-  bool _validText(String value, int max) {
-    final trimmed = value.trim();
-    return trimmed.isNotEmpty &&
-        trimmed.runes.length <= max &&
-        !value.runes.any(
-          (code) => code < 32 || (code >= 127 && code <= 159),
-        );
-  }
+  bool _validText(String value, int max) =>
+      CorrespondenceFileTransactionController.validText(value, max);
 
   void _inputChanged() {
     if (!mounted || !widget.allowsAccess()) return;
@@ -364,7 +647,7 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
   }
 
   void _review() {
-    if (!mounted || !widget.allowsAccess()) return;
+    if (!mounted || !widget.allowsAccess() || widget.isBusy) return;
     String? error;
     if (!_validText(_number.text, 200)) {
       error = 'Masukkan nombor fail yang sah (maksimum 200 aksara).';
@@ -400,12 +683,15 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
             style: AppTypography.headingSmall(isDark),
           ),
           const SizedBox(height: 8),
-          const Text('Semakan borang sahaja. Gunakan input rekaan. '
-              'Tiada perubahan dihantar ke pangkalan data.'),
+          Text(_writeReleased
+              ? 'Semak maklumat sebelum menghantar transaksi.'
+              : 'Semakan borang sahaja. Gunakan input rekaan. '
+                  'Tiada perubahan dihantar ke pangkalan data.'),
           const SizedBox(height: 16),
           TextField(
             controller: _number,
             readOnly: record != null,
+            enabled: !widget.isBusy,
             maxLength: 200,
             decoration: const InputDecoration(labelText: 'Nombor fail induk *'),
             onChanged: (_) => _inputChanged(),
@@ -415,6 +701,7 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
           const SizedBox(height: 12),
           TextField(
             controller: _title,
+            enabled: !widget.isBusy,
             maxLength: 500,
             maxLines: 2,
             decoration: const InputDecoration(labelText: 'Tajuk fail *'),
@@ -424,7 +711,7 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
             SwitchListTile(
               title: const Text('Fail aktif'),
               value: _active,
-              onChanged: (value) {
+              onChanged: widget.isBusy ? null : (value) {
                 if (!widget.allowsAccess()) return;
                 setState(() {
                   _active = value;
@@ -447,14 +734,25 @@ class _FileEditorPreviewState extends State<_FileEditorPreview> {
           ],
           const SizedBox(height: 16),
           OutlinedButton(
-            onPressed: _review,
+            onPressed: widget.isBusy ? null : _review,
             child: const Text('Semak borang'),
           ),
-          const ElevatedButton(
-            onPressed: null,
-            child: Text('Simpan (belum diaktifkan)'),
+          ElevatedButton(
+            onPressed: !_reviewed || widget.isBusy || !widget.canSave()
+                ? null
+                : () {
+                    if (!widget.allowsAccess() || !widget.canSave()) return;
+                    unawaited(widget.onSave(_number.text, _title.text, _active));
+                  },
+            child: Text(_writeReleased
+                ? 'Simpan' : 'Simpan (belum diaktifkan)'),
           ),
-          TextButton(onPressed: widget.onCancel, child: const Text('Batal')),
+          if (widget.isBusy)
+            const Center(child: CircularProgressIndicator()),
+          TextButton(
+            onPressed: widget.isBusy ? null : widget.onCancel,
+            child: const Text('Batal'),
+          ),
         ],
       ),
     );
