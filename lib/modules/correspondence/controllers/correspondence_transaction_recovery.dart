@@ -17,8 +17,16 @@ enum CorrespondenceTransactionPhase {
   rejected,
 }
 
+/// An authorized, immutable view of a single transaction generation.
+typedef CorrespondenceTransactionSnapshot = ({
+  int generation,
+  CorrespondenceRequest request,
+  CorrespondenceTransactionPhase phase,
+  CorrespondenceMutationResult? result,
+});
+
 class CorrespondenceTransactionRecovery {
-    CorrespondenceTransactionRecovery({
+  CorrespondenceTransactionRecovery({
     required this._identity,
     required this._isSameSession,
     required this._allowsOperation,
@@ -156,6 +164,30 @@ class CorrespondenceTransactionRecovery {
       return null;
     }
     return _result;
+  }
+
+  /// Only expose a transaction to an authorized caller in its own feature.
+  CorrespondenceTransactionSnapshot? snapshot(
+    AccessSessionIdentity identity,
+    Set<String> allowedNames,
+  ) {
+    final request = _request;
+    if (!_matches(identity) || request == null ||
+        !allowedNames.contains(request.rpcName) || !_allowed(request.rpcName)) {
+      return null;
+    }
+    return (
+      generation: _generation,
+      request: request,
+      phase: _phase,
+      result: _result,
+    );
+  }
+
+  /// Reject stale reconciliation evidence from an earlier transaction attempt.
+  bool acknowledgeSnapshot(AccessSessionIdentity identity, int generation) {
+    if (generation != _generation) return false;
+    return acknowledgeReconciled(identity);
   }
 
   /// Explicit same-payload creation replay only. Never generates a new UUID.
