@@ -167,6 +167,43 @@ class CorrespondenceLiveMutationController
     return acknowledged;
   }
 
+  /// Incoming creation only; never expose another feature's payload.
+  CorrespondenceTransactionSnapshot? get incomingTransaction => canRead
+      ? _recovery.snapshot(scope.identity, const {
+          'register_incoming_correspondence',
+        })
+      : null;
+
+  /// The feature controller enforces its release gate and verified replay
+  /// contract before calling this method.
+  Future<bool> retryIncomingCreation({required bool idempotencyVerified}) async {
+    final snapshot = incomingTransaction;
+    if (snapshot == null ||
+        snapshot.phase != CorrespondenceTransactionPhase.outcomeUnknown) {
+      return false;
+    }
+    return retryCreation(idempotencyVerified: idempotencyVerified);
+  }
+
+  /// Accept only the exact authorized incoming generation after verification
+  /// or a definitive initial rejection. Never clear another feature's slot.
+  bool acknowledgeIncomingTransaction(int generation) {
+    final snapshot = incomingTransaction;
+    if (!canRead || _activeTicket != null || snapshot == null ||
+        snapshot.generation != generation ||
+        (snapshot.phase != CorrespondenceTransactionPhase.confirmed &&
+            snapshot.phase != CorrespondenceTransactionPhase.rejected)) {
+      return false;
+    }
+    final acknowledged = _recovery.acknowledgeSnapshot(
+      scope.identity, generation,
+    );
+    if (acknowledged) {
+      notifyListeners();
+    }
+    return acknowledged;
+  }
+
   /// Call only after an authorized authoritative read has reconciled the
   /// actual server outcome. This does not perform reconciliation itself.
   bool acknowledgeReconciled() {
