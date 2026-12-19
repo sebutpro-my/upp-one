@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
 import '../controllers/correspondence_read_controllers.dart';
+import '../controllers/correspondence_live_mutation_controller.dart';
+import '../controllers/correspondence_transaction_recovery.dart';
 import '../repositories/supabase_correspondence_repository.dart';
 import '../models/correspondence_dashboard_navigation.dart';
 import '../models/correspondence_models.dart';
@@ -18,6 +20,7 @@ class CorrespondenceLiveListPage extends StatefulWidget {
   final VoidCallback onBack;
   final CorrespondenceReadScope scope;
   final bool Function(String)? allowsLiveWorkflowAction;
+  final CorrespondenceLiveMutationController? liveMutation;
 
   const CorrespondenceLiveListPage({
     super.key,
@@ -26,6 +29,7 @@ class CorrespondenceLiveListPage extends StatefulWidget {
     required this.onBack,
     required this.scope,
     this.allowsLiveWorkflowAction,
+    this.liveMutation,
   });
 
   @override
@@ -218,6 +222,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
         key: ValueKey(detailId),
         recordId: detailId,
         scope: widget.scope,
+        liveMutation: widget.liveMutation,
         allowsAccess: () => mounted && _detailId == detailId &&
             widget.allowsAccess() && _list.canRead,
         allowsLiveWorkflowAction: (action) => mounted &&
@@ -240,7 +245,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
         ),
         Text(widget.destination.label, style: AppTypography.headingLarge(isDark)),
         const SizedBox(height: 12),
-        const Text('MOD BACAAN SEBENAR — rekod Supabase yang dibenarkan sahaja. Butiran dan sejarah tersedia. Perubahan data tidak diaktifkan dalam paparan ini.'),
+        Text(correspondenceWorkflowWritesEnabled ? 'Rekod Supabase mengikut akses akaun anda.' : 'MOD BACAAN SEBENAR — rekod Supabase yang dibenarkan sahaja. Butiran dan sejarah tersedia. Perubahan data tidak diaktifkan dalam paparan ini.'),
         const SizedBox(height: 16),
         AppCard(
           child: Column(
