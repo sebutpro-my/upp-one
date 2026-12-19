@@ -6,22 +6,30 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/supabase_access_profile_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../models/correspondence_models.dart';
+import '../models/correspondence_history_models.dart';
 import '../models/correspondence_request_models.dart';
 import '../models/correspondence_result_models.dart';
 import 'correspondence_repository.dart';
+import 'correspondence_history_repository.dart';
 
 typedef CorrespondenceRpcRunner = Future<Object?> Function(
   String name, JsonMap params,
 );
 
-class SupabaseCorrespondenceRepository implements CorrespondenceRepository {
+class SupabaseCorrespondenceRepository implements CorrespondenceRepository, CorrespondenceHistoryRepository {
   static const Duration requestTimeout = Duration(seconds: 15);
   static const _creationNames = {
     'create_file_reference',
     'register_incoming_correspondence',
     'create_outgoing_correspondence',
   };
+  static const _extendedWorkflowNames = {
+    'sign_correspondence',
+    'register_signed_correspondence',
+    'dispatch_correspondence',
+  };
   static const _mutationNames = {
+    ..._extendedWorkflowNames,
     ..._creationNames,
     'update_correspondence',
     'update_file_reference',
@@ -180,6 +188,43 @@ class SupabaseCorrespondenceRepository implements CorrespondenceRepository {
         parse: (value) => RpcJson.list(value, CorrespondenceAssignee.fromJson));
 
   @override
+  Future<CorrespondencePage<CorrespondenceStatusEvent>> statusHistory(
+    CorrespondenceRequest request, {required AccessSessionIdentity expectedIdentity}) =>
+      _execute(request, expectedIdentity: expectedIdentity,
+        allowedNames: const {'list_correspondence_status_history'},
+        parse: (value) => _historyPage(request, value,
+          CorrespondenceStatusEvent.fromJson));
+
+  @override
+  Future<CorrespondencePage<CorrespondenceAuditEvent>> auditHistory(
+    CorrespondenceRequest request, {required AccessSessionIdentity expectedIdentity}) =>
+      _execute(request, expectedIdentity: expectedIdentity,
+        allowedNames: const {'list_correspondence_audit_history'},
+        parse: (value) => _historyPage(request, value,
+          CorrespondenceAuditEvent.fromJson));
+
+  static CorrespondencePage<T> _historyPage<T extends CorrespondenceHistoryEvent>(
+    CorrespondenceRequest request, Object? value, T Function(Object?) parse,
+  ) {
+    final page = CorrespondencePage<T>.fromJson(value, parse);
+    final limit = request.params['p_limit'];
+    if (limit is! int || page.items.length > limit ||
+        page.items.map((item) => item.id.toLowerCase()).toSet().length !=
+            page.items.length || (page.hasMore && page.items.length != limit)) {
+      throw const FormatException('Invalid history page');
+    }
+    final cursor = page.nextCursor;
+    if (cursor != null) {
+      final last = page.items.last;
+      if (cursor.id.toLowerCase() != last.id.toLowerCase() ||
+          cursor.createdAt != last.createdAt) {
+        throw const FormatException('Invalid history cursor');
+      }
+    }
+    return page;
+  }
+
+  @override
   Future<CorrespondenceMutationResult> mutate(
     CorrespondenceRequest request, {required AccessSessionIdentity expectedIdentity}) =>
       _execute(request, expectedIdentity: expectedIdentity,
@@ -196,6 +241,17 @@ class SupabaseCorrespondenceRepository implements CorrespondenceRepository {
             if (result.status == CorrespondenceMutationStatus.created ||
                 result.replayed != null) {
               throw const FormatException('Invalid update result');
+            }
+            if (_extendedWorkflowNames.contains(name)) {
+              final expected = RpcJson.version(request.params['p_expected_version']);
+              if ((result.status != CorrespondenceMutationStatus.updated &&
+                  result.status != CorrespondenceMutationStatus.conflict) ||
+                  (result.status == CorrespondenceMutationStatus.updated &&
+                    result.version != expected + 1) ||
+                  (result.status == CorrespondenceMutationStatus.conflict &&
+                    result.version == expected)) {
+                throw const FormatException('Invalid workflow result');
+              }
             }
             if (_assignmentNames.contains(name)) {
               if (result.assignmentVersion == null ||
