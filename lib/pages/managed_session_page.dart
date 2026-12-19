@@ -149,6 +149,11 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     final isTechnical = technical != null && profile?.hasRole(technical) == true;
     final canCreate = allows('correspondence.create');
     final canUpdate = allows('correspondence.update');
+    bool hasRole(String code) {
+      final role = UserRole.fromCode(code);
+      return role != null && profile?.hasRole(role) == true;
+    }
+    final heads = hasRole('management') || hasRole('unit_head');
     return {
       if (canCreate && isAdministration) ...{
         'create_file_reference', 'register_incoming_correspondence',
@@ -158,6 +163,20 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
       if (canUpdate && isAdministration) 'update_file_reference',
       // Record-specific update eligibility remains a backend requirement.
       if (canUpdate && (isAdministration || isTechnical)) 'update_correspondence',
+      if (correspondenceWorkflowWritesEnabled) ...{
+        if (canUpdate && (isAdministration || isTechnical)) 'submit_correspondence',
+        if (heads && allows('correspondence.review')) 'review_correspondence',
+        if (heads && allows('correspondence.approve')) 'sign_correspondence',
+        if (hasRole('unit_head') && allows('correspondence.assign')) ...{
+          'assign_correspondence', 'revoke_correspondence_assignment',
+        },
+        if (isTechnical && canUpdate) 'update_correspondence_assignment',
+        if (hasRole('unit_head') && allows('correspondence.review'))
+          'complete_correspondence',
+        if (isAdministration && canUpdate) 'register_signed_correspondence',
+        if (canUpdate && (isAdministration || hasRole('operational_support')))
+          'dispatch_correspondence',
+      },
     };
   }
 
