@@ -30,6 +30,7 @@ class CorrespondenceMutationController extends ScopedCorrespondenceController {
     'submit_correspondence', 'review_correspondence',
     'assign_correspondence', 'revoke_correspondence_assignment',
     'update_correspondence_assignment', 'complete_correspondence',
+    'sign_correspondence', 'register_signed_correspondence', 'dispatch_correspondence',
   };
 
   CorrespondenceMutationPhase get phase =>
