@@ -37,7 +37,10 @@ class CorrespondenceLiveMutationController
   /// A false return is not proof of rollback. Always inspect the recovered
   /// phase and reconcile authoritative data before submitting another write.
   Future<bool> submit(CorrespondenceRequest request) async {
-    if (!canRead || _activeTicket != null) {
+    if (!canRead || _activeTicket != null ||
+        (correspondenceWorkflowRpcNames.contains(request.rpcName) &&
+         request.rpcName != 'update_correspondence' &&
+         !correspondenceWorkflowWritesEnabled)) {
       return false;
     }
     final ticket = _recovery.begin(scope.identity, request);
@@ -239,6 +242,37 @@ class CorrespondenceLiveMutationController
       notifyListeners();
     }
     return acknowledged;
+  }
+
+  /// Workflow writes have a separate release gate, independent of creation.
+  Future<bool> submitWorkflow(CorrespondenceRequest request) async {
+    if (!correspondenceWorkflowWritesEnabled ||
+        !correspondenceWorkflowRpcNames.contains(request.rpcName)) {
+      return false;
+    }
+    return submit(request);
+  }
+
+  CorrespondenceTransactionSnapshot? workflowTransaction([String? id]) {
+    if (!canRead) return null;
+    final snapshot = _recovery.snapshot(scope.identity, correspondenceWorkflowRpcNames);
+    return id == null || snapshot?.request.params['p_id'] == id ? snapshot : null;
+  }
+
+  /// Only definitive server outcomes. Unknown writes must never be retried or
+  /// cleared by this feature. A conflict requires a fresh authorized read.
+  bool acknowledgeWorkflow(String id, int generation, {required bool conflictRead}) {
+    final snapshot = workflowTransaction(id);
+    if (snapshot == null || _activeTicket != null ||
+        snapshot.generation != generation ||
+        !(snapshot.phase == CorrespondenceTransactionPhase.confirmed ||
+          snapshot.phase == CorrespondenceTransactionPhase.rejected ||
+          (snapshot.phase == CorrespondenceTransactionPhase.conflict && conflictRead))) {
+      return false;
+    }
+    final accepted = _recovery.acknowledgeSnapshot(scope.identity, generation);
+    if (accepted) notifyListeners();
+    return accepted;
   }
 
   /// Call only after an authorized authoritative read has reconciled the
