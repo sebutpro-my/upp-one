@@ -1063,7 +1063,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                       transactionRecovery: _transactionRecoveryFor(identity),
                       allowsDocumentAction: (code) {
                         return allowsCorrespondence() && const {
-                          'documents.view', 'documents.create', 'correspondence.update',
+                          'documents.view', 'documents.create', 'documents.export',
+                          'correspondence.update',
                         }.contains(code) && allowsSettingsAction(code);
                       },
                       allowsIncomingRegistration: () {
