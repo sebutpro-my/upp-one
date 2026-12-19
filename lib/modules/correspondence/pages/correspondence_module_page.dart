@@ -919,6 +919,12 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
             identical(_runtime, runtime) && runtime.isAvailable &&
             widget.allowsAccess() && _liveDestination == liveDestination &&
             liveDestination.allows(widget.permissions),
+        allowsDocumentAction: (permission) => mounted &&
+            identical(_runtime, runtime) && runtime.isAvailable &&
+            widget.allowsAccess() && _liveDestination == liveDestination &&
+            liveDestination.allows(widget.permissions) &&
+            widget.permissions.contains(permission) &&
+            widget.allowsDocumentAction?.call(permission) == true,
         allowsLiveWorkflowAction: (operation) => mounted &&
             identical(_runtime, runtime) && runtime.isAvailable &&
             widget.allowsAccess() && _liveDestination == liveDestination &&
