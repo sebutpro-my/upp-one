@@ -914,6 +914,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         key: ValueKey((runtime.scope, liveDestination)),
         destination: liveDestination,
         scope: runtime.scope,
+        liveMutation: runtime.liveMutation,
         allowsAccess: () => mounted &&
             identical(_runtime, runtime) && runtime.isAvailable &&
             widget.allowsAccess() && _liveDestination == liveDestination &&
@@ -1035,6 +1036,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     }
     // Permission snapshot controls presentation only. No RPC is enabled.
     final canCreate = widget.permissions.contains('correspondence.create');
+    final liveMutation = _runtime!.liveMutation;
     return ListView(
       key: const Key('correspondence_module_page'),
       padding: const EdgeInsets.all(20),
@@ -1044,6 +1046,40 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         Text('Pengurusan surat rasmi Unit Pembangunan & Penyelenggaraan',
             style: AppTypography.bodyMedium(isDark)),
         const SizedBox(height: 16),
+        if (liveMutation != null)
+          AnimatedBuilder(
+            animation: liveMutation,
+            builder: (context, _) {
+              if (_runtime?.isAvailable != true || !widget.allowsAccess()) {
+                return const SizedBox.shrink();
+              }
+              final snapshot = liveMutation.workflowTransaction();
+              if (snapshot == null) return const SizedBox.shrink();
+              final phase = snapshot.phase;
+              final id = snapshot.request.params['p_id'];
+              return AppCard(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(switch (phase) {
+                    CorrespondenceTransactionPhase.confirmed => 'Tindakan surat telah disahkan oleh pelayan.',
+                    CorrespondenceTransactionPhase.rejected => 'Tindakan surat telah ditolak oleh pelayan.',
+                    CorrespondenceTransactionPhase.conflict => 'Rekod berubah. Buka semula rekod berkenaan.',
+                    CorrespondenceTransactionPhase.dispatched => 'Transaksi surat sedang diproses.',
+                    _ => 'Keputusan transaksi tidak pasti. Jangan ulang tindakan; rujuk pentadbir.',
+                  }),
+                  if (id is String &&
+                      (phase == CorrespondenceTransactionPhase.confirmed ||
+                       phase == CorrespondenceTransactionPhase.rejected))
+                    TextButton(
+                      onPressed: () => liveMutation.acknowledgeWorkflow(
+                        id, snapshot.generation, conflictRead: false,
+                      ),
+                      child: const Text('Akui keputusan transaksi'),
+                    ),
+                ],
+              ));
+            },
+          ),
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
