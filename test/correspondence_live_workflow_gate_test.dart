@@ -6,6 +6,8 @@ import 'package:upp_one/modules/correspondence/controllers/correspondence_mutati
 import 'package:upp_one/modules/correspondence/controllers/correspondence_read_controllers.dart';
 import 'package:upp_one/modules/correspondence/controllers/correspondence_transaction_recovery.dart';
 import 'package:upp_one/modules/correspondence/models/correspondence_request_models.dart';
+import 'package:upp_one/modules/correspondence/pages/correspondence_live_detail_page.dart';
+import 'package:upp_one/modules/correspondence/services/correspondence_pdf_upload_service.dart';
 import 'package:upp_one/modules/correspondence/repositories/supabase_correspondence_repository.dart';
 
 const _identity = AccessSessionIdentity(
@@ -15,6 +17,44 @@ const _identity = AccessSessionIdentity(
 const _id = '00000000-0000-4000-8000-000000000003';
 
 void main() {
+  test('PDF01: PDF access and upload release gates stay OFF', () {
+    expect(correspondencePdfAccessEnabled, isFalse);
+    expect(correspondencePdfUploadEnabled, isFalse);
+  });
+
+  test('PDF02: identical retry key is stable and isolates metadata and bytes', () {
+    String key({
+      String actor = '00000000-0000-4000-8000-000000000001',
+      String parent = _id,
+      CorrespondenceDocumentKind kind = CorrespondenceDocumentKind.original,
+      String title = 'Surat Ujian',
+      String name = 'test.pdf',
+      List<int> bytes = const [37, 80, 68, 70, 45, 49],
+    }) => correspondencePdfRequestId(
+      actorId: actor,
+      correspondenceId: parent,
+      kind: kind,
+      title: title,
+      fileName: name,
+      bytes: bytes,
+    );
+    final first = key();
+    expect(first, key());
+    expect(first, key(title: ' Surat Ujian '));
+    expect(first, matches(RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    )));
+    expect({
+      first,
+      key(actor: '00000000-0000-4000-8000-000000000004'),
+      key(parent: '00000000-0000-4000-8000-000000000005'),
+      key(kind: CorrespondenceDocumentKind.attachment),
+      key(title: 'Tajuk lain'),
+      key(name: 'other.pdf'),
+      key(bytes: const [37, 80, 68, 70, 45, 50]),
+    }, hasLength(7));
+  });
+
   late CorrespondenceReadScope scope;
   late CorrespondenceTransactionRecovery recovery;
   late SupabaseCorrespondenceRepository repository;
