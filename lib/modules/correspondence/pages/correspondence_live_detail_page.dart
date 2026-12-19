@@ -1,10 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/supabase_config.dart';
+import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
+import '../controllers/correspondence_document_access_controller.dart';
 import '../controllers/correspondence_history_controller.dart';
+import '../controllers/correspondence_pdf_preview_controller.dart';
 import '../controllers/correspondence_read_controllers.dart';
 import '../controllers/correspondence_live_mutation_controller.dart';
 import '../controllers/correspondence_transaction_recovery.dart';
@@ -12,6 +19,11 @@ import '../models/correspondence_history_models.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_result_models.dart';
 import '../repositories/supabase_correspondence_repository.dart';
+import '../services/correspondence_document_access_service.dart';
+import '../services/correspondence_pdf_picker_service.dart';
+import '../services/correspondence_pdf_upload_service.dart';
+import '../widgets/correspondence_document_list_panel.dart';
+import '../widgets/correspondence_pdf_upload_panel.dart';
 import 'correspondence_live_workflow_panel.dart';
 
 // UPP ONE — 3.5D-2C/D/E. Authorized live detail, history and action eligibility.
@@ -81,6 +93,7 @@ class CorrespondenceLiveDetailPage extends StatefulWidget {
   final bool Function() allowsAccess;
   final VoidCallback onBack;
   final bool Function(String)? allowsLiveWorkflowAction;
+  final bool Function(String)? allowsDocumentAction;
   final CorrespondenceLiveMutationController? liveMutation;
 
   const CorrespondenceLiveDetailPage({
@@ -90,6 +103,7 @@ class CorrespondenceLiveDetailPage extends StatefulWidget {
     required this.allowsAccess,
     required this.onBack,
     this.allowsLiveWorkflowAction,
+    this.allowsDocumentAction,
     this.liveMutation,
   });
 
@@ -112,6 +126,43 @@ class _CorrespondenceLiveDetailPageState
     } catch (_) {
       return false;
     }
+  }
+
+  bool _sameRecord(CorrespondenceRecord record) {
+    final current = _detail.record;
+    final workflow = _detail.workflow;
+    return mounted && _detail.canRead &&
+        _detail.phase == CorrespondenceReadPhase.ready &&
+        current != null && workflow != null &&
+        current.id == record.id && current.version == record.version &&
+        current.status == record.status && workflow.id == current.id &&
+        workflow.status == current.status && workflow.version == current.version;
+  }
+
+  bool _allowsDocument(CorrespondenceRecord record, String permission) {
+    try {
+      return _sameRecord(record) &&
+          widget.allowsDocumentAction?.call(permission) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _canAttach(CorrespondenceRecord record) {
+    if (!_allowsDocument(record, 'documents.view') ||
+        !_allowsDocument(record, 'documents.create') ||
+        !_allowsDocument(record, 'correspondence.update') ||
+        record.isArchived ||
+        const [LetterStatus.cancelled, LetterStatus.completed, LetterStatus.sent]
+            .contains(record.status)) {
+      return false;
+    }
+    final actor = widget.scope.identity.userId.toLowerCase();
+    return record.createdBy?.toLowerCase() == actor ||
+        (_detail.workflow?.assignments.any((assignment) =>
+          assignment.assigneeUserId.toLowerCase() == actor &&
+          (assignment.status == AssignmentStatus.pending ||
+           assignment.status == AssignmentStatus.inProgress)) ?? false);
   }
 
   @override
@@ -421,11 +472,274 @@ class _CorrespondenceLiveDetailPageState
                 _history('Sejarah audit', _auditHistory, _auditEvent),
               ],
               const SizedBox(height: 12),
-              const Text('Akses dokumen belum diintegrasikan.'),
+              if (_allowsDocument(record, 'documents.view'))
+                AppCard(
+                  child: _LiveDocumentsPanel(
+                    key: ValueKey((record.id, record.version, widget.scope)),
+                    recordId: record.id,
+                    scope: _detail.scope,
+                    isContextActive: () => _sameRecord(record),
+                    allowsView: () => _allowsDocument(record, 'documents.view'),
+                    allowsDownload: () => _allowsDocument(record, 'documents.export'),
+                    allowsUpload: () => _canAttach(record),
+                  ),
+                ),
             ],
           ],
         );
       },
+    );
+  }
+}
+
+// Client gates are deliberately independent of the Edge Function gates.
+// Metadata listing is available through the existing authorized RPC.
+bool get correspondencePdfAccessEnabled => false;
+bool get correspondencePdfUploadEnabled => false;
+
+/// Content-bound request ID: identical intentional retries produce the same
+/// key even after navigation, browser reload or a new session for this actor.
+/// A different actor, parent, kind, title, name or PDF produces a new key.
+String correspondencePdfRequestId({
+  required String actorId,
+  required String correspondenceId,
+  required CorrespondenceDocumentKind kind,
+  required String title,
+  required String fileName,
+  required List<int> bytes,
+}) {
+  final contentHash = sha256.convert(bytes).toString();
+  final seed = jsonEncode([
+    'upp-one-pdf-upload-request-v1',
+    actorId.toLowerCase(),
+    correspondenceId.toLowerCase(),
+    kind.name,
+    title.trim(),
+    fileName,
+    contentHash,
+  ]);
+  final digest = sha256.convert(utf8.encode(seed)).bytes.take(16).toList();
+  digest[6] = (digest[6] & 15) | 128;
+  digest[8] = (digest[8] & 63) | 128;
+  final hex = digest.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+/// Owns only the live document controller and temporary PDF selection.
+/// None of this state is written to the simulation or browser storage.
+class _LiveDocumentsPanel extends StatefulWidget {
+  final String recordId;
+  final CorrespondenceReadScope scope;
+  final bool Function() isContextActive;
+  final bool Function() allowsView;
+  final bool Function() allowsDownload;
+  final bool Function() allowsUpload;
+
+  const _LiveDocumentsPanel({
+    super.key,
+    required this.recordId,
+    required this.scope,
+    required this.isContextActive,
+    required this.allowsView,
+    required this.allowsDownload,
+    required this.allowsUpload,
+  });
+
+  @override
+  State<_LiveDocumentsPanel> createState() => _LiveDocumentsPanelState();
+}
+
+class _LiveDocumentsPanelState extends State<_LiveDocumentsPanel> {
+  CorrespondenceDocumentAccessController? _documents;
+  CorrespondencePdfPreviewController? _preview;
+  CorrespondencePdfUploadService? _uploadService;
+  late final String _boundId;
+  late final CorrespondenceReadScope _boundScope;
+  bool _invalidated = false;
+
+  bool get _active {
+    try {
+      return mounted && !_invalidated &&
+          widget.recordId == _boundId &&
+          identical(widget.scope, _boundScope) &&
+          _boundScope.isCurrent && widget.isContextActive() &&
+          SupabaseService.isInitialized &&
+          !SupabaseService.recoverySession.blocksNormalAccess;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool get _canView {
+    try {
+      return _active && widget.allowsView();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool get _canDownload {
+    try {
+      return _canView && correspondencePdfAccessEnabled &&
+          widget.allowsDownload();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool get _eligibleUpload {
+    try {
+      return _canView && widget.allowsUpload();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool get _canUpload => _eligibleUpload && correspondencePdfUploadEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _boundId = widget.recordId;
+    _boundScope = widget.scope;
+    if (!_canView) {
+      return;
+    }
+    try {
+      final origin = Uri.parse(SupabaseConfig.url);
+      final client = SupabaseService.client;
+      final service = CorrespondenceDocumentAccessService(
+        client: client,
+        storageOrigin: origin,
+        isSessionActive: () => _active,
+        canViewDocuments: () => _canView,
+        canDownloadDocuments: () => _canDownload,
+      );
+      _documents = CorrespondenceDocumentAccessController(
+        service: service,
+        isContextActive: () => _active,
+        canViewDocuments: () => _canView,
+        canDownloadDocuments: () => _canDownload,
+      )..selectCorrespondence(_boundId);
+      _preview = CorrespondencePdfPreviewController(
+        isSameSession: () => _canUpload,
+      );
+      _uploadService = CorrespondencePdfUploadService(
+        endpoint: origin.resolve('/functions/v1/${CorrespondencePdfUploadService.functionName}'),
+        apiKey: SupabaseConfig.publishableKey,
+        accessTokenProvider: () => _canUpload
+            ? client.auth.currentSession?.accessToken : null,
+        allowsUpload: () => _canUpload,
+        isLiveCorrespondence: () => _active,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_canView) {
+          final documents = _documents;
+          if (documents != null) {
+            unawaited(documents.loadDocuments());
+          }
+        }
+      });
+    } catch (_) {
+      _documents?.dispose();
+      _preview?.dispose();
+      _documents = null;
+      _preview = null;
+      _uploadService = null;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _LiveDocumentsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_canView) {
+      _invalidated = true;
+      _documents?.clearContext();
+      _preview?.clear();
+    } else {
+      _documents?.synchronizeAccess();
+      if (!_canUpload) {
+        _preview?.clear();
+      }
+    }
+  }
+
+  Future<void> _upload(
+    CorrespondenceSelectedPdf pdf,
+    CorrespondenceDocumentKind kind,
+    String title,
+  ) async {
+    final service = _uploadService;
+    if (!_canUpload || service == null) {
+      throw const CorrespondencePdfUploadException('Muat naik tidak dibenarkan.');
+    }
+    final id = correspondencePdfRequestId(
+      actorId: _boundScope.identity.userId,
+      correspondenceId: _boundId,
+      kind: kind,
+      title: title,
+      fileName: pdf.fileName,
+      bytes: pdf.bytes,
+    );
+    if (!_canUpload) {
+      throw const CorrespondencePdfUploadException('Akses atau sesi telah berubah.');
+    }
+    final result = await service.upload(
+      correspondenceId: _boundId,
+      requestId: id,
+      documentKind: kind,
+      title: title,
+      pdf: pdf,
+    );
+    if (!_canUpload || result.title != title.trim()) {
+      throw const CorrespondencePdfUploadException(
+        'Status muat naik perlu disemak dalam senarai dokumen.',
+      );
+    }
+    final documents = _documents;
+    if (documents != null) {
+      await documents.refresh();
+    }
+  }
+
+  @override
+  void dispose() {
+    _invalidated = true;
+    _documents?.dispose();
+    _preview?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final documents = _documents;
+    if (!_canView || documents == null) {
+      return const Text('Akses dokumen tidak tersedia.');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CorrespondenceDocumentListPanel(
+          controller: documents,
+          isContextActive: () => _canView,
+          allowsDocumentAccess: correspondencePdfAccessEnabled,
+        ),
+        if (_eligibleUpload) ...[
+          const Divider(),
+          if (_canUpload && _preview != null && _uploadService != null)
+            CorrespondencePdfUploadPanel(
+              recordId: _boundId,
+              previewController: _preview,
+              isSimulation: false,
+              allowsAccess: () => _canUpload,
+              allowsUpload: () => _canUpload,
+              onUpload: _upload,
+            )
+          else
+            const Text('Muat naik PDF belum diaktifkan.'),
+        ],
+      ],
     );
   }
 }
