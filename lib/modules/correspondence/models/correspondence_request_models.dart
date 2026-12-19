@@ -165,4 +165,69 @@ class CorrespondenceRequest {
     required String instruction}) => CorrespondenceRequest._('complete_correspondence', {
       ..._version(id, expectedVersion), 'p_instruction': _required(instruction, 4000),
     });
+  // Module 3.5D-2B-1. Extended outgoing workflow and history.
+  factory CorrespondenceRequest.sign({required String id,
+    required int expectedVersion, required String instruction}) =>
+      CorrespondenceRequest._('sign_correspondence', {
+        ..._version(id, expectedVersion),
+        'p_instruction': _workflowText(instruction, 4000,
+          requiredValue: true, allowControls: true),
+      });
+
+  factory CorrespondenceRequest.registerSigned({required String id,
+    required int expectedVersion, required String registrationNumber}) =>
+      CorrespondenceRequest._('register_signed_correspondence', {
+        ..._version(id, expectedVersion),
+        'p_registration_number': _workflowText(registrationNumber, 200,
+          requiredValue: true),
+      });
+
+  factory CorrespondenceRequest.dispatch({required String id,
+    required int expectedVersion, required String method,
+    required String destination, required String dispatchedAt,
+    String? trackingReference, String? proofDocumentId, String? notes}) {
+    const methods = {'hand_delivery', 'post', 'courier', 'email', 'other'};
+    if (!methods.contains(method)) {
+      throw ArgumentError('Invalid dispatch method');
+    }
+    return CorrespondenceRequest._('dispatch_correspondence', {
+      ..._version(id, expectedVersion),
+      'p_method': method,
+      'p_destination': _workflowText(destination, 500, requiredValue: true),
+      'p_dispatched_at': RpcJson.timestamp(dispatchedAt),
+      'p_tracking_reference': _workflowText(trackingReference, 200),
+      'p_proof_document_id': _id(proofDocumentId),
+      'p_notes': _workflowText(notes, 4000, allowControls: true),
+    });
+  }
+
+  static String? _workflowText(String? value, int max, {
+    bool requiredValue = false, bool allowControls = false,
+  }) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      if (requiredValue) {
+        throw ArgumentError('Invalid required text');
+      }
+      return null;
+    }
+    if (trimmed.runes.length > max ||
+        (!allowControls && trimmed.runes.any((c) => c < 32 ||
+          (c >= 127 && c <= 159))) || trimmed.runes.contains(0)) {
+      throw ArgumentError('Invalid workflow text');
+    }
+    return trimmed;
+  }
+
+  factory CorrespondenceRequest.statusHistory({required String id,
+    int limit = 20, CorrespondenceCursor? cursor}) =>
+      CorrespondenceRequest._('list_correspondence_status_history', {
+        'p_id': RpcJson.uuid(id), ..._page(limit, cursor),
+      });
+
+  factory CorrespondenceRequest.auditHistory({required String id,
+    int limit = 20, CorrespondenceCursor? cursor}) =>
+      CorrespondenceRequest._('list_correspondence_audit_history', {
+        'p_id': RpcJson.uuid(id), ..._page(limit, cursor),
+      });
 }
