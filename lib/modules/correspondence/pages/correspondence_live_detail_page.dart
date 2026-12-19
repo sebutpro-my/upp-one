@@ -4,17 +4,80 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
+import '../controllers/correspondence_history_controller.dart';
 import '../controllers/correspondence_read_controllers.dart';
+import '../models/correspondence_history_models.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_result_models.dart';
 import '../repositories/supabase_correspondence_repository.dart';
 
-// UPP ONE — Module 3.5B-3. Isolated, read-only live detail.
+// UPP ONE — 3.5D-2C/D/E. Authorized live detail, history and action eligibility.
+/// Presentation only. The backend must independently enforce every write.
+List<String> eligibleLiveWorkflowActions({
+  required CorrespondenceRecord record,
+  required CorrespondenceWorkflow workflow,
+  required String userId,
+  required bool Function(String) allowsAction,
+}) {
+  if (record.id != workflow.id || record.version != workflow.version ||
+      record.status != workflow.status || record.isArchived ||
+      const [LetterStatus.cancelled, LetterStatus.completed, LetterStatus.sent]
+          .contains(record.status)) {
+    return const [];
+  }
+  final owner = record.createdBy?.toLowerCase() == userId.toLowerCase();
+  final assignments = workflow.assignments;
+  bool active(CorrespondenceAssignment a) =>
+      a.status == AssignmentStatus.pending || a.status == AssignmentStatus.inProgress;
+  bool own(CorrespondenceAssignment a) =>
+      a.assigneeUserId.toLowerCase() == userId.toLowerCase();
+  final actions = <String>[];
+  void add(String action, bool eligible) {
+    if (!eligible) return;
+    try {
+      if (allowsAction(action)) actions.add(action);
+    } catch (_) {
+      // A policy failure never grants an action.
+    }
+  }
+  final status = record.status;
+  if (record.direction == LetterDirection.incoming) {
+    add('updateIncoming', owner && status == LetterStatus.registered);
+    add('submitIncoming', owner && status == LetterStatus.registered);
+    final activeStage = status == LetterStatus.awaitingAction ||
+        status == LetterStatus.inProgress;
+    add('assign', status == LetterStatus.awaitingMinutes || activeStage);
+    add('revoke', activeStage && assignments.any(active));
+    add('start', activeStage && assignments.any(
+        (a) => own(a) && a.status == AssignmentStatus.pending));
+    add('finish', activeStage && assignments.any(
+        (a) => own(a) && a.status == AssignmentStatus.inProgress));
+    add('close', status == LetterStatus.inProgress &&
+        !assignments.any(active) &&
+        assignments.any((a) => a.status == AssignmentStatus.completed));
+  } else {
+    final editable = status == LetterStatus.draft || status == LetterStatus.returned;
+    add('updateOutgoing', owner && editable);
+    add('submitOutgoing', owner && editable);
+    final review = status == LetterStatus.underReview &&
+        record.createdBy != null && !owner;
+    add('return', review);
+    add('approve', review);
+    add('sign', status == LetterStatus.awaitingSignature);
+    add('registerSigned', status == LetterStatus.signed &&
+        record.registrationNumber == null);
+    add('dispatch', status == LetterStatus.registered &&
+        record.registrationNumber != null);
+  }
+  return List<String>.unmodifiable(actions);
+}
+
 class CorrespondenceLiveDetailPage extends StatefulWidget {
   final String recordId;
   final CorrespondenceReadScope scope;
   final bool Function() allowsAccess;
   final VoidCallback onBack;
+  final bool Function(String)? allowsLiveWorkflowAction;
 
   const CorrespondenceLiveDetailPage({
     super.key,
@@ -22,6 +85,7 @@ class CorrespondenceLiveDetailPage extends StatefulWidget {
     required this.scope,
     required this.allowsAccess,
     required this.onBack,
+    this.allowsLiveWorkflowAction,
   });
 
   @override
@@ -32,12 +96,25 @@ class CorrespondenceLiveDetailPage extends StatefulWidget {
 class _CorrespondenceLiveDetailPageState
     extends State<CorrespondenceLiveDetailPage> {
   late final CorrespondenceDetailController _detail;
+  late final CorrespondenceStatusHistoryController _statusHistory;
+  late final CorrespondenceAuditHistoryController _auditHistory;
+  late final Listenable _changes;
+
+  bool _allowsAction(String action) {
+    try {
+      return mounted && _detail.canRead &&
+          widget.allowsLiveWorkflowAction?.call(action) == true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     final boundScope = widget.scope;
     final boundId = widget.recordId;
+    final repository = SupabaseCorrespondenceRepository();
     _detail = CorrespondenceDetailController(
       CorrespondenceReadScope(
         identity: boundScope.identity,
@@ -47,8 +124,15 @@ class _CorrespondenceLiveDetailPageState
             widget.recordId == boundId &&
             boundScope.isCurrent && widget.allowsAccess(),
       ),
-      SupabaseCorrespondenceRepository(),
+      repository,
     );
+    _statusHistory = CorrespondenceStatusHistoryController(
+      _detail, repository, allowsActor: () => _allowsAction('audit'),
+    );
+    _auditHistory = CorrespondenceAuditHistoryController(
+      _detail, repository, allowsAudit: () => _allowsAction('audit'),
+    );
+    _changes = Listenable.merge([_detail, _statusHistory, _auditHistory]);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _detail.canRead) {
         unawaited(_reload());
@@ -62,6 +146,11 @@ class _CorrespondenceLiveDetailPageState
     if (!identical(oldWidget.scope, widget.scope) ||
         oldWidget.recordId != widget.recordId || !_detail.canRead) {
       _detail.invalidate();
+      _statusHistory.invalidate();
+      _auditHistory.invalidate();
+    } else {
+      _statusHistory.synchronizeAccess();
+      _auditHistory.synchronizeAccess();
     }
   }
 
@@ -71,10 +160,16 @@ class _CorrespondenceLiveDetailPageState
       return;
     }
     await _detail.open(widget.recordId);
+    if (mounted && _detail.canRead &&
+        _detail.phase == CorrespondenceReadPhase.ready) {
+      await _statusHistory.open();
+    }
   }
 
   @override
   void dispose() {
+    _auditHistory.dispose();
+    _statusHistory.dispose();
     _detail.dispose();
     super.dispose();
   }
@@ -129,11 +224,102 @@ class _CorrespondenceLiveDetailPageState
     ),
   );
 
+  static const _actionLabels = <String, String>{
+    'updateIncoming': 'Kemas kini surat masuk',
+    'submitIncoming': 'Hantar untuk minit',
+    'assign': 'Tetapkan PIC',
+    'revoke': 'Tarik balik penetapan',
+    'start': 'Mula tindakan PIC',
+    'finish': 'Selesaikan tindakan PIC',
+    'close': 'Tutup surat masuk',
+    'updateOutgoing': 'Kemas kini draf surat keluar',
+    'submitOutgoing': 'Hantar untuk semakan',
+    'return': 'Kembalikan draf',
+    'approve': 'Lulus untuk tandatangan',
+    'sign': 'Sahkan tandatangan',
+    'registerSigned': 'Daftar surat ditandatangani',
+    'dispatch': 'Rekod penghantaran',
+  };
+
+  Widget _actions(CorrespondenceRecord record, CorrespondenceWorkflow workflow) {
+    final actions = eligibleLiveWorkflowActions(
+      record: record, workflow: workflow, userId: widget.scope.identity.userId,
+      allowsAction: _allowsAction,
+    );
+    return _section('Tindakan workflow', [
+      if (actions.isEmpty)
+        const Text('Tiada tindakan yang sepadan dengan status dan akses semasa.')
+      else ...[
+        const Text('Tindakan berikut layak dipertimbangkan. Pelaksanaan belum diaktifkan.'),
+        const SizedBox(height: 8),
+        for (final action in actions)
+          OutlinedButton(onPressed: null, child: Text(_actionLabels[action]!)),
+      ],
+    ]);
+  }
+
+  Widget _history<T extends CorrespondenceHistoryEvent>(
+    String title, CorrespondenceHistoryController<T> controller,
+    Widget Function(T) row,
+  ) {
+    final phase = controller.phase;
+    return _section(title, [
+      if (phase == CorrespondenceReadPhase.idle)
+        OutlinedButton(onPressed: controller.open, child: const Text('Muat sejarah'))
+      else if (phase == CorrespondenceReadPhase.loading)
+        const Center(child: CircularProgressIndicator())
+      else if (phase == CorrespondenceReadPhase.failed) ...[
+        const Text('Sejarah tidak dapat dimuatkan atau akses tidak tersedia.'),
+        OutlinedButton(onPressed: controller.open, child: const Text('Cuba semula')),
+      ] else ...[
+        if (controller.items.isEmpty) const Text('Tiada sejarah tersedia.'),
+        for (final event in controller.items) row(event),
+        if (controller.loadingMore)
+          const Center(child: CircularProgressIndicator())
+        else ...[
+          if (controller.hasMore)
+            OutlinedButton(onPressed: controller.loadMore, child: const Text('Muat lagi')),
+          TextButton(onPressed: controller.open, child: const Text('Muat semula sejarah')),
+        ],
+      ],
+    ]);
+  }
+
+  Widget _statusEvent(CorrespondenceStatusEvent event) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(event.oldStatus == null ? _status(event.newStatus) :
+          '${_status(event.oldStatus!)} → ${_status(event.newStatus)}'),
+      _field('Versi rekod', event.recordVersion.toString()),
+      _field('Masa rekod', event.createdAt),
+      if (_allowsAction('audit') && event.actorUserId != null)
+        _field('ID pelaksana', event.actorUserId),
+      const Divider(),
+    ],
+  );
+
+  Widget _auditEvent(CorrespondenceAuditEvent event) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(switch (event.entityTable) {
+        'correspondence' => 'Surat',
+        'correspondence_minutes' => 'Minit',
+        'correspondence_assignments' => 'Penetapan PIC',
+        'correspondence_dispatches' => 'Penghantaran',
+        _ => 'Rekod',
+      }),
+      _field('Operasi', event.operation == 'INSERT' ? 'Cipta' : 'Kemas kini'),
+      _field('Masa rekod', event.createdAt),
+      if (event.actorUserId != null) _field('ID pelaksana', event.actorUserId),
+      const Divider(),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return AnimatedBuilder(
-      animation: _detail,
+      animation: _changes,
       builder: (context, _) {
         final active = widget.allowsAccess() && _detail.canRead;
         final record = active ? _detail.record : null;
@@ -227,7 +413,15 @@ class _CorrespondenceLiveDetailPageState
               ] else
                 const Text('Maklumat minit dan PIC tidak dipaparkan untuk akses ini.'),
               const SizedBox(height: 12),
-              const Text('Akses dokumen dan tindakan workflow sebenar belum diintegrasikan.'),
+              _actions(record, workflow),
+              const SizedBox(height: 12),
+              _history('Sejarah status', _statusHistory, _statusEvent),
+              if (_allowsAction('audit')) ...[
+                const SizedBox(height: 12),
+                _history('Sejarah audit', _auditHistory, _auditEvent),
+              ],
+              const SizedBox(height: 12),
+              const Text('Akses dokumen belum diintegrasikan.'),
             ],
           ],
         );
