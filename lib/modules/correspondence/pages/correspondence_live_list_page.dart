@@ -20,6 +20,7 @@ class CorrespondenceLiveListPage extends StatefulWidget {
   final VoidCallback onBack;
   final CorrespondenceReadScope scope;
   final bool Function(String)? allowsLiveWorkflowAction;
+  final bool Function(String)? allowsDocumentAction;
   final CorrespondenceLiveMutationController? liveMutation;
 
   const CorrespondenceLiveListPage({
@@ -29,6 +30,7 @@ class CorrespondenceLiveListPage extends StatefulWidget {
     required this.onBack,
     required this.scope,
     this.allowsLiveWorkflowAction,
+    this.allowsDocumentAction,
     this.liveMutation,
   });
 
@@ -225,6 +227,9 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
         liveMutation: widget.liveMutation,
         allowsAccess: () => mounted && _detailId == detailId &&
             widget.allowsAccess() && _list.canRead,
+        allowsDocumentAction: (permission) => mounted &&
+            _detailId == detailId && widget.allowsAccess() && _list.canRead &&
+            widget.allowsDocumentAction?.call(permission) == true,
         allowsLiveWorkflowAction: (action) => mounted &&
             _detailId == detailId && widget.allowsAccess() && _list.canRead &&
             widget.allowsLiveWorkflowAction?.call(action) == true,
