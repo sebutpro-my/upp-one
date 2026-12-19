@@ -111,21 +111,40 @@ void main() {
   test('DH03 status pagination keeps selected record and exact cursor', () async {
     final f = _Fixture();
     await f.runtime.detail.open(_a);
+    // The repository requires a full page when has_more is true.
+    // Equal timestamps exercise the UUID tie-breaker and exact cursor.
+    final firstPageIds = List<String>.generate(20, (index) {
+      final suffix = (21 - index).toString().padLeft(12, '0');
+      return '20000000-0000-4000-8000-$suffix';
+    });
+    final requested = <JsonMap>[];
     f.overrideRpc = (name, params) async {
-      expect(params['p_id'], _a);
+      requested.add(Map<String, Object?>.from(params));
       if (params['p_before_id'] == null) {
-        return _page([_status()], more: true);
+        return _page([
+          for (final id in firstPageIds) _status(id: id),
+        ], more: true);
       }
-      expect(params['p_before_id'], _event);
-      expect(params['p_before_created_at'], _stamp);
-      return _page([_status(id: _event2)]);
+      return _page([_status()]);
     };
     final history = f.runtime.statusHistory!;
     await history.open();
+    expect(history.phase, CorrespondenceReadPhase.ready);
+    expect(history.items.map((e) => e.id), firstPageIds);
     expect(history.hasMore, isTrue);
     await history.loadMore();
-    expect(history.items.map((e) => e.id), [_event, _event2]);
+    expect(history.phase, CorrespondenceReadPhase.ready);
+    expect(history.items.map((e) => e.id), [...firstPageIds, _event]);
     expect(history.hasMore, isFalse);
+    expect(requested, hasLength(2));
+    expect(requested[0]['p_id'], _a);
+    expect(requested[1]['p_id'], _a);
+    expect(requested[0]['p_limit'], 20);
+    expect(requested[1]['p_limit'], 20);
+    expect(requested[0]['p_before_id'], isNull);
+    expect(requested[0]['p_before_created_at'], isNull);
+    expect(requested[1]['p_before_id'], _event2);
+    expect(requested[1]['p_before_created_at'], _stamp);
   });
 
   test('DH04 record switch discards pending history response', () async {
