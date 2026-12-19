@@ -66,6 +66,17 @@ typedef LiveOutgoingEditorDraft = ({
   LetterVisibility visibility,
 });
 
+// Release gate for workflow UI and the session owner. Do not enable here.
+bool get correspondenceWorkflowWritesEnabled => false;
+const correspondenceWorkflowRpcNames = <String>{
+    'update_correspondence',
+    'submit_correspondence', 'review_correspondence',
+    'assign_correspondence', 'revoke_correspondence_assignment',
+    'update_correspondence_assignment', 'complete_correspondence',
+    'sign_correspondence', 'register_signed_correspondence',
+    'dispatch_correspondence',
+};
+
 class CorrespondenceTransactionRecovery {
   CorrespondenceTransactionRecovery({
     required this._identity,
@@ -240,7 +251,7 @@ class CorrespondenceTransactionRecovery {
   static const _supportedNames = {
     ..._creationNames,
     'update_file_reference',
-    'update_correspondence',
+    ...correspondenceWorkflowRpcNames,
   };
 
   static String newRequestId() {
@@ -264,7 +275,10 @@ class CorrespondenceTransactionRecovery {
 
   bool _allowed(String name) {
     try {
-      return _supportedNames.contains(name) && _allowsOperation(name);
+      return _supportedNames.contains(name) &&
+          (!correspondenceWorkflowRpcNames.contains(name) ||
+           name == 'update_correspondence' || correspondenceWorkflowWritesEnabled) &&
+          _allowsOperation(name);
     } catch (_) {
       return false;
     }
