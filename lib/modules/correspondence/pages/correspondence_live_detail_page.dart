@@ -6,10 +6,13 @@ import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
 import '../controllers/correspondence_history_controller.dart';
 import '../controllers/correspondence_read_controllers.dart';
+import '../controllers/correspondence_live_mutation_controller.dart';
+import '../controllers/correspondence_transaction_recovery.dart';
 import '../models/correspondence_history_models.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_result_models.dart';
 import '../repositories/supabase_correspondence_repository.dart';
+import 'correspondence_live_workflow_panel.dart';
 
 // UPP ONE — 3.5D-2C/D/E. Authorized live detail, history and action eligibility.
 /// Presentation only. The backend must independently enforce every write.
@@ -78,6 +81,7 @@ class CorrespondenceLiveDetailPage extends StatefulWidget {
   final bool Function() allowsAccess;
   final VoidCallback onBack;
   final bool Function(String)? allowsLiveWorkflowAction;
+  final CorrespondenceLiveMutationController? liveMutation;
 
   const CorrespondenceLiveDetailPage({
     super.key,
@@ -86,6 +90,7 @@ class CorrespondenceLiveDetailPage extends StatefulWidget {
     required this.allowsAccess,
     required this.onBack,
     this.allowsLiveWorkflowAction,
+    this.liveMutation,
   });
 
   @override
@@ -241,22 +246,17 @@ class _CorrespondenceLiveDetailPageState
     'dispatch': 'Rekod penghantaran',
   };
 
-  Widget _actions(CorrespondenceRecord record, CorrespondenceWorkflow workflow) {
-    final actions = eligibleLiveWorkflowActions(
-      record: record, workflow: workflow, userId: widget.scope.identity.userId,
-      allowsAction: _allowsAction,
-    );
-    return _section('Tindakan workflow', [
-      if (actions.isEmpty)
-        const Text('Tiada tindakan yang sepadan dengan status dan akses semasa.')
-      else ...[
-        const Text('Tindakan berikut layak dipertimbangkan. Pelaksanaan belum diaktifkan.'),
-        const SizedBox(height: 8),
-        for (final action in actions)
-          OutlinedButton(onPressed: null, child: Text(_actionLabels[action]!)),
-      ],
-    ]);
-  }
+  Widget _actions(CorrespondenceRecord record, CorrespondenceWorkflow workflow) =>
+      CorrespondenceLiveWorkflowPanel(
+        key: ValueKey((record.id, record.version, widget.scope)),
+        record: record, workflow: workflow, scope: _detail.scope,
+        mutation: widget.liveMutation, allowsAction: _allowsAction,
+        eligibleActions: () => eligibleLiveWorkflowActions(
+          record: record, workflow: workflow, userId: widget.scope.identity.userId,
+          allowsAction: _allowsAction,
+        ),
+        labels: _actionLabels, onReload: _reload,
+      );
 
   Widget _history<T extends CorrespondenceHistoryEvent>(
     String title, CorrespondenceHistoryController<T> controller,
@@ -337,7 +337,7 @@ class _CorrespondenceLiveDetailPageState
             ),
             Text('Butiran Surat', style: AppTypography.headingLarge(dark)),
             const SizedBox(height: 8),
-            const Text('MOD BACAAN SEBENAR — tiada perubahan data.'),
+            Text(correspondenceWorkflowWritesEnabled ? 'REKOD SEBENAR — tindakan mengikut akses.' : 'MOD BACAAN SEBENAR — tiada perubahan data.'),
             const SizedBox(height: 12),
             if (!active)
               const Text('Rekod atau akses tidak tersedia.')
