@@ -17,6 +17,7 @@ class CorrespondenceLiveListPage extends StatefulWidget {
   final bool Function() allowsAccess;
   final VoidCallback onBack;
   final CorrespondenceReadScope scope;
+  final bool Function(String)? allowsLiveWorkflowAction;
 
   const CorrespondenceLiveListPage({
     super.key,
@@ -24,6 +25,7 @@ class CorrespondenceLiveListPage extends StatefulWidget {
     required this.allowsAccess,
     required this.onBack,
     required this.scope,
+    this.allowsLiveWorkflowAction,
   });
 
   @override
@@ -218,6 +220,9 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
         scope: widget.scope,
         allowsAccess: () => mounted && _detailId == detailId &&
             widget.allowsAccess() && _list.canRead,
+        allowsLiveWorkflowAction: (action) => mounted &&
+            _detailId == detailId && widget.allowsAccess() && _list.canRead &&
+            widget.allowsLiveWorkflowAction?.call(action) == true,
         onBack: _closeDetail,
       );
     }
@@ -235,7 +240,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
         ),
         Text(widget.destination.label, style: AppTypography.headingLarge(isDark)),
         const SizedBox(height: 12),
-        const Text('MOD BACAAN SEBENAR — rekod Supabase yang dibenarkan sahaja. Pendaftaran, perubahan dan butiran belum diaktifkan dalam paparan ini.'),
+        const Text('MOD BACAAN SEBENAR — rekod Supabase yang dibenarkan sahaja. Butiran dan sejarah tersedia. Perubahan data tidak diaktifkan dalam paparan ini.'),
         const SizedBox(height: 16),
         AppCard(
           child: Column(
