@@ -1033,9 +1033,11 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     if (bound != null && !bound.matches(identity)) _clearPdfPreview();
                     _pdfPreviewIdentity = identity;
                   }
+                  final roleKeys = (_accessProfileRuntime?.controller.result.profile
+                      ?.roles.map((role) => role.toString()).toList() ?? <String>[])..sort();
                   content = identity == null || !allowsCorrespondence() ? const SizedBox.shrink() :
                     CorrespondenceModulePage(
-                      key: ValueKey('correspondence-${identity.userId}-${identity.sessionId}-${permissions.join(",")}'),
+                      key: ValueKey('correspondence-${identity.userId}-${identity.sessionId}-${permissions.join(",")}-${roleKeys.join(",")}'),
                       identity: identity,
                       allowsAccess: allowsCorrespondence,
                       pdfPreviewController: _pdfPreviewController,
@@ -1069,6 +1071,38 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                         final role = UserRole.fromCode('administration');
                         return allowsCorrespondence() && allowsSettingsAction('correspondence.update') &&
                             role != null && _accessProfileRuntime?.controller.result.profile?.hasRole(role) == true;
+                      },
+                      // Live policy is independent of the simulation callbacks.
+                      allowsLiveWorkflowAction: (operation) {
+                        if (!allowsCorrespondence() ||
+                            !identity.matches(SupabaseAccessProfileService.currentIdentity())) {
+                          return false;
+                        }
+                        final profile = _accessProfileRuntime?.controller.result.profile;
+                        bool hasRole(String code) {
+                          final role = UserRole.fromCode(code);
+                          return role != null && profile?.hasRole(role) == true;
+                        }
+                        final heads = hasRole('unit_head') || hasRole('management');
+                        final admin = hasRole('administration');
+                        final technical = hasRole('technical_officer');
+                        final update = allowsSettingsAction('correspondence.update');
+                        final review = allowsSettingsAction('correspondence.review');
+                        final approve = allowsSettingsAction('correspondence.approve');
+                        return switch (operation) {
+                          'audit' || 'return' => heads && review,
+                          'approve' => heads && review && approve,
+                          'sign' => heads && approve,
+                          'updateIncoming' || 'submitIncoming' || 'registerSigned' =>
+                            admin && update,
+                          'updateOutgoing' || 'submitOutgoing' => (admin || technical) && update,
+                          'assign' || 'revoke' => hasRole('unit_head') &&
+                            allowsSettingsAction('correspondence.assign'),
+                          'start' || 'finish' => technical && update,
+                          'close' => hasRole('unit_head') && review,
+                          'dispatch' => (admin || hasRole('operational_support')) && update,
+                          _ => false,
+                        };
                       },
                       allowsOutgoingAction: (operation) {
                         final profile = _accessProfileRuntime?.controller.result.profile;
