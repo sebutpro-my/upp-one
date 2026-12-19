@@ -42,6 +42,7 @@ class CorrespondenceModulePage extends StatefulWidget {
   final bool Function()? allowsPicAction;
   final bool Function()? allowsIncomingClosure;
   final bool Function(String)? allowsOutgoingAction;
+  final bool Function(String)? allowsLiveWorkflowAction;
 
   const CorrespondenceModulePage({
     super.key,
@@ -58,6 +59,7 @@ class CorrespondenceModulePage extends StatefulWidget {
     this.allowsPicAction,
     this.allowsIncomingClosure,
     this.allowsOutgoingAction,
+    this.allowsLiveWorkflowAction,
   });
 
   @override
@@ -909,13 +911,18 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         );
       }
       return CorrespondenceLiveListPage(
-        key: ValueKey(liveDestination),
+        key: ValueKey((runtime.scope, liveDestination)),
         destination: liveDestination,
         scope: runtime.scope,
         allowsAccess: () => mounted &&
             identical(_runtime, runtime) && runtime.isAvailable &&
             widget.allowsAccess() && _liveDestination == liveDestination &&
             liveDestination.allows(widget.permissions),
+        allowsLiveWorkflowAction: (operation) => mounted &&
+            identical(_runtime, runtime) && runtime.isAvailable &&
+            widget.allowsAccess() && _liveDestination == liveDestination &&
+            liveDestination.allows(widget.permissions) &&
+            widget.allowsLiveWorkflowAction?.call(operation) == true,
         onBack: () {
           if (mounted) {
             setState(() => _liveDestination = null);
