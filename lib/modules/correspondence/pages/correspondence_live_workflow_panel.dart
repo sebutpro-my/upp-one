@@ -160,7 +160,9 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
   String _text(String key, int max, {bool requiredValue = false}) {
     final v = (_fields[key] ?? '').trim();
     if ((requiredValue && v.isEmpty) || v.runes.length > max ||
-        v.runes.contains(0)) throw const FormatException('Invalid input');
+        v.runes.contains(0)) {
+      throw const FormatException('Invalid input');
+    }
     return v;
   }
   String? _optional(String key, {int max = 4000}) {
@@ -170,8 +172,10 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
 
   List<CorrespondenceAssignment> _eligibleAssignments(String action) =>
       widget.workflow.assignments.where((a) {
-        if (action == 'revoke') return a.status == AssignmentStatus.pending ||
-            a.status == AssignmentStatus.inProgress;
+        if (action == 'revoke') {
+          return a.status == AssignmentStatus.pending ||
+              a.status == AssignmentStatus.inProgress;
+        }
         return a.assigneeUserId == widget.scope.identity.userId &&
             (action == 'start' ? a.status == AssignmentStatus.pending :
             a.status == AssignmentStatus.inProgress);
@@ -263,7 +267,9 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
     final action = _action;
     final mutation = widget.mutation;
     if (action == null || mutation == null || !_eligible(action) ||
-        !_confirmed || !_idle || _busy || _loading) return;
+        !_confirmed || !_idle || _busy || _loading) {
+      return;
+    }
     CorrespondenceRequest request;
     try {
       request = _request(action);
@@ -298,7 +304,9 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
         if (!conflictRead) throw StateError('Unverified conflict');
       }
       if (!_available || !mutation.acknowledgeWorkflow(widget.record.id,
-          snapshot.generation, conflictRead: conflictRead)) return;
+          snapshot.generation, conflictRead: conflictRead)) {
+        return;
+      }
       await widget.onReload();
     } catch (_) {
       if (_available) setState(() => _message = 'Rekod belum dapat disahkan. Cuba muat semula.');
@@ -353,16 +361,18 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
       ];
     }
     if (action == 'registerSigned') return [_field('registration_number', 'No. pendaftaran', 200)];
-    if (action == 'dispatch') return [
-      _choice('Kaedah penghantaran', _fields['method'], const {
-        'hand_delivery': 'Serahan tangan', 'post': 'Pos', 'courier': 'Kurier',
-        'email': 'E-mel', 'other': 'Lain-lain',
-      }, (v) => setState(() => _fields['method'] = v!)),
-      _field('destination', 'Destinasi', 500), _field('tracking_reference', 'No. penjejakan (pilihan)', 200),
-      _field('notes', 'Catatan (pilihan)', 4000, lines: 3),
-      _field('dispatched_at', 'Tarikh/masa MYT (YYYY-MM-DD HH:mm, pilihan)', 16),
-      const Text('Kosongkan masa untuk gunakan masa semasa. Bukti PDF belum tersedia.'),
-    ];
+    if (action == 'dispatch') {
+      return [
+        _choice('Kaedah penghantaran', _fields['method'], const {
+          'hand_delivery': 'Serahan tangan', 'post': 'Pos', 'courier': 'Kurier',
+          'email': 'E-mel', 'other': 'Lain-lain',
+        }, (v) => setState(() => _fields['method'] = v!)),
+        _field('destination', 'Destinasi', 500), _field('tracking_reference', 'No. penjejakan (pilihan)', 200),
+        _field('notes', 'Catatan (pilihan)', 4000, lines: 3),
+        _field('dispatched_at', 'Tarikh/masa MYT (YYYY-MM-DD HH:mm, pilihan)', 16),
+        const Text('Kosongkan masa untuk gunakan masa semasa. Bukti PDF belum tersedia.'),
+      ];
+    }
     return [
       if (action == 'assign') ...[
         if (_assignees.isEmpty && !_loading) const Text('Tiada PIC tersedia.'),
