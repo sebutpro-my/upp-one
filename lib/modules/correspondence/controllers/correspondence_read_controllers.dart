@@ -236,7 +236,10 @@ class CorrespondenceDetailController extends ScopedCorrespondenceController {
       final workflow = await _repository.workflow(CorrespondenceRequest.workflow(id),
           expectedIdentity: scope.identity);
       if (!accepts(ticket)) return;
-      if (record.version != workflow.version) {
+      if (record.id.toLowerCase() != id.toLowerCase() ||
+          workflow.id.toLowerCase() != id.toLowerCase() ||
+          record.version != workflow.version ||
+          record.status != workflow.status) {
         throw const CorrespondenceException(CorrespondenceError.invalidData);
       }
       _record = record;
