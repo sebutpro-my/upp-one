@@ -1,24 +1,32 @@
-
 name: Build and Deploy UPP ONE
 
 on:
   workflow_dispatch:
+    inputs:
+      deploy_production:
+        description: "Explicit approval to deploy UPP ONE to GitHub Pages"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - main
+      - release/upp-one-v1.0-rc
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main' && 'github-pages' || format('upp-one-build-{0}', github.ref) }}
+  cancel-in-progress: false
 
 jobs:
   build:
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
 
     steps:
       - name: Checkout repository
@@ -30,14 +38,19 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Install locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter pub get --enforce-lockfile
+          git diff --exit-code -- pubspec.lock
 
       - name: Analyse Flutter project
-        run: flutter analyze
+        run: flutter analyze --no-pub
 
       - name: Run Flutter tests
-        run: flutter test
+        run: flutter test --no-pub
 
       - name: Generate Build Identity
         run: |
@@ -58,18 +71,21 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::error::Supabase configuration is missing."
+          set -euo pipefail
+          if [ "${SUPABASE_URL%/}" != "https://cygghggbaeeasvdwpplf.supabase.co" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Expected Production Supabase configuration is missing or invalid."
             exit 1
           fi
 
-          flutter build web --release \
+          flutter build web --no-pub --release \
             --base-href /upp-one/ \
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
             --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define="APP_COMMIT_SHA=$APP_COMMIT_SHA" \
             --dart-define="APP_BUILD_TIMESTAMP=$APP_BUILD_TIMESTAMP" \
             --dart-define="APP_BUILD_ID=$APP_BUILD_ID"
+
+          git diff --exit-code -- pubspec.lock
 
       - name: Apply Build Asset Versioning
         run: |
@@ -259,16 +275,22 @@ jobs:
           PYTHON
 
       - name: Prepare GitHub Pages
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main' && github.repository == 'sebutpro-my/upp-one'
         uses: actions/configure-pages@v5
 
       - name: Upload web build
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main' && github.repository == 'sebutpro-my/upp-one'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
 
   deploy:
     needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref == 'refs/heads/main' && github.repository == 'sebutpro-my/upp-one'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
 
     environment:
       name: github-pages
