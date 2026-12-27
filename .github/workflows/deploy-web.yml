@@ -8,10 +8,16 @@ on:
         required: true
         type: boolean
         default: false
+      enable_operations:
+        description: "Enable the five correspondence/document client release gates"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - main
       - release/upp-one-v1.0-rc
+      - release/upp-one-v1.0-final
 
 permissions:
   contents: read
@@ -22,11 +28,13 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc')
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: read
+    env:
+      CORRESPONDENCE_RELEASE: ${{ github.event_name != 'workflow_dispatch' || inputs.enable_operations == true }}
 
     steps:
       - name: Checkout repository
@@ -51,6 +59,15 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test --no-pub
+
+      - name: Verify explicit operational and development profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter test --no-pub --dart-define=UPP_ONE_CORRESPONDENCE_RELEASE=true \
+            --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=true test/correspondence_release_profile_test.dart
+          flutter test --no-pub --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=true \
+            test/correspondence_release_profile_test.dart
 
       - name: Generate Build Identity
         run: |
@@ -83,7 +100,9 @@ jobs:
             --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define="APP_COMMIT_SHA=$APP_COMMIT_SHA" \
             --dart-define="APP_BUILD_TIMESTAMP=$APP_BUILD_TIMESTAMP" \
-            --dart-define="APP_BUILD_ID=$APP_BUILD_ID"
+            --dart-define="APP_BUILD_ID=$APP_BUILD_ID" \
+            --dart-define="UPP_ONE_CORRESPONDENCE_RELEASE=$CORRESPONDENCE_RELEASE" \
+            --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=false
 
           git diff --exit-code -- pubspec.lock
 
@@ -193,7 +212,9 @@ jobs:
               "build_number": str(version["build_number"]),
               "commit_sha": os.environ["APP_COMMIT_SHA"],
               "build_timestamp": os.environ["APP_BUILD_TIMESTAMP"],
-              "build_id": os.environ["APP_BUILD_ID"]
+              "build_id": os.environ["APP_BUILD_ID"],
+              "correspondence_release_enabled": os.environ["CORRESPONDENCE_RELEASE"] == "true",
+              "correspondence_simulation_enabled": False
           }
 
           with deployment_file.open("w", encoding="utf-8") as file:
@@ -245,6 +266,12 @@ jobs:
               "Build ID consistency": (
                   metadata["build_id"] == os.environ["APP_BUILD_ID"]
               ),
+              "Correspondence release profile": (
+                  os.environ["CORRESPONDENCE_RELEASE"] in ("true", "false")
+                  and metadata["correspondence_release_enabled"]
+                      is (os.environ["CORRESPONDENCE_RELEASE"] == "true")
+              ),
+              "Simulation disabled": metadata["correspondence_simulation_enabled"] is False,
               "Build timestamp consistency": (
                   metadata["build_timestamp"]
                   == os.environ["APP_BUILD_TIMESTAMP"]
