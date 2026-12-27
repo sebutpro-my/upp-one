@@ -19,6 +19,8 @@ jobs:
     if: github.repository == 'sebutpro-my/upp-one' && github.ref == 'refs/heads/release/upp-one-v1.0-rc'
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    outputs:
+      lock_sha256: ${{ steps.capture-lock.outputs.sha256 }}
     permissions:
       contents: read
     steps:
@@ -483,11 +485,28 @@ jobs:
           channel: stable
           cache: true
       - name: Install dependencies
-        run: flutter pub get
+        shell: bash
+        run: |
+          set -euo pipefail
+          git write-tree > "$RUNNER_TEMP/rc-index-tree"
+          flutter pub get
+      - name: Capture resolved dependency lock
+        id: capture-lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git write-tree)" = "$(cat "$RUNNER_TEMP/rc-index-tree")"
+          git diff --exit-code -- . ':(exclude)pubspec.lock'
+          test -s pubspec.lock
+          mkdir -p "$RUNNER_TEMP/upp-one-rc-lock"
+          cp pubspec.lock "$RUNNER_TEMP/upp-one-rc-lock/pubspec.lock"
+          digest="$(sha256sum "$RUNNER_TEMP/upp-one-rc-lock/pubspec.lock" | cut -d ' ' -f1)"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
       - name: Analyse Flutter project
-        run: flutter analyze
+        run: flutter analyze --no-pub
       - name: Run full Flutter tests with closed Production gates
-        run: flutter test
+        run: flutter test --no-pub
       - name: Compile Production web without deployment
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -497,16 +516,26 @@ jobs:
           set -euo pipefail
           test "${SUPABASE_URL%/}" = https://cygghggbaeeasvdwpplf.supabase.co
           test -n "$SUPABASE_PUBLISHABLE_KEY"
-          flutter build web --release --base-href /upp-one/ \
+          flutter build web --no-pub --release --base-href /upp-one/ \
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
             --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
-          git diff --exit-code
+          git diff --exit-code -- . ':(exclude)pubspec.lock'
+          test "$(git write-tree)" = "$(cat "$RUNNER_TEMP/rc-index-tree")"
+          cmp pubspec.lock "$RUNNER_TEMP/upp-one-rc-lock/pubspec.lock"
           git diff --cached --check -- lib test docs/releases/v1.0-rc/README.md
+          echo "PASS: validated source and resolved dependency lock unchanged"
       - name: Preserve exact validated patch for RC-only publication
         uses: actions/upload-artifact@v4
         with:
           name: upp-one-v1-0-rc-reviewed-patch
           path: ${{ runner.temp }}/upp-one-rc.patch
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve exact validated dependency lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: upp-one-v1-0-rc-validated-lock
+          path: ${{ runner.temp }}/upp-one-rc-lock/pubspec.lock
           if-no-files-found: error
           retention-days: 7
 
@@ -572,6 +601,29 @@ jobs:
                   raise SystemExit('Unexpected bytes: ' + name)
           print('PASS: exact RC payload and path allowlist')
           PYTHON
+      - uses: actions/download-artifact@v4
+        with:
+          name: upp-one-v1-0-rc-validated-lock
+          path: ${{ runner.temp }}/upp-one-rc-lock
+      - name: Apply exact tested dependency lock
+        env:
+          EXPECTED_LOCK_SHA256: ${{ needs.validate.outputs.lock_sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_LOCK_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          lock="$RUNNER_TEMP/upp-one-rc-lock/pubspec.lock"
+          test -s "$lock"
+          printf '%s  %s\n' "$EXPECTED_LOCK_SHA256" "$lock" | sha256sum -c -
+          git diff --cached --name-only -z -- . ':(exclude)pubspec.lock' > "$RUNNER_TEMP/rc-paths-before"
+          cp "$lock" pubspec.lock
+          git add -- pubspec.lock
+          git diff --cached --name-only -z -- . ':(exclude)pubspec.lock' > "$RUNNER_TEMP/rc-paths-after"
+          cmp "$RUNNER_TEMP/rc-paths-before" "$RUNNER_TEMP/rc-paths-after"
+          git show :pubspec.lock | cmp - "$lock"
+          git diff --exit-code
+          git diff --cached --check -- pubspec.lock
+          echo "PASS: exact tested lock staged with reviewed RC source"
       - name: Commit only to the Release Candidate branch
         shell: bash
         run: |
