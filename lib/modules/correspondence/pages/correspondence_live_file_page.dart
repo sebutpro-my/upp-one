@@ -26,6 +26,11 @@ class CorrespondenceLiveFilePage extends StatefulWidget {
     this.allowsUpdate,
     this.mutation,
     this.recovery,
+    this.backLabel = 'Kembali ke Surat Menyurat',
+    this.initialSearch = '',
+    this.initialActiveOnly = false,
+    this.onFilterChanged,
+    this.onOpenFile,
   });
 
   final CorrespondenceReadScope scope;
@@ -35,6 +40,11 @@ class CorrespondenceLiveFilePage extends StatefulWidget {
   final bool Function()? allowsUpdate;
   final CorrespondenceLiveMutationController? mutation;
   final CorrespondenceTransactionRecovery? recovery;
+  final String backLabel;
+  final String initialSearch;
+  final bool initialActiveOnly;
+  final void Function(String, bool)? onFilterChanged;
+  final ValueChanged<FileReference>? onOpenFile;
 
   @override
   State<CorrespondenceLiveFilePage> createState() =>
@@ -434,6 +444,8 @@ class _CorrespondenceLiveFilePageState
   @override
   void initState() {
     super.initState();
+    _search.text = widget.initialSearch;
+    _activeOnly = widget.initialActiveOnly;
     final bound = widget.scope;
     _files = FileReferenceController(
       CorrespondenceReadScope(
@@ -483,6 +495,7 @@ class _CorrespondenceLiveFilePageState
     if (!_allowed) {
       return;
     }
+    widget.onFilterChanged?.call(_search.text, _activeOnly);
     final query = _search.text.trim();
     if (query.runes.length > 200 || query.runes.any(
         (code) => code < 32 || (code >= 127 && code <= 159))) {
@@ -511,6 +524,7 @@ class _CorrespondenceLiveFilePageState
     if (!_allowed) {
       return;
     }
+    widget.onFilterChanged?.call(_search.text, _activeOnly);
     _files.beginRequest();
     _files.clearState();
     setState(() {
@@ -549,13 +563,15 @@ class _CorrespondenceLiveFilePageState
             icon: const Icon(Icons.arrow_back),
             label: Text(_editing
                 ? 'Kembali ke senarai fail'
-                : 'Kembali ke Surat Menyurat'),
+                : widget.backLabel),
           ),
         ),
         Text('Pengurusan Fail', style: AppTypography.headingLarge(dark)),
         const SizedBox(height: 8),
         Text(_writeReleased
-            ? 'Katalog Supabase — urus nombor fail melalui transaksi selamat.'
+            ? (_canCreate || _canUpdate
+                ? 'Katalog Supabase — urus nombor fail melalui transaksi selamat.'
+                : 'Katalog Supabase — baca sahaja mengikut akses.')
             : 'MOD BACAAN SEBENAR — Katalog Supabase. '
                 'Borang tersedia untuk semakan sahaja; simpanan belum diaktifkan.'),
         const SizedBox(height: 16),
@@ -684,6 +700,17 @@ class _CorrespondenceLiveFilePageState
           Text(record.fileNumber, style: AppTypography.bodyMedium(dark)),
           Text(record.title),
           Text(record.isActive ? 'Aktif' : 'Tidak aktif'),
+          if (widget.onOpenFile != null)
+            TextButton.icon(
+              onPressed: _pending || _transactionBusy ? null : () {
+                if (_allowed && _files.canRead &&
+                    _files.items.contains(record)) {
+                  widget.onOpenFile?.call(record);
+                }
+              },
+              icon: const Icon(Icons.folder_open),
+              label: const Text('Buka kandungan fail'),
+            ),
           if (_canUpdate)
             Align(
               alignment: Alignment.centerLeft,

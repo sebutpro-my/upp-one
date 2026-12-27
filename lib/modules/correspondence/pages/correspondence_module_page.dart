@@ -74,6 +74,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   List<JsonMap> _minutes = [];
   List<JsonMap> _outgoingHistory = [];
   CorrespondenceDashboardDestination? _liveDestination;
+  String? _liveDetailId;
   bool _startCreatingFile = false;
   String? _detailId;
   bool _incomingFormOpen = false;
@@ -90,6 +91,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   }
 
   void _clearSubpage() {
+    widget.transactionRecovery?.clearSubpageNavigation();
     try {
       removeRecoveryValue(subpageStorageKey);
     } catch (_) {
@@ -103,13 +105,19 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return;
     }
     try {
-      writeRecoveryValue(subpageStorageKey, jsonEncode({
+      final raw = jsonEncode({
         'user': widget.identity.userId,
         'session': widget.identity.sessionId,
         'detail_id': _detailId,
+        'live_destination': _liveDestination == CorrespondenceDashboardDestination.files
+            ? null : _liveDestination?.name,
+        'live_detail_id': _liveDestination == CorrespondenceDashboardDestination.files
+            ? null : _liveDetailId,
         'destination': _incomingFormOpen ? 'incomingForm' :
             _outgoingFormOpen ? 'outgoingForm' : _destination.name,
-      }));
+      });
+      widget.transactionRecovery?.saveSubpageNavigation(widget.identity, raw);
+      writeRecoveryValue(subpageStorageKey, raw);
     } catch (_) {
       // Browser storage is optional.
     }
@@ -121,7 +129,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return;
     }
     try {
-      final raw = readRecoveryValue(subpageStorageKey);
+      final raw = widget.transactionRecovery?.subpageNavigation(widget.identity) ??
+          readRecoveryValue(subpageStorageKey);
       if (raw == null) {
         _restoreFileEditorDestination();
         return;
@@ -130,6 +139,28 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       if (data is! Map<String, dynamic> ||
           data['user'] != widget.identity.userId ||
           data['session'] != widget.identity.sessionId) {
+        _clearSubpage();
+        return;
+      }
+      final liveName = data['live_destination'];
+      if (liveName != null) {
+        for (final destination in _liveDestinations) {
+          if (destination != CorrespondenceDashboardDestination.files &&
+              destination.name == liveName &&
+              destination.allows(widget.permissions)) {
+            final recordId = data['live_detail_id'];
+            if (recordId != null) {
+              if (recordId is! String) {
+                _clearSubpage();
+                return;
+              }
+              RpcJson.uuid(recordId);
+              _liveDetailId = recordId;
+            }
+            _liveDestination = destination;
+            return;
+          }
+        }
         _clearSubpage();
         return;
       }
@@ -211,6 +242,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   }
 
   void _restoreLiveFilePage() {
+    if (_liveDestination != null) {
+      return;
+    }
     if (_runtime?.isAvailable == true && widget.allowsAccess() &&
         CorrespondenceDashboardDestination.files.allows(widget.permissions) &&
         widget.transactionRecovery?.filePageOpen(widget.identity) == true) {
@@ -230,6 +264,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       widget.allowsIncomingRegistration?.call() == true;
 
   void _restoreLiveIncomingPage() {
+    if (_liveDestination != null) {
+      return;
+    }
     if (_canLiveIncoming &&
         widget.transactionRecovery?.incomingPageOpen(widget.identity) == true) {
       _destination = CorrespondenceDashboardDestination.dashboard;
@@ -251,6 +288,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     if (!recovery.incomingPageOpen(widget.identity)) {
       return;
     }
+    recovery.clearWorkflowDraft();
+    _clearSubpage();
     _clearPdfPreview();
     setState(() {
       _destination = CorrespondenceDashboardDestination.dashboard;
@@ -271,6 +310,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       widget.allowsOutgoingRegistration?.call() == true;
 
   void _restoreLiveOutgoingPage() {
+    if (_liveDestination != null || _liveIncomingOpen) {
+      return;
+    }
     if (_canLiveOutgoing &&
         widget.transactionRecovery?.outgoingPageOpen(widget.identity) == true) {
       _destination = CorrespondenceDashboardDestination.dashboard;
@@ -292,6 +334,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     if (!recovery.outgoingPageOpen(widget.identity)) {
       return;
     }
+    recovery.clearWorkflowDraft();
+    _clearSubpage();
     _clearPdfPreview();
     setState(() {
       _destination = CorrespondenceDashboardDestination.dashboard;
@@ -398,12 +442,15 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         oldWidget.transactionRecovery?.clearFilePage();
         oldWidget.transactionRecovery?.clearIncomingPage();
         oldWidget.transactionRecovery?.clearOutgoingPage();
+        oldWidget.transactionRecovery?.clearWorkflowDraft();
+        oldWidget.transactionRecovery?.clearSubpageNavigation();
         _clearPdfPreview();
         SimulatedCorrespondenceRegistration.clearRecovery();
         FileManagementRecovery.clearAll();
         _clearSubpage();
       }
       _liveDestination = null;
+      _liveDetailId = null;
       _liveIncomingOpen = false;
       _liveOutgoingOpen = false;
       _detailId = null;
@@ -484,6 +531,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     }
     _clearPdfPreview();
     final recovery = widget.transactionRecovery;
+    recovery?.clearWorkflowDraft();
     recovery?.clearIncomingPage();
     recovery?.clearOutgoingPage();
     if (destination == CorrespondenceDashboardDestination.files) {
@@ -491,7 +539,11 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     } else {
       recovery?.clearFilePage();
     }
-    setState(() => _liveDestination = destination);
+    setState(() {
+      _liveDestination = destination;
+      _liveDetailId = null;
+    });
+    _saveSubpage();
   }
 
   // Synthetic persona A is the sample "my actions" identity, never an auth user.
@@ -905,7 +957,11 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           onBack: () {
             if (mounted) {
               widget.transactionRecovery?.clearFilePage();
-              setState(() => _liveDestination = null);
+              setState(() {
+                _liveDestination = null;
+                _liveDetailId = null;
+              });
+              _saveSubpage();
             }
           },
         );
@@ -913,6 +969,19 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       return CorrespondenceLiveListPage(
         key: ValueKey((runtime.scope, liveDestination)),
         destination: liveDestination,
+        initialDetailId: _liveDetailId,
+        onDetailChanged: (id) {
+          if (mounted && identical(_runtime, runtime) &&
+              runtime.isAvailable && widget.allowsAccess() &&
+              _liveDestination == liveDestination &&
+              liveDestination.allows(widget.permissions)) {
+            if (_liveDetailId != id) {
+              widget.transactionRecovery?.clearWorkflowDraft();
+            }
+            _liveDetailId = id;
+            _saveSubpage();
+          }
+        },
         scope: runtime.scope,
         liveMutation: runtime.liveMutation,
         allowsAccess: () => mounted &&
@@ -932,7 +1001,12 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
             widget.allowsLiveWorkflowAction?.call(operation) == true,
         onBack: () {
           if (mounted) {
-            setState(() => _liveDestination = null);
+            widget.transactionRecovery?.clearWorkflowDraft();
+            setState(() {
+              _liveDestination = null;
+              _liveDetailId = null;
+            });
+            _saveSubpage();
           }
         },
       );

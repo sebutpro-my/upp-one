@@ -41,11 +41,13 @@ import 'system_admin_dashboard_page.dart';
 import '../core/models/app_navigation_item.dart';
 import '../core/services/supabase_access_profile_service.dart';
 import '../modules/correspondence/pages/correspondence_module_page.dart';
+import '../modules/documents/pages/documents_module_page.dart';
 import '../modules/correspondence/repositories/correspondence_form_recovery.dart';
 import '../modules/correspondence/repositories/form_recovery_storage.dart';
 import '../modules/correspondence/repositories/correspondence_simulated_registration.dart';
 import '../modules/correspondence/controllers/correspondence_pdf_preview_controller.dart';
 import '../modules/correspondence/controllers/correspondence_transaction_recovery.dart';
+import '../modules/correspondence/controllers/correspondence_file_transaction_controller.dart';
 
 class ManagedSessionPage extends StatefulWidget {
   final bool isNewSession;
@@ -89,6 +91,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   bool _profileOpen = false;
   bool _settingsOpen = false;
   bool _correspondenceOpen = false;
+  bool _documentsOpen = false;
+  final _documentNavigation = DocumentModuleNavigation();
   final _registrationDraft = RegistrationDraft();
   static const _navigationKey = 'upp_one.navigation.v1';
   bool _navigationRestored = false;
@@ -180,9 +184,34 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     };
   }
 
+  static const _fileTransactionNames = <String>{
+    'create_file_reference', 'update_file_reference',
+  };
+
+  bool get _allowsDocumentFileContext {
+    try {
+      final runtime = _accessProfileRuntime;
+      if (!_documentsOpen || !correspondenceFileWritesEnabled ||
+          runtime == null || !runtime.isHealthy ||
+          !runtime.allowsProtectedContent || !runtime.controller.result.isReady) {
+        return false;
+      }
+      final policy = runtime.controller.policy;
+      return policy.allows(module: AccessModule.dashboard, action: AccessAction.view) &&
+          policy.allows(module: AccessModule.correspondence, action: AccessAction.view) &&
+          policy.allows(module: AccessModule.documents, action: AccessAction.view);
+    } catch (_) {
+      return false;
+    }
+  }
+
   bool _allowsTransactionOperation(AccessSessionIdentity identity, String name) {
     try {
-      return _isSameTransactionSession(identity) && _correspondenceOpen &&
+      return _isSameTransactionSession(identity) &&
+          (_correspondenceOpen ||
+           (_allowsDocumentFileContext && _documentNavigation.filesOpen &&
+            _documentNavigation.fileContentId == null &&
+            _fileTransactionNames.contains(name))) &&
           _canConfirmLogout &&
           _accessProfileRuntime?.allowsProtectedContent == true &&
           _resolvedTransactionOperations().contains(name);
@@ -226,12 +255,13 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   ) {
     _synchronizeTransactionRecovery();
     if (!_isSameTransactionSession(identity) || !_canConfirmLogout ||
-        !_correspondenceOpen ||
+        (!_correspondenceOpen && !_allowsDocumentFileContext) ||
         _accessProfileRuntime?.allowsProtectedContent != true) {
       return null;
     }
     final operations = _resolvedTransactionOperations();
-    if (operations.isEmpty) {
+    if (operations.isEmpty ||
+        (_documentsOpen && !operations.any(_fileTransactionNames.contains))) {
       return null;
     }
     final existing = _transactionRecovery;
@@ -320,6 +350,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   }
 
   void _clearNavigation() {
+    _documentNavigation.clear();
+    _documentsOpen = false;
     _transactionRecovery?.clearFilePage();
     _transactionRecovery?.clearIncomingPage();
     _transactionRecovery?.clearOutgoingPage();
@@ -334,6 +366,11 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   }
 
   void _setDestination(AppDestination destination) {
+    if (destination != AppDestination.documents) {
+      if (_documentsOpen) _transactionRecovery?.clearFilePage();
+      _documentNavigation.clear();
+    }
+    _documentsOpen = destination == AppDestination.documents;
     if (destination != AppDestination.correspondence) {
       _transactionRecovery?.clearFilePage();
       _transactionRecovery?.clearIncomingPage();
@@ -901,6 +938,11 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
             controller.policy.allows(module: AccessModule.accounts, action: AccessAction.update),
             controller.policy.allows(module: AccessModule.accounts, action: AccessAction.create),
             AppNavigationItem.visibleItems((code) {
+              if (code == 'documents.view' && !controller.policy.allows(
+                module: AccessModule.correspondence, action: AccessAction.view,
+              )) {
+                return false;
+              }
               final permission = UserPermission.fromCode(code);
               return result.isReady && permission != null && controller.policy.allows(
                 module: permission.module, action: permission.action);
@@ -985,7 +1027,17 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     _correspondenceOpen = false;
                   }
                 }
-                final selected = _correspondenceOpen ? AppDestination.correspondence :
+                final canOpenDocuments = items.any((item) =>
+                    item.destination == AppDestination.documents && item.available);
+                if (!canOpenDocuments &&
+                    _accessProfileRuntime?.controller.result.isReady == true) {
+                  _documentNavigation.clear();
+                  if (_documentsOpen) {
+                    _clearNavigation();
+                  }
+                }
+                final selected = _documentsOpen ? AppDestination.documents :
+                    _correspondenceOpen ? AppDestination.correspondence :
                     _settingsOpen ? AppDestination.settings :
                     _profileOpen ? AppDestination.profile :
                     _staffOpen && canView ? AppDestination.staff : AppDestination.dashboard;
@@ -1003,7 +1055,12 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     return item.destination == destination && item.available && permission != null &&
                         policy.allows(module: permission.module, action: permission.action);
                   });
-                  if (!allowed || selected == destination) return;
+                  if (!allowed || selected == destination ||
+                      (destination == AppDestination.documents &&
+                       !policy.allows(module: AccessModule.correspondence,
+                           action: AccessAction.view))) {
+                    return;
+                  }
                   setState(() {
                     if (_staffOpen) _registrationDraft.clear();
                     if (selected == AppDestination.correspondence) {
@@ -1038,6 +1095,19 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                         SupabaseService.isInitialized && !SupabaseService.recoverySession.blocksNormalAccess &&
                         allowsSettingsAction('correspondence.view');
                   } catch (_) { return false; }
+                }
+                bool allowsDocuments() {
+                  try {
+                    return _documentsOpen && !_accessTerminationStarted &&
+                        _coordinator?.allowsProtectedContent == true &&
+                        _lifecycle?.isReady == true &&
+                        SupabaseService.isInitialized &&
+                        !SupabaseService.recoverySession.blocksNormalAccess &&
+                        allowsSettingsAction('documents.view') &&
+                        allowsSettingsAction('correspondence.view');
+                  } catch (_) {
+                    return false;
+                  }
                 }
                 final Widget content;
                 if (selected == AppDestination.settings) {
@@ -1153,6 +1223,30 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                       },
                       permissions: Set<String>.unmodifiable(permissions),
                     );
+                } else if (selected == AppDestination.documents) {
+                  final identity = SupabaseAccessProfileService.currentIdentity();
+                  final permissions = operationalPermissions.where((code) =>
+                      code.startsWith('correspondence.') ||
+                      code.startsWith('documents.')).toList()..sort();
+                  content = identity == null || !identity.isValid ||
+                      identity.sessionId != _boundSessionId || !allowsDocuments()
+                      ? const SizedBox.shrink()
+                      : DocumentsModulePage(
+                          key: ValueKey('documents-${identity.userId}-${identity.sessionId}-${permissions.join(",")}'),
+                          identity: identity,
+                          navigation: _documentNavigation,
+                          transactionRecovery: _transactionRecoveryFor(identity),
+                          allowsCreateFile: () => allowsDocuments() &&
+                              _allowsDocumentFileContext &&
+                              _resolvedTransactionOperations().contains('create_file_reference'),
+                          allowsUpdateFile: () => allowsDocuments() &&
+                              _allowsDocumentFileContext &&
+                              _resolvedTransactionOperations().contains('update_file_reference'),
+                          allowsAccess: () => allowsDocuments() &&
+                              identity.matches(SupabaseAccessProfileService.currentIdentity()),
+                          allowsDownload: () => allowsDocuments() &&
+                              allowsSettingsAction('documents.export'),
+                        );
                 } else if (selected == AppDestination.profile) {
                   content = MyProfilePage(
                     key: ValueKey('my-profile-$_boundSessionId'),
