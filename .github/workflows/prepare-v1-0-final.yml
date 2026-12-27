@@ -1,0 +1,289 @@
+name: Prepare UPP ONE V1.0 Final Release
+
+on:
+  push:
+    branches:
+      - release/upp-one-v1.0-final
+    paths:
+      - '.github/workflows/prepare-v1-0-final.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: upp-one-final-preparation
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'sebutpro-my/upp-one' && github.ref == 'refs/heads/release/upp-one-v1.0-final'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify pinned Production baseline and final branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = sebutpro-my/upp-one
+          test "$GITHUB_REF" = refs/heads/release/upp-one-v1.0-final
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = 7479efb5d493923e825c617f5997445b62dd9604
+          git merge-base --is-ancestor 7479efb5d493923e825c617f5997445b62dd9604 HEAD
+          test "$(git diff --name-only 7479efb5d493923e825c617f5997445b62dd9604 HEAD)" = .github/workflows/prepare-v1-0-final.yml
+      - name: Decode reviewed release patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d <<'FINAL_B64' | gzip -d > "$RUNNER_TEMP/upp-one-final.patch"
+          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
+          AA==
+          FINAL_B64
+      - name: Verify and apply reviewed final source
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' 'f351943c28ce0209562c5597b98ae67a05d67d594ddb7e41accc16b08bff2b6a' "$RUNNER_TEMP/upp-one-final.patch" | sha256sum -c -
+          git apply --check --index "$RUNNER_TEMP/upp-one-final.patch"
+          git apply --index "$RUNNER_TEMP/upp-one-final.patch"
+          git diff --cached --check
+          python3 - <<'PYTHON'
+          import hashlib, subprocess
+          from pathlib import Path
+          expected = {
+              "docs/releases/v1.0-final/README.md": "39deb902749f08af02383519da980ffd87079de45c0c3bfe75f13e89759afe8e",
+              "lib/core/config/correspondence_release_config.dart": "164352005a64d5ee13d42bd130658317841a239cc62e36bba68a7410cc8697d0",
+              "lib/modules/correspondence/controllers/correspondence_file_transaction_controller.dart": "7a43ca8291e0043dce02fd038e0005fc67b223d2a7fe209255e9aac2b6121d27",
+              "lib/modules/correspondence/controllers/correspondence_incoming_transaction_controller.dart": "dce92f164534ce85f6ccde5835a8eda45bd76f46e9da7d59bcd90173a985f650",
+              "lib/modules/correspondence/controllers/correspondence_transaction_recovery.dart": "b63641e765dbdafd753790fd31d5a6f8caf6cf46614a226990fdb3d47dc2f63d",
+              "lib/modules/correspondence/pages/correspondence_live_detail_page.dart": "9ec26738b58335dfe7dfaf513977f6c6f0cfc8f1f2de55537afee4a71b1f3f20",
+              "lib/modules/correspondence/pages/correspondence_module_page.dart": "c3a59155ce8482eabc1ae686a860515f61e2e19fb1acd2cd497c6ec520af1dc2",
+              "test/correspondence_release_profile_test.dart": "6d72e815003579c3e3319ac83f7a31ce8c423c96169a7ec8c678be4a315a4a7a",
+          }
+          actual = subprocess.check_output(['git','diff','--cached','--name-only','-z']).decode().split('\0')[:-1]
+          if sorted(actual) != sorted(expected):
+              raise SystemExit('Unexpected changed paths')
+          for name, sha in expected.items():
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest() != sha:
+                  raise SystemExit('Unexpected content: ' + name)
+          print('PASS: exact final release source and path allowlist')
+          PYTHON
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve exact committed dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter --version
+          git write-tree > "$RUNNER_TEMP/final-index-tree"
+          flutter pub get --enforce-lockfile
+          git diff --exit-code
+      - name: Analyze and run closed-default regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter analyze --no-pub
+          flutter test --no-pub
+      - name: Validate explicit operational and simulation profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter test --no-pub --dart-define=UPP_ONE_CORRESPONDENCE_RELEASE=true \
+            --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=true test/correspondence_release_profile_test.dart
+          flutter test --no-pub --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=true \
+            test/correspondence_release_profile_test.dart
+      - name: Compile operational build without deployment
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${SUPABASE_URL%/}" = https://cygghggbaeeasvdwpplf.supabase.co
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          flutter build web --no-pub --release --base-href /upp-one/ \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=UPP_ONE_CORRESPONDENCE_RELEASE=true \
+            --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=false
+          test "$(git write-tree)" = "$(cat "$RUNNER_TEMP/final-index-tree")"
+          git diff --exit-code
+          git diff --cached --check
+      - name: Preserve exact validated patch
+        uses: actions/upload-artifact@v4
+        with:
+          name: upp-one-v1-0-final-reviewed-patch
+          path: ${{ runner.temp }}/upp-one-final.patch
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-final:
+    needs: validate
+    if: github.repository == 'sebutpro-my/upp-one' && github.ref == 'refs/heads/release/upp-one-v1.0-final'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify pinned Production baseline and final branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = sebutpro-my/upp-one
+          test "$GITHUB_REF" = refs/heads/release/upp-one-v1.0-final
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = 7479efb5d493923e825c617f5997445b62dd9604
+          git merge-base --is-ancestor 7479efb5d493923e825c617f5997445b62dd9604 HEAD
+          test "$(git diff --name-only 7479efb5d493923e825c617f5997445b62dd9604 HEAD)" = .github/workflows/prepare-v1-0-final.yml
+      - uses: actions/download-artifact@v4
+        with:
+          name: upp-one-v1-0-final-reviewed-patch
+          path: ${{ runner.temp }}
+      - name: Verify and apply exact validated patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' 'f351943c28ce0209562c5597b98ae67a05d67d594ddb7e41accc16b08bff2b6a' "$RUNNER_TEMP/upp-one-final.patch" | sha256sum -c -
+          git apply --check --index "$RUNNER_TEMP/upp-one-final.patch"
+          git apply --index "$RUNNER_TEMP/upp-one-final.patch"
+          git diff --cached --check
+          python3 - <<'PYTHON'
+          import hashlib, subprocess
+          from pathlib import Path
+          expected = {
+              "docs/releases/v1.0-final/README.md": "39deb902749f08af02383519da980ffd87079de45c0c3bfe75f13e89759afe8e",
+              "lib/core/config/correspondence_release_config.dart": "164352005a64d5ee13d42bd130658317841a239cc62e36bba68a7410cc8697d0",
+              "lib/modules/correspondence/controllers/correspondence_file_transaction_controller.dart": "7a43ca8291e0043dce02fd038e0005fc67b223d2a7fe209255e9aac2b6121d27",
+              "lib/modules/correspondence/controllers/correspondence_incoming_transaction_controller.dart": "dce92f164534ce85f6ccde5835a8eda45bd76f46e9da7d59bcd90173a985f650",
+              "lib/modules/correspondence/controllers/correspondence_transaction_recovery.dart": "b63641e765dbdafd753790fd31d5a6f8caf6cf46614a226990fdb3d47dc2f63d",
+              "lib/modules/correspondence/pages/correspondence_live_detail_page.dart": "9ec26738b58335dfe7dfaf513977f6c6f0cfc8f1f2de55537afee4a71b1f3f20",
+              "lib/modules/correspondence/pages/correspondence_module_page.dart": "c3a59155ce8482eabc1ae686a860515f61e2e19fb1acd2cd497c6ec520af1dc2",
+              "test/correspondence_release_profile_test.dart": "6d72e815003579c3e3319ac83f7a31ce8c423c96169a7ec8c678be4a315a4a7a",
+          }
+          actual = subprocess.check_output(['git','diff','--cached','--name-only','-z']).decode().split('\0')[:-1]
+          if sorted(actual) != sorted(expected):
+              raise SystemExit('Unexpected changed paths')
+          for name, sha in expected.items():
+              if hashlib.sha256(Path(name).read_bytes()).hexdigest() != sha:
+                  raise SystemExit('Unexpected content: ' + name)
+          print('PASS: exact final release source and path allowlist')
+          PYTHON
+      - name: Commit only to final release branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=refs/heads/release/upp-one-v1.0-final
+          test "$GITHUB_REF" = "$target"
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = 7479efb5d493923e825c617f5997445b62dd9604
+          git diff --exit-code
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "feat: isolate simulation and prepare operational release profile"
+          git push origin "HEAD:$target"
+          echo "PASS: final branch updated. No merge, deployment or backend changes."
