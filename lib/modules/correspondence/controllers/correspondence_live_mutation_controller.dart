@@ -244,6 +244,22 @@ class CorrespondenceLiveMutationController
     return acknowledged;
   }
 
+  /// UI draft recovery is separate from transaction dispatch.
+  LiveWorkflowEditorDraft? readWorkflowDraft(String recordId, int version) =>
+      canRead ? _recovery.workflowDraft(scope.identity, recordId, version) : null;
+
+  void saveWorkflowDraft(LiveWorkflowEditorDraft draft) {
+    if (canRead) {
+      _recovery.saveWorkflowDraft(scope.identity, draft);
+    }
+  }
+
+  void clearWorkflowDraft() {
+    if (canRead) {
+      _recovery.clearWorkflowDraft();
+    }
+  }
+
   /// Workflow writes have a separate release gate, independent of creation.
   Future<bool> submitWorkflow(CorrespondenceRequest request) async {
     if (!correspondenceWorkflowWritesEnabled ||

@@ -77,6 +77,16 @@ const correspondenceWorkflowRpcNames = <String>{
     'dispatch_correspondence',
 };
 
+/// An unsent, session-owned editor draft. No confirmation or RPC is stored.
+typedef LiveWorkflowEditorDraft = ({
+  String recordId,
+  int recordVersion,
+  String action,
+  Map<String, String> fields,
+  Set<String> pics,
+  String? assignmentId,
+});
+
 class CorrespondenceTransactionRecovery {
   CorrespondenceTransactionRecovery({
     required this._identity,
@@ -96,6 +106,97 @@ class CorrespondenceTransactionRecovery {
   LiveFileEditorDraft? _fileDraft;
   bool _incomingPageOpen = false;
   LiveIncomingEditorDraft? _incomingDraft;
+  LiveWorkflowEditorDraft? _workflowDraft;
+  // Navigation descriptor only (IDs and destination); no document contents.
+  String? _subpageNavigation;
+
+  String? subpageNavigation(AccessSessionIdentity identity) =>
+      _matches(identity) ? _subpageNavigation : null;
+
+  void saveSubpageNavigation(AccessSessionIdentity identity, String value) {
+    if (_matches(identity) && value.length <= 2048) {
+      _subpageNavigation = value;
+    }
+  }
+
+  void clearSubpageNavigation() {
+    _subpageNavigation = null;
+  }
+
+  static const _editorRpc = <String, String>{
+    'updateIncoming': 'update_correspondence',
+    'updateOutgoing': 'update_correspondence',
+    'submitIncoming': 'submit_correspondence',
+    'submitOutgoing': 'submit_correspondence',
+    'assign': 'assign_correspondence',
+    'revoke': 'revoke_correspondence_assignment',
+    'start': 'update_correspondence_assignment',
+    'finish': 'update_correspondence_assignment',
+    'close': 'complete_correspondence',
+    'return': 'review_correspondence',
+    'approve': 'review_correspondence',
+    'sign': 'sign_correspondence',
+    'registerSigned': 'register_signed_correspondence',
+    'dispatch': 'dispatch_correspondence',
+  };
+
+  static const _editorFields = <String>{
+    'subject', 'sender', 'recipient', 'reference_number', 'letter_date',
+    'category', 'priority', 'notes', 'file_query', 'file_reference_id',
+    'file_display', 'registration_number', 'method', 'destination',
+    'tracking_reference', 'dispatched_at', 'due_date', 'instruction',
+  };
+
+  bool _allowsWorkflowDraft(AccessSessionIdentity identity, String action) {
+    final rpc = _editorRpc[action];
+    return _matches(identity) && correspondenceWorkflowWritesEnabled &&
+        _phase == CorrespondenceTransactionPhase.idle &&
+        rpc != null && _allowed(rpc);
+  }
+
+  LiveWorkflowEditorDraft? workflowDraft(
+    AccessSessionIdentity identity, String recordId, int recordVersion,
+  ) {
+    final draft = _workflowDraft;
+    if (draft == null || !_matches(identity) ||
+        draft.recordId != recordId) {
+      return null;
+    }
+    if (draft.recordVersion != recordVersion) {
+      clearWorkflowDraft();
+      return null;
+    }
+    return _allowsWorkflowDraft(identity, draft.action) ? draft : null;
+  }
+
+  void saveWorkflowDraft(
+    AccessSessionIdentity identity, LiveWorkflowEditorDraft draft,
+  ) {
+    if (!_allowsWorkflowDraft(identity, draft.action) ||
+        draft.recordId.length != 36 || draft.recordVersion < 1 ||
+        draft.fields.length > _editorFields.length ||
+        draft.fields.entries.any((entry) =>
+            !_editorFields.contains(entry.key) ||
+            entry.value.length > 40000) ||
+        draft.fields.values.fold<int>(0, (sum, v) => sum + v.length) > 100000 ||
+        draft.pics.length > 16 ||
+        draft.pics.any((id) => id.length != 36) ||
+        (draft.assignmentId != null && draft.assignmentId!.length != 36)) {
+      return;
+    }
+    _workflowDraft = (
+      recordId: draft.recordId,
+      recordVersion: draft.recordVersion,
+      action: draft.action,
+      fields: Map<String, String>.unmodifiable(draft.fields),
+      pics: Set<String>.unmodifiable(draft.pics),
+      assignmentId: draft.assignmentId,
+    );
+  }
+
+  void clearWorkflowDraft() {
+    _workflowDraft = null;
+  }
 
   bool _allowsIncomingPage(AccessSessionIdentity identity) =>
       _matches(identity) && _allowed('register_incoming_correspondence');
@@ -308,6 +409,9 @@ class CorrespondenceTransactionRecovery {
     } else if (request.rpcName == 'create_outgoing_correspondence') {
       clearOutgoingDraft();
     }
+    // Once a transaction is claimed, never restore its editor as an
+    // unsent operation. Reconciliation uses the existing transaction slot.
+    clearWorkflowDraft();
     _request = request;
     _result = null;
     _phase = CorrespondenceTransactionPhase.dispatched;
@@ -433,6 +537,7 @@ class CorrespondenceTransactionRecovery {
 
   /// Security cleanup, not an acknowledgement of a server-side outcome.
   void clear() {
+    clearWorkflowDraft();
     ++_generation;
     _request = null;
     _result = null;
@@ -446,6 +551,7 @@ class CorrespondenceTransactionRecovery {
     clearFilePage();
     clearIncomingPage();
     clearOutgoingPage();
+    clearSubpageNavigation();
     clear();
     _disposed = true;
   }

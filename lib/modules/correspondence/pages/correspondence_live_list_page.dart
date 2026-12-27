@@ -18,6 +18,8 @@ class CorrespondenceLiveListPage extends StatefulWidget {
   final CorrespondenceDashboardDestination destination;
   final bool Function() allowsAccess;
   final VoidCallback onBack;
+  final String? initialDetailId;
+  final ValueChanged<String?>? onDetailChanged;
   final CorrespondenceReadScope scope;
   final bool Function(String)? allowsLiveWorkflowAction;
   final bool Function(String)? allowsDocumentAction;
@@ -28,6 +30,8 @@ class CorrespondenceLiveListPage extends StatefulWidget {
     required this.destination,
     required this.allowsAccess,
     required this.onBack,
+    this.initialDetailId,
+    this.onDetailChanged,
     required this.scope,
     this.allowsLiveWorkflowAction,
     this.allowsDocumentAction,
@@ -51,6 +55,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
   @override
   void initState() {
     super.initState();
+    _detailId = widget.initialDetailId;
     final boundScope = widget.scope;
     final boundDestination = widget.destination;
     _list = CorrespondenceListController(
@@ -67,7 +72,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
       SupabaseCorrespondenceRepository(),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_apply());
+      if (mounted && _detailId == null) unawaited(_apply());
     });
   }
 
@@ -182,6 +187,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
     }
     _searchDebounce?.cancel();
     setState(() => _detailId = record.id);
+    widget.onDetailChanged?.call(record.id);
   }
 
   void _closeDetail() {
@@ -189,6 +195,7 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
       return;
     }
     setState(() => _detailId = null);
+    widget.onDetailChanged?.call(null);
     if (widget.allowsAccess() && _list.canRead) {
       unawaited(_apply());
     }

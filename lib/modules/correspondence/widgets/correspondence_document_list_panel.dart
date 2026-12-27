@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:upp_one/modules/correspondence/controllers/correspondence_document_access_controller.dart';
@@ -43,55 +45,31 @@ class _CorrespondenceDocumentListPanelState
   static const CorrespondencePdfLauncher
       _launcher = CorrespondencePdfLauncher();
 
-  CorrespondencePdfLaunchTicket? _pendingTicket;
-
-  String? _pendingCorrespondenceId;
-
+  CorrespondenceDocumentAccessGrant? _pendingGrant;
+  Timer? _grantTimer;
+  Object? _requestToken;
   String? _localErrorMessage;
-
   bool _launchInProgress = false;
-
-  // ===================================================
-  // 01. CONTROLLER LIFECYCLE
-  // ===================================================
 
   @override
   void initState() {
     super.initState();
-
-    widget.controller.addListener(
-      _handleControllerChanged,
-    );
+    widget.controller.addListener(_handleControllerChanged);
   }
 
   @override
   void didUpdateWidget(
-    covariant CorrespondenceDocumentListPanel
-        oldWidget,
+    covariant CorrespondenceDocumentListPanel oldWidget,
   ) {
     super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.controller !=
-        widget.controller) {
-      oldWidget.controller.removeListener(
-        _handleControllerChanged,
-      );
-
-      _cancelPendingTicket();
-
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_handleControllerChanged);
+      _clearPendingAccess();
       _localErrorMessage = null;
-
-      _launchInProgress = false;
-
-      widget.controller.addListener(
-        _handleControllerChanged,
-      );
+      widget.controller.addListener(_handleControllerChanged);
     }
-
-    if (!widget.allowsDocumentAccess ||
-        !widget.isContextActive()) {
-      _cancelPendingTicket();
-
+    if (!widget.allowsDocumentAccess || !widget.isContextActive()) {
+      _clearPendingAccess();
       _localErrorMessage = null;
     }
   }
@@ -100,123 +78,112 @@ class _CorrespondenceDocumentListPanelState
     if (!mounted) {
       return;
     }
-
-    if (!widget.isContextActive() ||
-        !widget.allowsDocumentAccess ||
-        widget.controller.state ==
-            CorrespondenceDocumentListState
-                .unavailable ||
-        (_pendingCorrespondenceId != null &&
-            _pendingCorrespondenceId !=
-                widget.controller.correspondenceId)) {
-      _cancelPendingTicket();
-
+    final grant = _pendingGrant;
+    if (!widget.isContextActive() || !widget.allowsDocumentAccess ||
+        widget.controller.state != CorrespondenceDocumentListState.ready ||
+        (grant != null &&
+            (grant.correspondenceId != widget.controller.correspondenceId ||
+             (!widget.controller.isActionBusy &&
+              !widget.controller.canRequestAccess(
+                documentId: grant.documentId, action: grant.action,
+              ))))) {
+      _clearPendingAccess();
       _localErrorMessage = null;
     }
-
     setState(() {});
   }
 
-  void _cancelPendingTicket() {
-    _pendingTicket?.cancel();
-
-    _pendingTicket = null;
-
-    _pendingCorrespondenceId = null;
+  void _clearPendingAccess() {
+    _grantTimer?.cancel();
+    _grantTimer = null;
+    _pendingGrant = null;
+    _requestToken = null;
+    _launchInProgress = false;
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(
-      _handleControllerChanged,
-    );
-
-    _cancelPendingTicket();
-
-    // The parent owns the controller.
-    // Do not dispose it from this widget.
-
+    widget.controller.removeListener(_handleControllerChanged);
+    _clearPendingAccess();
     super.dispose();
   }
 
-  // ===================================================
-  // 02. REFRESH DOCUMENT METADATA
-  // ===================================================
-
   Future<void> _refreshDocuments() async {
-    if (!mounted ||
-        !widget.isContextActive() ||
-        _launchInProgress ||
+    if (!mounted || !widget.isContextActive() || _launchInProgress ||
         !widget.controller.canRefresh) {
       return;
     }
-
     setState(() {
+      _clearPendingAccess();
       _localErrorMessage = null;
     });
-
     widget.controller.dismissActionError();
-
     await widget.controller.refresh();
   }
 
-  // ===================================================
-  // 03. REQUEST SECURE PDF ACCESS
-  // ===================================================
+  bool _hasPreparedGrant(
+    CorrespondenceDocument document,
+    CorrespondenceDocumentAccessAction action,
+  ) {
+    final grant = _pendingGrant;
+    return grant != null &&
+        grant.correspondenceId == document.correspondenceId &&
+        grant.documentId == document.id && grant.action == action &&
+        !grant.isExpired;
+  }
 
   Future<void> _requestDocumentAccess(
     CorrespondenceDocument document,
     CorrespondenceDocumentAccessAction action,
   ) async {
-    if (!mounted ||
-        !widget.isContextActive() ||
-        !widget.allowsDocumentAccess ||
-        _launchInProgress ||
+    if (!mounted || !widget.isContextActive() ||
+        !widget.allowsDocumentAccess || _launchInProgress ||
         !_launcher.isSupported) {
       return;
     }
 
     final controller = widget.controller;
-
-    final parentId =
-        controller.correspondenceId;
-
-    if (parentId == null ||
-        document.correspondenceId != parentId ||
-        !controller.canRequestAccess(
-          documentId: document.id,
-          action: action,
-        )) {
+    final parentId = controller.correspondenceId;
+    if (parentId == null || document.correspondenceId != parentId ||
+        !controller.canRequestAccess(documentId: document.id, action: action)) {
       return;
     }
 
-    // Open the temporary browser tab before
-    // the first asynchronous operation.
-
-    final ticket = _launcher.prepare(
-      correspondenceId: parentId,
-      documentId: document.id,
-      action: action,
-    );
-
-    if (ticket == null) {
+    // The second, explicit tap opens the PDF synchronously.
+    // No network operation occurs between the gesture and browser navigation.
+    if (_hasPreparedGrant(document, action)) {
+      final grant = _pendingGrant!;
       setState(() {
-        _localErrorMessage =
-            'Pelayar tidak dapat membuka tab PDF. '
-            'Semak tetapan sekatan popup '
-            'dan cuba semula.';
+        _clearPendingAccess();
+        _localErrorMessage = null;
       });
-
+      final ticket = _launcher.prepare(
+        correspondenceId: parentId, documentId: document.id, action: action,
+      );
+      final opened = ticket?.open(
+        grant: grant,
+        isContextActive: () => mounted &&
+            widget.controller == controller &&
+            widget.allowsDocumentAccess && widget.isContextActive() &&
+            controller.correspondenceId == parentId &&
+            controller.canRequestAccess(documentId: document.id, action: action),
+      ) ?? false;
+      ticket?.cancel();
+      if (!opened && mounted && widget.isContextActive()) {
+        setState(() {
+          _localErrorMessage = 'PDF tidak dapat dibuka. Sila cuba semula.';
+        });
+      }
       return;
     }
 
-    _pendingTicket = ticket;
-
-    _pendingCorrespondenceId = parentId;
-
+    // First tap: authorize without opening a tab. The short-lived grant
+    // stays in memory only and is cleared on context change or disposal.
+    final token = Object();
     setState(() {
+      _clearPendingAccess();
+      _requestToken = token;
       _launchInProgress = true;
-
       _localErrorMessage = null;
     });
 
@@ -225,62 +192,39 @@ class _CorrespondenceDocumentListPanelState
         documentId: document.id,
         action: action,
         onGranted: (grant) {
-          if (!mounted ||
-              widget.controller != controller ||
-              _pendingTicket != ticket ||
-              !widget.allowsDocumentAccess ||
-              !widget.isContextActive() ||
-              controller.correspondenceId !=
-                  parentId ||
-              controller.state ==
-                  CorrespondenceDocumentListState
-                      .unavailable) {
+          if (!mounted || widget.controller != controller ||
+              _requestToken != token || !widget.allowsDocumentAccess ||
+              !widget.isContextActive() || controller.correspondenceId != parentId ||
+              controller.state != CorrespondenceDocumentListState.ready ||
+              grant.correspondenceId != parentId ||
+              grant.documentId != document.id || grant.action != action ||
+              grant.isExpired || grant.usableUri == null) {
             return false;
           }
 
-          return ticket.open(
-            grant: grant,
-            isContextActive: () {
-              return mounted &&
-                  widget.controller == controller &&
-                  _pendingTicket == ticket &&
-                  widget.allowsDocumentAccess &&
-                  widget.isContextActive() &&
-                  controller.correspondenceId ==
-                      parentId &&
-                  controller.state !=
-                      CorrespondenceDocumentListState
-                          .unavailable;
-            },
-          );
+          _pendingGrant = grant;
+          final remaining = grant.expiresAt.difference(DateTime.now().toUtc());
+          final hold = remaining < const Duration(seconds: 20)
+              ? remaining : const Duration(seconds: 20);
+          _grantTimer = Timer(hold, () {
+            if (mounted && identical(_pendingGrant, grant)) {
+              setState(_clearPendingAccess);
+            }
+          });
+          return true;
         },
       );
     } catch (_) {
-      if (mounted &&
-          widget.controller == controller &&
-          _pendingTicket == ticket) {
+      if (mounted && _requestToken == token) {
+        _clearPendingAccess();
         setState(() {
-          _localErrorMessage =
-              'Permintaan akses PDF tidak dapat '
-              'diselesaikan.';
+          _localErrorMessage = 'Permintaan akses PDF tidak dapat diselesaikan.';
         });
       }
     } finally {
-      // A successful ticket has already released
-      // its browser window reference.
-      // An unsuccessful ticket is cancelled.
-
-      ticket.cancel();
-
-      if (mounted &&
-          widget.controller == controller &&
-          (_pendingTicket == ticket ||
-              _pendingTicket == null)) {
+      if (mounted && _requestToken == token) {
         setState(() {
-          _pendingTicket = null;
-
-          _pendingCorrespondenceId = null;
-
+          _requestToken = null;
           _launchInProgress = false;
         });
       }
@@ -727,7 +671,10 @@ class _CorrespondenceDocumentListPanelState
                   label: Text(
                     previewBusy
                         ? 'Memproses...'
-                        : 'Lihat PDF',
+                        : _hasPreparedGrant(document,
+                            CorrespondenceDocumentAccessAction.preview)
+                            ? 'Buka PDF sekarang'
+                            : 'Lihat PDF',
                   ),
                 );
 
@@ -754,7 +701,10 @@ class _CorrespondenceDocumentListPanelState
                   label: Text(
                     downloadBusy
                         ? 'Memproses...'
-                        : 'Muat Turun',
+                        : _hasPreparedGrant(document,
+                            CorrespondenceDocumentAccessAction.download)
+                            ? 'Muat turun sekarang'
+                            : 'Muat Turun',
                   ),
                 );
 

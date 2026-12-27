@@ -1,4 +1,6 @@
 // UPP ONE — 3.5D-3/4/5. One inline editor for live correspondence workflow.
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../widgets/app_card.dart';
@@ -60,6 +62,63 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
   void initState() {
     super.initState();
     widget.mutation?.addListener(_changed);
+    _restoreDraft();
+  }
+
+  void _restoreDraft() {
+    final mutation = widget.mutation;
+    if (mutation == null) {
+      return;
+    }
+    final draft = mutation.readWorkflowDraft(widget.record.id, widget.record.version);
+    if (draft == null || !_idle) {
+      return;
+    }
+    if (!_eligible(draft.action)) {
+      mutation.clearWorkflowDraft();
+      return;
+    }
+    ++_editorGeneration;
+    _action = draft.action;
+    _fields.addAll(draft.fields);
+    _pics.addAll(draft.pics);
+    _assignmentId = draft.assignmentId;
+    // Always require a new explicit confirmation after rebuilding the editor.
+    _confirmed = false;
+    if (draft.action == 'assign') {
+      _loading = true;
+      final generation = _editorGeneration;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && generation == _editorGeneration &&
+            _eligible('assign') && _idle) {
+          unawaited(_loadAssignees(generation));
+        }
+      });
+    } else if (const {'revoke', 'start', 'finish'}.contains(draft.action)) {
+      if (!_eligibleAssignments(draft.action).any((a) => a.id == _assignmentId)) {
+        _assignmentId = null;
+      }
+    }
+  }
+
+  void _saveDraft() {
+    final action = _action;
+    if (action == null || !_eligible(action) || !_idle || _busy) {
+      return;
+    }
+    widget.mutation?.saveWorkflowDraft((
+      recordId: widget.record.id,
+      recordVersion: widget.record.version,
+      action: action,
+      fields: _fields,
+      pics: _pics,
+      assignmentId: _assignmentId,
+    ));
+  }
+
+  void _cancelEditor() {
+    widget.mutation?.clearWorkflowDraft();
+    setState(_reset);
   }
 
   void _changed() {
@@ -109,8 +168,15 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
       }
       _loading = action == 'assign';
     });
-    if (action != 'assign') return;
-    final generation = _editorGeneration;
+    _saveDraft();
+    if (action != 'assign') {
+      return;
+    }
+    await _loadAssignees(_editorGeneration);
+  }
+
+  Future<void> _loadAssignees(int generation) async {
+    const action = 'assign';
     try {
       final rows = await _repository.listAssignees(
         CorrespondenceRequest.listAssignees(), expectedIdentity: widget.scope.identity,
@@ -119,7 +185,11 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
       final activeIds = widget.workflow.assignments.where((a) =>
           a.status == AssignmentStatus.pending || a.status == AssignmentStatus.inProgress)
           .map((a) => a.assigneeUserId).toSet();
-      setState(() => _assignees = rows.where((a) => !activeIds.contains(a.userId)).toList());
+      setState(() {
+        _assignees = rows.where((a) => !activeIds.contains(a.userId)).toList();
+        _pics.removeWhere((id) => !_assignees.any((a) => a.userId == id));
+      });
+      _saveDraft();
     } catch (_) {
       if (mounted && generation == _editorGeneration && _eligible(action)) {
         setState(() => _message = 'Senarai PIC tidak dapat dimuatkan.');
@@ -283,11 +353,22 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
       final accepted = await mutation.submitWorkflow(request);
       if (!_available) return;
       setState(() {
-        _reset();
-        if (!accepted) _message = 'Permintaan tidak dapat disahkan. Semak status transaksi.';
+        // A successfully claimed slot already discarded the draft. If the
+        // controller refused before claiming, keep the editable inputs.
+        if (accepted || !_idle) {
+          _reset();
+        } else {
+          _confirmed = false;
+        }
+        if (!accepted) {
+          _message = 'Permintaan tidak dapat disahkan. Semak status transaksi.';
+        }
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        _saveDraft();
+      }
     }
   }
 
@@ -319,7 +400,10 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
       TextFormField(
         initialValue: _fields[key] ?? '', maxLength: max, maxLines: lines,
         enabled: !_busy, decoration: InputDecoration(labelText: label),
-        onChanged: (value) { _fields[key] = value; },
+        onChanged: (value) {
+          _fields[key] = value;
+          _saveDraft();
+        },
       );
 
   Widget _choice(String label, String? current, Map<String, String> values,
@@ -345,19 +429,32 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
         _field('category', 'Kategori', 100),
         _choice('Keutamaan', _fields['priority'], const {
           'normal': 'Biasa', 'urgent': 'Segera', 'critical': 'Kritikal',
-        }, (v) => setState(() => _fields['priority'] = v!)),
+        }, (v) {
+          if (v != null) {
+            setState(() => _fields['priority'] = v);
+            _saveDraft();
+          }
+        }),
         _field('notes', 'Catatan', 4000, lines: 3),
         _field('file_query', 'Carian nombor fail / tajuk', 200),
         OutlinedButton(onPressed: _loading || _busy ? null : _searchFiles, child: const Text('Cari fail aktif')),
         if (_files.isNotEmpty)
           for (final f in _files)
-            TextButton(onPressed: _busy ? null : () => setState(() {
-              _fields['file_reference_id'] = f.id; _fields['file_display'] = f.fileNumber;
-            }), child: Text('${f.fileNumber} — ${f.title}')),
+            TextButton(onPressed: _busy ? null : () {
+              setState(() {
+                _fields['file_reference_id'] = f.id;
+                _fields['file_display'] = f.fileNumber;
+              });
+              _saveDraft();
+            }, child: Text('${f.fileNumber} — ${f.title}')),
         Text('Fail: ${_fields['file_display'] ?? 'Kekalkan fail asal'}'),
-        TextButton(onPressed: _busy ? null : () => setState(() {
-          _fields['file_reference_id'] = ''; _fields['file_display'] = 'Tiada fail';
-        }), child: const Text('Kosongkan pautan fail')),
+        TextButton(onPressed: _busy ? null : () {
+          setState(() {
+            _fields['file_reference_id'] = '';
+            _fields['file_display'] = 'Tiada fail';
+          });
+          _saveDraft();
+        }, child: const Text('Kosongkan pautan fail')),
       ];
     }
     if (action == 'registerSigned') return [_field('registration_number', 'No. pendaftaran', 200)];
@@ -366,7 +463,12 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
         _choice('Kaedah penghantaran', _fields['method'], const {
           'hand_delivery': 'Serahan tangan', 'post': 'Pos', 'courier': 'Kurier',
           'email': 'E-mel', 'other': 'Lain-lain',
-        }, (v) => setState(() => _fields['method'] = v!)),
+        }, (v) {
+        if (v != null) {
+          setState(() => _fields['method'] = v);
+          _saveDraft();
+        }
+      }),
         _field('destination', 'Destinasi', 500), _field('tracking_reference', 'No. penjejakan (pilihan)', 200),
         _field('notes', 'Catatan (pilihan)', 4000, lines: 3),
         _field('dispatched_at', 'Tarikh/masa MYT (YYYY-MM-DD HH:mm, pilihan)', 16),
@@ -379,17 +481,27 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
         for (final a in _assignees)
           CheckboxListTile(
             value: _pics.contains(a.userId), title: Text(a.fullName), subtitle: Text(a.positionLabel),
-            onChanged: _busy ? null : (v) => setState(() {
-              if (v == true && _pics.length < 16) { _pics.add(a.userId); }
-              if (v == false) { _pics.remove(a.userId); }
-            }),
+            onChanged: _busy ? null : (v) {
+              setState(() {
+                if (v == true && _pics.length < 16) {
+                  _pics.add(a.userId);
+                }
+                if (v == false) {
+                  _pics.remove(a.userId);
+                }
+              });
+              _saveDraft();
+            },
           ),
         _field('due_date', 'Tarikh sasaran (YYYY-MM-DD, pilihan)', 10),
       ],
       if (const {'revoke', 'start', 'finish'}.contains(action))
         _choice('Penetapan PIC', _assignmentId, {
           for (final a in _eligibleAssignments(action)) a.id: a.instruction,
-        }, (v) => setState(() => _assignmentId = v)),
+        }, (v) {
+          setState(() => _assignmentId = v);
+          _saveDraft();
+        }),
       if (!const {'submitIncoming', 'submitOutgoing'}.contains(action))
         _field('instruction', action == 'start' ? 'Catatan (pilihan)' : 'Arahan / catatan', 4000, lines: 3),
     ];
@@ -441,7 +553,7 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
           ),
           OutlinedButton(onPressed: _confirmed && !_busy && !_loading ? _submit : null,
             child: const Text('Sahkan dan hantar')),
-          TextButton(onPressed: _busy ? null : () => setState(_reset), child: const Text('Batal')),
+          TextButton(onPressed: _busy ? null : _cancelEditor, child: const Text('Batal')),
         ],
         if (_message != null) Text(_message!),
       ],
