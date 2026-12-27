@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/correspondence_release_config.dart';
 import '../../../core/services/supabase_access_profile_service.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_card.dart';
@@ -26,7 +27,7 @@ import '../repositories/correspondence_form_recovery.dart';
 import '../controllers/correspondence_pdf_preview_controller.dart';
 import '../controllers/correspondence_transaction_recovery.dart';
 
-/// Development dashboard with isolated, authorized live read navigation.
+/// Authorized live module. Simulation is available only in opted-in development builds.
 class CorrespondenceModulePage extends StatefulWidget {
   final AccessSessionIdentity identity;
   final bool Function() allowsAccess;
@@ -132,7 +133,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       final raw = widget.transactionRecovery?.subpageNavigation(widget.identity) ??
           readRecoveryValue(subpageStorageKey);
       if (raw == null) {
-        _restoreFileEditorDestination();
+        if (correspondenceSimulationEnabled) {
+          _restoreFileEditorDestination();
+        }
         return;
       }
       final data = jsonDecode(raw);
@@ -162,6 +165,13 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           }
         }
         _clearSubpage();
+        return;
+      }
+      if (!correspondenceSimulationEnabled) {
+        if (data['destination'] != CorrespondenceDashboardDestination.dashboard.name ||
+            data['detail_id'] != null) {
+          _clearSubpage();
+        }
         return;
       }
       if (data['destination'] == 'incomingForm') {
@@ -204,7 +214,10 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   }
 
   void _restoreFileEditorDestination() {
-    if (!widget.permissions.contains('correspondence.view')) return;
+    if (!correspondenceSimulationEnabled ||
+        !widget.permissions.contains('correspondence.view')) {
+      return;
+    }
     final draft = FileManagementRecovery.read(FileManagementRecovery.draft, widget.identity);
     if (draft == null) return;
     final allowed = draft['id'] == null
@@ -213,7 +226,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     if (allowed) _destination = CorrespondenceDashboardDestination.files;
   }
 
-  bool get _canPreviewIncoming => mounted &&
+  bool get _canPreviewIncoming => correspondenceSimulationEnabled && mounted &&
       _runtime?.isAvailable == true &&
       widget.permissions.contains('correspondence.view') &&
       widget.permissions.contains('correspondence.create');
@@ -256,7 +269,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     }
   }
 
-  bool get _canLiveIncoming => mounted &&
+  bool get _canLiveIncoming =>
+      (correspondenceReleaseEnabled || correspondenceSimulationEnabled) && mounted &&
       _runtime?.isAvailable == true && _runtime?.liveMutation != null &&
       widget.transactionRecovery != null && widget.allowsAccess() &&
       widget.permissions.contains('correspondence.view') &&
@@ -302,7 +316,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     });
   }
 
-  bool get _canLiveOutgoing => mounted &&
+  bool get _canLiveOutgoing =>
+      (correspondenceReleaseEnabled || correspondenceSimulationEnabled) && mounted &&
       _runtime?.isAvailable == true && _runtime?.liveMutation != null &&
       widget.transactionRecovery != null && widget.allowsAccess() &&
       widget.permissions.contains('correspondence.view') &&
@@ -355,6 +370,15 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         allowsAccess: () => mounted && widget.allowsAccess(),
         transactionRecovery: widget.transactionRecovery,
       );
+      if (!correspondenceSimulationEnabled) {
+        // Clear only development fixture storage, not live session recovery.
+        CorrespondenceFormRecovery.clearAll();
+        SimulatedCorrespondenceRegistration.clearRecovery();
+        _files = [];
+        _minutes = [];
+        _outgoingHistory = [];
+        return;
+      }
       _files = createSimulatedFileReferences().toList();
       final saved = FileManagementRecovery.read(FileManagementRecovery.catalogue, widget.identity);
       if (saved != null) {
@@ -498,8 +522,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   }
 
   void _open(CorrespondenceDashboardDestination destination) {
-    if (!mounted || _runtime?.isAvailable != true ||
-        !destination.allows(widget.permissions)) {
+    if (!correspondenceSimulationEnabled || !mounted ||
+        _runtime?.isAvailable != true || !destination.allows(widget.permissions)) {
       return;
     }
     _clearPdfPreview();
@@ -761,8 +785,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
   }
 
   CorrespondenceRecord? _findRecord(String id) {
-    if (_runtime?.isAvailable != true || !widget.allowsAccess() ||
-        !widget.permissions.contains('correspondence.view')) {
+    if (!correspondenceSimulationEnabled || _runtime?.isAvailable != true ||
+        !widget.allowsAccess() || !widget.permissions.contains('correspondence.view')) {
       return null;
     }
     try {
@@ -1012,7 +1036,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
       );
     }
     final detailId = _detailId;
-    if (detailId != null) {
+    if (correspondenceSimulationEnabled && detailId != null) {
       return CorrespondenceDetailPage(
         key: ValueKey(detailId),
         record: _findRecord(detailId),
@@ -1039,7 +1063,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         onBack: _closeDetail,
       );
     }
-    if (_outgoingFormOpen) {
+    if (correspondenceSimulationEnabled && _outgoingFormOpen) {
       if (!_canPreviewOutgoing) {
         return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
       }
@@ -1055,7 +1079,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         onBack: () => _open(CorrespondenceDashboardDestination.dashboard),
       );
     }
-    if (_incomingFormOpen) {
+    if (correspondenceSimulationEnabled && _incomingFormOpen) {
       if (!_canPreviewIncoming) {
         return const Center(child: Text('Akses pendaftaran tidak tersedia.'));
       }
@@ -1072,7 +1096,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         },
       );
     }
-    if (_destination != CorrespondenceDashboardDestination.dashboard) {
+    if (correspondenceSimulationEnabled &&
+        _destination != CorrespondenceDashboardDestination.dashboard) {
       if (_destination != CorrespondenceDashboardDestination.files) {
         return CorrespondenceListPage(
           key: ValueKey(_destination),
@@ -1104,12 +1129,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     }
     // Local fixtures only. Never use the production runtime repository here.
     SimulatedCorrespondenceDashboard? summary;
-    try {
-      summary = SimulatedCorrespondenceDashboard.load(
-        additionalRecords: _snapshot(),
-      );
-    } catch (_) {
-      summary = null;
+    if (correspondenceSimulationEnabled) {
+      try {
+        summary = SimulatedCorrespondenceDashboard.load(
+          additionalRecords: _snapshot(),
+        );
+      } catch (_) {
+        summary = null;
+      }
     }
     if (_runtime?.isAvailable != true) {
       return const Center(child: Text('Akses surat menyurat tidak tersedia.'));
@@ -1160,28 +1187,32 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
               ));
             },
           ),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Modul dalam pembangunan',
-                  style: AppTypography.headingSmall(isDark)),
-              const SizedBox(height: 8),
-              const Text('MOD SIMULASI — Statistik, surat terkini dan borang di bawah '
-                  'menggunakan data rekaan sahaja. Bacaan sebenar tersedia secara berasingan.'),
-            ],
+        if (correspondenceSimulationEnabled) ...[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Modul dalam pembangunan',
+                    style: AppTypography.headingSmall(isDark)),
+                const SizedBox(height: 8),
+                const Text('MOD SIMULASI — Statistik, surat terkini dan borang di bawah '
+                    'menggunakan data rekaan sahaja. Bacaan sebenar tersedia secara berasingan.'),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 20),
+          const SizedBox(height: 20),
+        ],
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Bacaan Rekod Sebenar',
+              Text('Dashboard Surat Menyurat',
                   style: AppTypography.headingSmall(isDark)),
               const SizedBox(height: 8),
-              const Text('Rekod Supabase mengikut akses akaun anda. '
-                  'Bacaan sahaja; tiada pendaftaran atau perubahan data.'),
+              const Text(correspondenceReleaseEnabled
+                  ? 'Rekod rasmi dan tindakan mengikut kebenaran akaun anda.'
+                  : 'Rekod rasmi mengikut akses akaun anda. '
+                      'Pendaftaran dan tindakan belum diaktifkan.'),
               const SizedBox(height: 12),
               CorrespondenceLiveDashboard(
                 key: ValueKey(_runtime!.scope),
@@ -1199,7 +1230,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                 OutlinedButton.icon(
                   onPressed: _openLiveIncoming,
                   icon: const Icon(Icons.mail_outline),
-                  label: const Text('Daftar Surat Masuk (sebenar)'),
+                  label: const Text(correspondenceSimulationEnabled
+                      ? 'Daftar Surat Masuk (sebenar)' : 'Daftar Surat Masuk'),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -1207,7 +1239,8 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                 OutlinedButton.icon(
                   onPressed: _openLiveOutgoing,
                   icon: const Icon(Icons.send),
-                  label: const Text('Daftar Surat Keluar (sebenar)'),
+                  label: const Text(correspondenceSimulationEnabled
+                      ? 'Daftar Surat Keluar (sebenar)' : 'Daftar Surat Keluar'),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -1220,122 +1253,125 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                         ? () => _openLiveRead(destination)
                         : null,
                     icon: const Icon(Icons.search),
-                    label: Text('${destination.label} (sebenar)'),
+                    label: Text(correspondenceSimulationEnabled
+                        ? "${destination.label} (sebenar)" : destination.label),
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        Text('Dashboard Simulasi', style: AppTypography.headingSmall(isDark)),
-        const SizedBox(height: 12),
-        _responsiveTiles([
-          _metric('Surat Masuk', Icons.inbox, isDark, CorrespondenceDashboardDestination.incoming,
-              summary?.counts[CorrespondenceDashboardDestination.incoming]),
-          _metric('Surat Keluar', Icons.send, isDark, CorrespondenceDashboardDestination.outgoing,
-              summary?.counts[CorrespondenceDashboardDestination.outgoing]),
-          _metric('Tindakan Saya (Simulasi A)', Icons.assignment, isDark, CorrespondenceDashboardDestination.myActions,
-              summary?.counts[CorrespondenceDashboardDestination.myActions]),
-          _metric('Selesai', Icons.check_circle_outline, isDark, CorrespondenceDashboardDestination.completed,
-              summary?.counts[CorrespondenceDashboardDestination.completed]),
-        ]),
-        const SizedBox(height: 20),
-        Text('Tindakan Pantas', style: AppTypography.headingSmall(isDark)),
-        const SizedBox(height: 8),
-        const Text('Carian menggunakan data simulasi. Pendaftaran surat masuk tersedia dalam simulasi sementara. Statistik merangkumi rekod baharu sepanjang sesi modul.'),
-        const SizedBox(height: 12),
-        _responsiveTiles([
-          if (canCreate) OutlinedButton.icon(
-            onPressed: () {
-              if (_canPreviewIncoming) {
-                _clearPdfPreview();
-                setState(() {
-                  _incomingFormOpen = true;
-                  _outgoingFormOpen = false;
-                });
-                _saveSubpage();
-              }
-            },
-            icon: const Icon(Icons.mail_outline),
-            label: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('Daftar Surat Masuk'),
-            ),
-          ),
-          if (canCreate) OutlinedButton.icon(
-            onPressed: _canPreviewOutgoing ? () {
-              final saved = FileManagementRecovery.read(
-                FileManagementRecovery.catalogue, widget.identity,
-              );
-              List<FileReference>? latest;
-              if (saved != null) {
-                try {
-                  latest = (saved['records'] as List)
-                      .map(FileReference.fromJson).toList();
-                } catch (_) {
-                  // Keep the current session catalogue if decoding fails.
-                }
-              }
-              _clearPdfPreview();
-              setState(() {
-                _files = latest ?? _files;
-                _incomingFormOpen = false;
-                _outgoingFormOpen = true;
-              });
-              _saveSubpage();
-            } : null,
-            icon: const Icon(Icons.send),
-            label: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('Daftar Surat Keluar'),
-            ),
-          ),
-          _action('Carian Surat', Icons.search, destination: CorrespondenceDashboardDestination.search),
-          _action('Pengurusan Fail', Icons.folder_open, destination: CorrespondenceDashboardDestination.files),
-          if (canCreate && (widget.allowsIncomingRegistration?.call() ?? false))
-            OutlinedButton.icon(
+        if (correspondenceSimulationEnabled) ...[
+          const SizedBox(height: 20),
+          Text('Dashboard Simulasi', style: AppTypography.headingSmall(isDark)),
+          const SizedBox(height: 12),
+          _responsiveTiles([
+            _metric('Surat Masuk', Icons.inbox, isDark, CorrespondenceDashboardDestination.incoming,
+                summary?.counts[CorrespondenceDashboardDestination.incoming]),
+            _metric('Surat Keluar', Icons.send, isDark, CorrespondenceDashboardDestination.outgoing,
+                summary?.counts[CorrespondenceDashboardDestination.outgoing]),
+            _metric('Tindakan Saya (Simulasi A)', Icons.assignment, isDark, CorrespondenceDashboardDestination.myActions,
+                summary?.counts[CorrespondenceDashboardDestination.myActions]),
+            _metric('Selesai', Icons.check_circle_outline, isDark, CorrespondenceDashboardDestination.completed,
+                summary?.counts[CorrespondenceDashboardDestination.completed]),
+          ]),
+          const SizedBox(height: 20),
+          Text('Tindakan Pantas', style: AppTypography.headingSmall(isDark)),
+          const SizedBox(height: 8),
+          const Text('Carian menggunakan data simulasi. Pendaftaran surat masuk tersedia dalam simulasi sementara. Statistik merangkumi rekod baharu sepanjang sesi modul.'),
+          const SizedBox(height: 12),
+          _responsiveTiles([
+            if (canCreate) OutlinedButton.icon(
               onPressed: () {
-                _open(CorrespondenceDashboardDestination.files);
-                if (mounted && _destination == CorrespondenceDashboardDestination.files) {
-                  setState(() => _startCreatingFile = true);
+                if (_canPreviewIncoming) {
+                  _clearPdfPreview();
+                  setState(() {
+                    _incomingFormOpen = true;
+                    _outgoingFormOpen = false;
+                  });
+                  _saveSubpage();
                 }
               },
-              icon: const Icon(Icons.create_new_folder),
-              label: const Text('Daftar Fail'),
-            ),
-        ]),
-        const SizedBox(height: 20),
-        Text('Surat Terkini', style: AppTypography.headingSmall(isDark)),
-        const SizedBox(height: 12),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (summary == null)
-                const Text('Statistik simulasi tidak dapat dimuatkan.')
-              else if (summary.recent.isEmpty)
-                const Text('Tiada surat simulasi.')
-              else
-                for (final record in summary.recent) ...[
-                  TextButton(
-                    onPressed: () => _openDetail(record),
-                    child: Text(record.subject, style: AppTypography.bodyMedium(isDark)),
-                  ),
-                  Text('${record.registrationNumber ?? "—"} · '
-                      '${record.direction == LetterDirection.incoming ? "Surat Masuk" : "Surat Keluar"}',
-                      style: AppTypography.caption(isDark)),
-                  const Divider(),
-                ],
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => _open(CorrespondenceDashboardDestination.search),
-                  child: const Text('Lihat semua surat'),
-                ),
+              icon: const Icon(Icons.mail_outline),
+              label: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Daftar Surat Masuk'),
               ),
-            ],
+            ),
+            if (canCreate) OutlinedButton.icon(
+              onPressed: _canPreviewOutgoing ? () {
+                final saved = FileManagementRecovery.read(
+                  FileManagementRecovery.catalogue, widget.identity,
+                );
+                List<FileReference>? latest;
+                if (saved != null) {
+                  try {
+                    latest = (saved['records'] as List)
+                        .map(FileReference.fromJson).toList();
+                  } catch (_) {
+                    // Keep the current session catalogue if decoding fails.
+                  }
+                }
+                _clearPdfPreview();
+                setState(() {
+                  _files = latest ?? _files;
+                  _incomingFormOpen = false;
+                  _outgoingFormOpen = true;
+                });
+                _saveSubpage();
+              } : null,
+              icon: const Icon(Icons.send),
+              label: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Daftar Surat Keluar'),
+              ),
+            ),
+            _action('Carian Surat', Icons.search, destination: CorrespondenceDashboardDestination.search),
+            _action('Pengurusan Fail', Icons.folder_open, destination: CorrespondenceDashboardDestination.files),
+            if (canCreate && (widget.allowsIncomingRegistration?.call() ?? false))
+              OutlinedButton.icon(
+                onPressed: () {
+                  _open(CorrespondenceDashboardDestination.files);
+                  if (mounted && _destination == CorrespondenceDashboardDestination.files) {
+                    setState(() => _startCreatingFile = true);
+                  }
+                },
+                icon: const Icon(Icons.create_new_folder),
+                label: const Text('Daftar Fail'),
+              ),
+          ]),
+          const SizedBox(height: 20),
+          Text('Surat Terkini', style: AppTypography.headingSmall(isDark)),
+          const SizedBox(height: 12),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (summary == null)
+                  const Text('Statistik simulasi tidak dapat dimuatkan.')
+                else if (summary.recent.isEmpty)
+                  const Text('Tiada surat simulasi.')
+                else
+                  for (final record in summary.recent) ...[
+                    TextButton(
+                      onPressed: () => _openDetail(record),
+                      child: Text(record.subject, style: AppTypography.bodyMedium(isDark)),
+                    ),
+                    Text('${record.registrationNumber ?? "—"} · '
+                        '${record.direction == LetterDirection.incoming ? "Surat Masuk" : "Surat Keluar"}',
+                        style: AppTypography.caption(isDark)),
+                    const Divider(),
+                  ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => _open(CorrespondenceDashboardDestination.search),
+                    child: const Text('Lihat semua surat'),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

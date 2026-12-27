@@ -1,13 +1,14 @@
 // UPP ONE — Module 3.5C-2C-1. Guarded file transaction and reconciliation.
+import '../../../core/config/correspondence_release_config.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
 import '../repositories/correspondence_repository.dart';
 import 'correspondence_live_mutation_controller.dart';
 import 'correspondence_transaction_recovery.dart';
 
-/// The production application must keep this false until an approved release.
+/// Default closed; enabled only by an explicitly released build.
 /// This is a client-side safety lock, not a substitute for backend authorization.
-const bool correspondenceFileWritesEnabled = false;
+const bool correspondenceFileWritesEnabled = correspondenceReleaseEnabled;
 
 /// A verified read for one particular transaction generation.
 /// This is not necessarily evidence that the original write committed.

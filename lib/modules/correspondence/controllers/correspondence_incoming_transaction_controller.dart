@@ -1,12 +1,13 @@
 // UPP ONE — Module 3.5C-3B-1. Guarded incoming registration.
+import '../../../core/config/correspondence_release_config.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
 import '../repositories/correspondence_repository.dart';
 import 'correspondence_live_mutation_controller.dart';
 import 'correspondence_transaction_recovery.dart';
 
-/// Client-side safety lock. Keep false until the approved release.
-const bool correspondenceRegistrationWritesEnabled = false;
+/// Client-side safety lock. Default closed until an approved release.
+const bool correspondenceRegistrationWritesEnabled = correspondenceReleaseEnabled;
 
 /// Immutable input for the incoming creation RPC; no browser persistence.
 class IncomingRegistrationInput {

@@ -1,6 +1,7 @@
 // UPP ONE — 3.5C-1A. In-memory transaction context; no network or storage.
 import 'dart:math';
 
+import '../../../core/config/correspondence_release_config.dart';
 import '../../../core/services/supabase_access_profile_service.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
@@ -66,8 +67,8 @@ typedef LiveOutgoingEditorDraft = ({
   LetterVisibility visibility,
 });
 
-// Release gate for workflow UI and the session owner. Do not enable here.
-bool get correspondenceWorkflowWritesEnabled => false;
+// Default-closed release gate for workflow UI and the session owner.
+bool get correspondenceWorkflowWritesEnabled => correspondenceReleaseEnabled;
 const correspondenceWorkflowRpcNames = <String>{
     'update_correspondence',
     'submit_correspondence', 'review_correspondence',
