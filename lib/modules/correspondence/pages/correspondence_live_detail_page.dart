@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/correspondence_release_config.dart';
 import '../../../core/config/supabase_config.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/theme/app_typography.dart';
@@ -494,8 +495,8 @@ class _CorrespondenceLiveDetailPageState
 
 // Client gates are deliberately independent of the Edge Function gates.
 // Metadata listing is available through the existing authorized RPC.
-bool get correspondencePdfAccessEnabled => false;
-bool get correspondencePdfUploadEnabled => false;
+bool get correspondencePdfAccessEnabled => correspondenceReleaseEnabled;
+bool get correspondencePdfUploadEnabled => correspondenceReleaseEnabled;
 
 /// Content-bound request ID: identical intentional retries produce the same
 /// key even after navigation, browser reload or a new session for this actor.
