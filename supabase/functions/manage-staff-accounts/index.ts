@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-// Controlled Production pilot: one explicitly approved test identity only.
-const VERSION = "1.0-ONBOARDING-PRODUCTION-R1";
+// Controlled Production onboarding: one exact server-approved identity per gate window.
+const VERSION = "1.0-ONBOARDING-PRODUCTION-R2";
 const ORIGIN = "https://sebutpro-my.github.io";
 const REDIRECT = `${ORIGIN}/upp-one/`;
 const PRODUCTION_URL = "https://cygghggbaeeasvdwpplf.supabase.co";
@@ -12,12 +12,6 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const APPROVED_EMAIL = "uppone.johor+production-pic@gmail.com";
-const APPROVED_NAME = "UPP ONE Test PIC Production";
-const TEST_EMAIL = (Deno.env.get("UPP_PRODUCTION_STAFF_ONBOARDING_EMAIL") ?? "").trim().toLowerCase();
-const REGISTRATION_ENABLED = URL === PRODUCTION_URL && !!ANON && !!SERVICE &&
-  Deno.env.get("UPP_PRODUCTION_STAFF_ONBOARDING_ENABLED") === "true" &&
-  TEST_EMAIL === APPROVED_EMAIL;
 
 // Bound outbound calls, including response-body reads. Never log credentials.
 function boundedFetch(timeoutMs: number): typeof fetch {
@@ -34,6 +28,47 @@ const ROLES = [
   "administration", "finance",
   "operational_support", "viewer",
 ];
+
+const POSITIONS = ["ppp", "jurutera", "pj", "ptk", "pt", "ps", "pk"];
+
+type ApprovedScope = {
+  email: string;
+  fullName: string;
+  position: string;
+  role: string;
+};
+
+// A single strict JSON secret keeps the approved identity and access scope together.
+// Missing, malformed or protected-role configuration always fails closed.
+// The legacy R1 email-only secret is deliberately not sufficient.
+function readApprovedScope(raw: string): ApprovedScope | null {
+  if (!raw || raw.length > 4096) return null;
+  try {
+    const config: unknown = JSON.parse(raw);
+    if (!object(config) || !exactKeys(config, [
+      "login_email", "full_name", "position_code", "role_code",
+    ])) return null;
+    if (typeof config.login_email !== "string" ||
+        typeof config.full_name !== "string" ||
+        typeof config.position_code !== "string" ||
+        typeof config.role_code !== "string") return null;
+
+    const email = config.login_email.trim().toLowerCase();
+    const fullName = config.full_name.trim();
+    if (!email || email.length > 254 || !EMAIL.test(email) ||
+        !fullName || fullName.length > 200 ||
+        !POSITIONS.includes(config.position_code) ||
+        !ROLES.includes(config.role_code)) return null;
+    return {
+      email,
+      fullName,
+      position: config.position_code,
+      role: config.role_code,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const FIELDS = [
   "full_name", "display_name", "position_code",
@@ -158,8 +193,7 @@ function validate(body: Record<string, unknown>) {
       profile.full_name.length > 200) return null;
 
   if (!profile.position_code ||
-      !["ppp","jurutera","pj","ptk","pt","ps","pk"]
-        .includes(profile.position_code)) return null;
+      !POSITIONS.includes(profile.position_code)) return null;
 
   if ((profile.display_name?.length ?? 0) > 100) return null;
   if ((profile.position_grade?.length ?? 0) > 30) return null;
@@ -284,6 +318,15 @@ Deno.serve(async (req) => {
       return reply(400, "INVALID_REQUEST");
     }
 
+    // Read the gate and scope for each authorized request, not just at startup.
+    // An in-flight registration cannot be cancelled by changing configuration.
+    const approvedScope = readApprovedScope(
+      Deno.env.get("UPP_PRODUCTION_STAFF_ONBOARDING_SCOPE") ?? "",
+    );
+    const registrationEnabled = URL === PRODUCTION_URL && !!ANON && !!SERVICE &&
+      Deno.env.get("UPP_PRODUCTION_STAFF_ONBOARDING_ENABLED") === "true" &&
+      approvedScope !== null;
+
     if (body.operation === "check_access") {
       if (!exactKeys(body, ["operation"])) {
         return reply(400, "INVALID_REQUEST");
@@ -293,7 +336,7 @@ Deno.serve(async (req) => {
         function: "manage-staff-accounts",
         authorized: true,
         permission: "accounts.create",
-        account_mutations_enabled: REGISTRATION_ENABLED,
+        account_mutations_enabled: registrationEnabled,
       });
     }
 
@@ -312,17 +355,19 @@ Deno.serve(async (req) => {
         return reply(400, "INVALID_REGISTRATION_DATA");
       }
 
-      // The controlled Production release permits only the approved test account.
-      if (REGISTRATION_ENABLED && (validated.email !== APPROVED_EMAIL ||
-          validated.role !== "technical_officer" ||
-          validated.profile.position_code !== "pj" ||
-          validated.profile.full_name !== APPROVED_NAME)) {
+      // The exact approved server scope must match on BOTH validation and write.
+      // No role or scope is trusted merely because an earlier validation succeeded.
+      if (registrationEnabled && (!approvedScope ||
+          validated.email !== approvedScope.email ||
+          validated.role !== approvedScope.role ||
+          validated.profile.position_code !== approvedScope.position ||
+          validated.profile.full_name !== approvedScope.fullName)) {
         return reply(403, "PRODUCTION_SCOPE_DENIED");
       }
       if (operation === "validate_registration") {
         return reply(200, "REGISTRATION_DATA_VALID", {
           request_id: validated.requestId,
-          account_mutations_enabled: REGISTRATION_ENABLED,
+          account_mutations_enabled: registrationEnabled,
         });
       }
     } else {
@@ -335,7 +380,7 @@ Deno.serve(async (req) => {
 
     // Status checks are read-only; allow the authenticated request owner to
     // reconcile a previous attempt even after the invitation gate is closed.
-    if (operation === "register_staff" && !REGISTRATION_ENABLED) {
+    if (operation === "register_staff" && !registrationEnabled) {
       return reply(403, "REGISTRATION_DISABLED");
     }
 
