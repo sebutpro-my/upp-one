@@ -11,12 +11,14 @@ class ResetPasswordPage extends StatefulWidget {
 
   final VoidCallback onReturnToLogin;
   final bool isInvitation;
+  final String? verifiedEmail;
 
   const ResetPasswordPage({
     super.key,
     required this.onUpdatePassword,
     required this.onReturnToLogin,
     this.isInvitation = false,
+    this.verifiedEmail,
   });
 
   @override
@@ -233,6 +235,19 @@ class _ResetPasswordPageState
                                 textAlign:
                                     TextAlign.center,
                               ),
+                              if (widget.verifiedEmail != null) ...[
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Akaun disahkan: ${widget.verifiedEmail}',
+                                  key: const Key('reset_verified_email'),
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                                const Text(
+                                  'Pastikan e-mel ini betul. Jika tidak, tamatkan sesi tanpa menukar kata laluan.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
                               const SizedBox(
                                 height: 24,
                               ),

@@ -34,6 +34,19 @@ class RecoverySessionService extends ChangeNotifier {
   String? _pendingRecoveryToken;
 
   bool _isInvitation = false;
+  String? _verifiedUserId;
+  String? _verifiedUserEmail;
+
+  String? get verifiedUserEmail {
+    try {
+      final id = _verifiedUserId;
+      return id != null && _client?.auth.currentSession?.user.id == id
+          ? _verifiedUserEmail
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   bool get isInvitation => _isInvitation;
   
@@ -103,6 +116,7 @@ class RecoverySessionService extends ChangeNotifier {
       _isReady &&
       !_isClosing &&
       !_isPersisting &&
+      verifiedUserEmail != null &&
       _guard.allowsPasswordUpdate(
         currentSessionId: currentSessionId,
         sessionIsValid: sessionIsValid,
@@ -112,6 +126,8 @@ class RecoverySessionService extends ChangeNotifier {
     _isReady = false;
 
     _pendingRecoveryToken = null;
+    _verifiedUserId = null;
+    _verifiedUserEmail = null;
 
     final link = RecoveryLinkParser.parse(
       startupUri,
@@ -288,9 +304,16 @@ class RecoverySessionService extends ChangeNotifier {
         );
       }
 
+      final verifiedEmail = verifiedSession.user.email;
+      if (verifiedEmail == null || verifiedEmail.trim().isEmpty) {
+        throw StateError('Recovery account email unavailable.');
+      }
+
       await _acceptRecoveryEvent(
         generation: generation,
         sessionId: sessionId,
+        userId: verifiedSession.user.id,
+        email: verifiedEmail,
       );
     } catch (_) {
       if (generation == _generation) {
@@ -334,6 +357,8 @@ class RecoverySessionService extends ChangeNotifier {
   Future<void> _acceptRecoveryEvent({
     required int generation,
     required String? sessionId,
+    required String userId,
+    required String email,
   }) async {
     try {
       await RecoveryRestrictionStorage.restrict();
@@ -345,7 +370,8 @@ class RecoverySessionService extends ChangeNotifier {
       if (_controller != null ||
           _isClosing ||
           sessionId == null ||
-          currentSessionId != sessionId) {
+          currentSessionId != sessionId ||
+          _client?.auth.currentSession?.user.id != userId) {
         _guard.block();
 
         return;
@@ -361,6 +387,9 @@ class RecoverySessionService extends ChangeNotifier {
       if (!accepted) {
         return;
       }
+
+      _verifiedUserId = userId;
+      _verifiedUserEmail = email;
 
       _controller = PasswordResetController(
         recoverySessionId: sessionId,
@@ -381,7 +410,7 @@ class RecoverySessionService extends ChangeNotifier {
 
           final client = _client;
 
-          if (client == null) {
+          if (client == null || client.auth.currentSession?.user.id != userId) {
             return false;
           }
 
@@ -392,7 +421,7 @@ class RecoverySessionService extends ChangeNotifier {
             ),
           );
 
-          return response.user != null;
+          return response.user?.id == userId;
         },
         signOutAction: () async {
           await SupabaseSignOutService.signOut();
@@ -515,6 +544,8 @@ class RecoverySessionService extends ChangeNotifier {
 
       _controller = null;
       _isInvitation = false;
+      _verifiedUserId = null;
+      _verifiedUserEmail = null;
 
       return true;
     } catch (_) {

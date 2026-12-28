@@ -7,6 +7,11 @@ class RegistrationDraft {
   String? role;
   String? serverRevision;
 
+  // Only retained for this managed session. Never save in form_drafts.
+  String? requestId;
+  bool invitationAttempted = false;
+  bool invitationCompleted = false;
+
   bool get hasChanges => fields.values.any((value) => value.isNotEmpty) ||
       position != null || role != null;
 
@@ -16,5 +21,8 @@ class RegistrationDraft {
     position = null;
     role = null;
     serverRevision = null;
+    requestId = null;
+    invitationAttempted = false;
+    invitationCompleted = false;
   }
 }
