@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/services/supabase_service.dart';
@@ -14,7 +15,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_dropdown.dart';
 import '../widgets/app_text_field.dart';
 
-/// Registration form with one server-armed pilot; general registration is locked.
+/// Staff onboarding with controlled server authorization and status recovery.
 class StaffRegistrationForm extends StatefulWidget {
   final List<Map<String, dynamic>> positions;
   final VoidCallback onBack;
@@ -61,26 +62,14 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   String? _message;
   bool _busy = false;
   bool _verified = false;
-  static const _pilotId = '9c913e38-8b69-4bce-8c8c-f41dd9d9a8c2';
-  static const _pilotVersion = '1.5C-UI-PILOT-R3';
-  bool _pilotReady = false;
-  bool _attempted = false;
-  bool _completed = false;
+  static const _clientEnabled = bool.fromEnvironment('UPP_ONE_STAFF_ONBOARDING');
+  static const _serverVersion = '1.0-ONBOARDING-PRODUCTION-R1';
+  final _statusId = TextEditingController();
+  bool _ready = false;
+  bool get _attempted => widget.draft.invitationAttempted;
+  bool get _completed => widget.draft.invitationCompleted;
   bool _confirmInvite = false;
-  String? _pilotSessionId;
-  List<String> get _pilotProfileIssues => [
-    if (_value('full_name') != 'UPP ONE UI Pilot')
-      'Nama penuh mesti tepat: UPP ONE UI Pilot.',
-    if (_value('display_name') != 'UI Pilot')
-      'Nama paparan mesti tepat: UI Pilot.',
-    if (_position != 'pj') 'Jawatan mesti Penolong Jurutera.',
-    if (_role != 'technical_officer') 'Peranan mesti Pegawai teknikal.',
-    if (_value('official_email').isNotEmpty) 'Kosongkan E-mel rasmi.',
-    if (_value('phone_number').isNotEmpty) 'Kosongkan Nombor telefon.',
-    if (_value('position_grade').isNotEmpty) 'Kosongkan Gred jawatan.',
-  ];
-  bool get _pilotProfile => _pilotProfileIssues.isEmpty;
-
+  String? _verifiedSessionId;
   int _roleRevision = 0;
   int _positionRevision = 0;
   Timer? _autoSaveTimer;
@@ -105,6 +94,10 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     widget.draft.position = _position;
     widget.draft.role = _role;
     _autoSaveDirty = widget.draft.hasChanges;
+    _statusId.text = widget.draft.requestId ?? '';
+    if (_attempted) {
+      _message = 'Semak status jemputan menggunakan ID permintaan. Jangan hantar semula.';
+    }
   }
 
   void _saveDraft() {
@@ -262,6 +255,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   @override
   void dispose() {
     _autoSaveTimer?.cancel();
+    _statusId.dispose();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -273,7 +267,14 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   void _clearResult() {
     _confirmServerRestore = false;
     _verified = false;
-    _pilotReady = false;
+    _ready = false;
+    _verifiedSessionId = null;
+    if (!_attempted) {
+      if (_statusId.text == widget.draft.requestId) {
+        _statusId.clear();
+      }
+      widget.draft.requestId = null;
+    }
     _confirmInvite = false;
     _message = null;
   }
@@ -304,8 +305,21 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
+  Map<String, dynamic> _payload(String operation, String requestId) => {
+    'operation': operation,
+    'request_id': requestId,
+    'login_email': _value('login_email').toLowerCase(),
+    'role_code': _role,
+    'profile': {
+      'full_name': _value('full_name'),
+      'position_code': _position,
+      for (final key in ['display_name', 'official_email', 'phone_number', 'position_grade'])
+        if (_value(key).isNotEmpty) key: _value(key),
+    },
+  };
+
   Future<void> _check() async {
-    if (_busy || _form.currentState?.validate() != true ||
+    if (_busy || _attempted || _form.currentState?.validate() != true ||
         _position == null || !_roles.containsKey(_role) ||
         !widget.positions.any((p) => p['code'] == _position)) {
       return;
@@ -314,72 +328,62 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     try {
       final client = SupabaseService.client;
       final session = client.auth.currentSession;
-      if (session == null) throw StateError('No session');
+      final sessionId = SupabaseSessionIdentityService.currentSessionId;
+      if (session == null || sessionId == null) throw StateError('No session');
+      bool current() => mounted &&
+          client.auth.currentSession?.user.id == session.user.id &&
+          SupabaseSessionIdentityService.currentSessionId == sessionId;
       final headers = {'Authorization': 'Bearer ${session.accessToken}'};
       final gate = await client.functions.invoke('manage-staff-accounts',
         headers: headers, body: {'operation': 'check_access'}).timeout(const Duration(seconds: 30));
       final data = gate.data;
+      if (!current()) return;
       if (gate.status != 200 || data is! Map || data['code'] != 'AUTHORIZED' ||
           data['permission'] != 'accounts.create' || data['authorized'] != true ||
-          data['account_mutations_enabled'] != false) {
+          data['account_mutations_enabled'] is! bool) {
         throw StateError('Gate not confirmed');
       }
-      if (!mounted || client.auth.currentSession?.user.id != session.user.id) return;
-      final pilot = data['version'] == _pilotVersion &&
-          data['pilot_enabled'] == true && data['pilot_request_id'] == _pilotId;
-      final requestId = pilot && _pilotProfile ? _pilotId : _newRequestId();
-      final sessionId = SupabaseSessionIdentityService.currentSessionId;
+      final enabled = _clientEnabled && data['version'] == _serverVersion &&
+          data['account_mutations_enabled'] == true;
+      final requestId = _newRequestId();
       final response = await client.functions.invoke('manage-staff-accounts', headers: headers,
-        body: {
-          'operation': 'validate_registration',
-          'request_id': requestId,
-          'login_email': _value('login_email').toLowerCase(),
-          'role_code': _role,
-          'profile': {
-            'full_name': _value('full_name'),
-            'position_code': _position,
-            for (final key in ['display_name', 'official_email', 'phone_number', 'position_grade'])
-              if (_value(key).isNotEmpty) key: _value(key),
-          },
-        }).timeout(const Duration(seconds: 30));
-      if (!mounted || client.auth.currentSession?.user.id != session.user.id) return;
+        body: _payload('validate_registration', requestId)).timeout(const Duration(seconds: 30));
+      if (!current()) return;
       final result = response.data;
       if (response.status != 200 || result is! Map ||
           result['code'] != 'REGISTRATION_DATA_VALID' ||
-          result['request_id'] != requestId || result['account_mutations_enabled'] != false) {
+          result['request_id'] != requestId ||
+          result['account_mutations_enabled'] != data['account_mutations_enabled'] ||
+          result['version'] != data['version']) {
         throw StateError('Validation not confirmed');
       }
       setState(() {
         _verified = true;
-        _pilotReady = pilot && _pilotProfile && requestId == _pilotId && sessionId != null && SupabaseSessionIdentityService.currentSessionId == sessionId;
-        _pilotSessionId = _pilotReady ? sessionId : null;
-        final reasons = <String>[
-          if (data['version'] != _pilotVersion) 'Versi pelayan tidak sepadan.',
-          if (data['pilot_enabled'] != true) 'Pilot belum aktif pada pelayan.',
-          if (data['pilot_request_id'] != _pilotId) 'ID pilot daripada pelayan tidak sepadan.',
-          ..._pilotProfileIssues,
-          if (requestId != _pilotId) 'Semakan menggunakan ID biasa, bukan ID pilot.',
-          if (sessionId == null || SupabaseSessionIdentityService.currentSessionId != sessionId)
-            'Identiti sesi tidak dapat disahkan atau telah berubah.',
-          if (_attempted) 'Percubaan penghantaran sudah dibuat. Semak status, jangan hantar semula.',
-        ];
-        final readiness = _pilotReady && !_attempted
-            ? 'Pilot sedia untuk pengesahan penghantaran.'
-            : 'Penghantaran pilot dikunci:\n${reasons.join('\n')}';
-        _message = 'Format maklumat disahkan. Tiada akaun dicipta atau e-mel dihantar. '
-            'Semakan ini tidak mengesahkan e-mel belum berdaftar.\n\n$readiness';
+        _ready = enabled;
+        _verifiedSessionId = enabled ? sessionId : null;
+        widget.draft.requestId = enabled ? requestId : null;
+        _statusId.text = enabled ? requestId : '';
+        _message = enabled
+            ? 'Format disahkan. Semak e-mel penerima dan sahkan jemputan. Tiada akaun dicipta lagi.'
+            : 'Format disahkan dalam mod semakan sahaja. Jemputan belum diaktifkan.';
       });
     } catch (_) {
-      if (mounted) setState(() => _message = 'Semakan tidak dapat disahkan. Semak sambungan dan kebenaran akses. Tiada permintaan pendaftaran dihantar.');
+      if (mounted) setState(() => _message = 'Semakan tidak dapat disahkan. Semak kebenaran dan tetapan ujian. Tiada jemputan dihantar.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _pilotAction({required bool send}) async {
-    if (_busy || (send && (!_pilotReady || !_verified || !_confirmInvite ||
-        _attempted || !_pilotProfile || _pilotSessionId == null ||
-        SupabaseSessionIdentityService.currentSessionId != _pilotSessionId))) {
+  Future<void> _registrationAction({required bool send}) async {
+    if (_busy || !_clientEnabled) return;
+    final requestId = send ? widget.draft.requestId : _statusId.text.trim().toLowerCase();
+    if (requestId == null || !RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$').hasMatch(requestId)) {
+      setState(() => _message = 'Masukkan ID permintaan yang sah.');
+      return;
+    }
+    if (send && (!_ready || !_verified || !_confirmInvite || _attempted ||
+        _verifiedSessionId == null ||
+        SupabaseSessionIdentityService.currentSessionId != _verifiedSessionId)) {
       return;
     }
     final client = SupabaseService.client;
@@ -388,39 +392,44 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
     if (session == null || sessionId == null) return;
     bool current() => mounted && client.auth.currentSession?.user.id == session.user.id &&
         SupabaseSessionIdentityService.currentSessionId == sessionId;
+    final body = send ? _payload('register_staff', requestId) :
+        {'operation': 'registration_status', 'request_id': requestId};
     setState(() {
       _stopAutoSave();
       _busy = true;
       _confirmInvite = false;
-      if (send) _attempted = true;
-      _message = send ? 'Permintaan pilot sedang diproses. Jangan hantar semula.' : 'Menyemak status pilot.';
+      if (send) {
+        widget.draft.invitationAttempted = true;
+        _statusId.text = requestId;
+      }
+      _message = send ? 'Permintaan sedang diproses. Jangan hantar semula.' : 'Menyemak status.';
     });
     try {
       final headers = {'Authorization': 'Bearer ${session.accessToken}'};
       final response = await client.functions.invoke('manage-staff-accounts',
-        headers: headers, body: send ? {
-          'operation': 'register_staff', 'request_id': _pilotId,
-          'login_email': _value('login_email').toLowerCase(), 'role_code': _role,
-          'profile': {'full_name': _value('full_name'), 'display_name': _value('display_name'), 'position_code': _position},
-        } : {'operation': 'registration_status', 'request_id': _pilotId},
-      ).timeout(const Duration(seconds: 90));
+        headers: headers, body: body).timeout(const Duration(seconds: 90));
       if (!current()) return;
       final result = response.data;
-      if (response.status != 200 || result is! Map || result['version'] != _pilotVersion || result['request_id'] != _pilotId) {
-        throw StateError('Unconfirmed pilot outcome');
+      if (response.status != 200 || result is! Map ||
+          result['version'] != _serverVersion || result['request_id'] != requestId) {
+        throw StateError('Unconfirmed registration outcome');
       }
       final completed = result['code'] == 'REGISTRATION_COMPLETED' ||
           (result['code'] == 'REGISTRATION_STATUS' && result['status'] == 'completed');
+      if (!completed && result['code'] != 'REGISTRATION_STATUS') {
+        throw StateError('Unconfirmed registration outcome');
+      }
       setState(() {
-        _completed = completed;
-        if (completed) _attempted = true;
+        if (widget.draft.requestId == requestId && _attempted) {
+          widget.draft.invitationCompleted = completed;
+        }
         _message = completed
-            ? 'Pendaftaran pilot disahkan selesai. Semak senarai kakitangan dan peti e-mel ujian. Padam salinan draf jika berkaitan.'
-            : 'Status pilot: ${result['status']}. Jangan hantar semula; semak status atau hubungi pentadbir.';
+            ? 'Pendaftaran disahkan selesai. Semak senarai kakitangan dan peti e-mel penerima.'
+            : 'Status permintaan: ${result['status']}. Jangan hantar semula; semak status atau hubungi pentadbir.';
       });
     } catch (_) {
       if (current()) {
-        setState(() => _message = 'Keputusan belum dapat disahkan. Jangan hantar semula. Gunakan Semak Status Pilot; jika gagal, semak rekod pelayan.');
+        setState(() => _message = 'Keputusan belum dapat disahkan. Jangan hantar semula. Semak status menggunakan ID permintaan.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -450,8 +459,9 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
             icon: const Icon(Icons.arrow_back), label: const Text('Pengurusan Kakitangan'))),
           Text('Daftar Kakitangan Baharu', style: AppTypography.headingLarge(dark)),
           const SizedBox(height: 8),
-          const Text('Pendaftaran umum dikunci. Penghantaran hanya untuk pilot yang diaktifkan pada pelayan.'),
-          const Text('UI Pilot R3 — Diagnostik FIX-2'),
+          const Text(_clientEnabled
+              ? 'Onboarding ujian Production terkawal. Penghantaran memerlukan kebenaran pelayan.'
+              : 'Borang dalam mod semakan. Penghantaran jemputan masih ditutup.'),
           const SizedBox(height: 12),
           AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('Draf pelayan (pilihan). Untuk ujian, gunakan data rekaan sahaja. Salinan boleh dipulihkan selama 24 jam selepas disimpan.'),
@@ -525,20 +535,40 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
               AppButton(label: _verified ? 'Semak Semula Maklumat' : 'Semak Maklumat',
                 isLoading: _busy, onPressed: _busy || _attempted || _confirmInvite ? null : _check),
               const SizedBox(height: 8),
-              AppButton(label: _completed ? 'Pilot selesai' : 'Hantar Jemputan Pilot',
-                onPressed: _busy || !_pilotReady || _attempted || _confirmInvite ? null : () => setState(() { _stopAutoSave(); _confirmInvite = true; })),
-              if (_confirmInvite) ...[
-                Text('Hantar jemputan ujian kepada ${_value('login_email')}? Satu permintaan pilot sahaja.'),
-                AppButton(label: 'Sahkan Hantar Jemputan Pilot', onPressed: _busy ? null : () => _pilotAction(send: true)),
-                AppButton(label: 'Batal Penghantaran', type: AppButtonType.secondary, onPressed: _busy ? null : () => setState(() => _confirmInvite = false)),
+              if (_clientEnabled) ...[
+                if (widget.draft.requestId != null) ...[
+                  const Text('Simpan ID permintaan sebelum menghantar jemputan untuk semakan selepas gangguan.'),
+                  SelectableText(widget.draft.requestId!),
+                  AppButton(label: 'Salin ID permintaan', type: AppButtonType.secondary,
+                    onPressed: () async {
+                      try {
+                        await Clipboard.setData(ClipboardData(text: widget.draft.requestId!));
+                        if (mounted) setState(() => _message = 'ID permintaan disalin.');
+                      } catch (_) {
+                        if (mounted) setState(() => _message = 'Salinan gagal. Catat ID yang dipaparkan.');
+                      }
+                    }),
+                ],
+                AppButton(label: _completed ? 'Pendaftaran selesai' : 'Hantar Jemputan',
+                  onPressed: _busy || !_ready || _attempted || _confirmInvite ? null : () => setState(() { _stopAutoSave(); _confirmInvite = true; })),
+                if (_confirmInvite) ...[
+                  Text('Sahkan hantar jemputan kepada ${_value('login_email')}?'),
+                  AppButton(label: 'Sahkan Hantar Jemputan', onPressed: _busy ? null : () => _registrationAction(send: true)),
+                  AppButton(label: 'Batal Penghantaran', type: AppButtonType.secondary, onPressed: _busy ? null : () => setState(() => _confirmInvite = false)),
+                ],
+                const SizedBox(height: 8),
+                AppTextField(label: 'ID permintaan untuk semakan status', controller: _statusId,
+                  maxLength: 36, enabled: !_busy && !_confirmInvite && !_attempted),
+                AppButton(label: 'Semak Status Jemputan', type: AppButtonType.secondary,
+                  onPressed: _busy || _confirmInvite ? null : () => _registrationAction(send: false)),
               ],
-              AppButton(label: 'Semak Status Pilot', type: AppButtonType.secondary,
-                onPressed: _busy || _confirmInvite ? null : () => _pilotAction(send: false)),
               const SizedBox(height: 8),
               AppButton(label: 'Batal', type: AppButtonType.secondary, onPressed: _busy ? null : _leaveForm),
               if (_confirmDiscard) ...[
                 const SizedBox(height: 12),
-                const Text('Buang maklumat dalam borang? Salinan pelayan, jika ada, tidak dipadam. Gunakan Padam Salinan Pelayan untuk memadamnya.'),
+                Text(_attempted && !_completed
+                    ? 'Simpan ID permintaan sebelum keluar. Status jemputan belum disahkan; jangan daftar semula.'
+                    : 'Buang maklumat dalam borang? Salinan pelayan, jika ada, tidak dipadam. Gunakan Padam Salinan Pelayan untuk memadamnya.'),
                 AppButton(label: 'Buang Draf', onPressed: _busy ? null : widget.onBack),
                 AppButton(label: 'Sambung Pengisian', type: AppButtonType.secondary,
                   onPressed: () => setState(() => _confirmDiscard = false)),
