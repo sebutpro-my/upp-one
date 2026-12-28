@@ -353,6 +353,19 @@ void main() {
   });
 
   group('Reset Password Page', () {
+    testWidgets('Displays verified account identity before reset', (tester) async {
+      await openPage(
+        tester,
+        ResetPasswordPage(
+          verifiedEmail: 'pic@example.com',
+          onReturnToLogin: () {},
+          onUpdatePassword: ({required String password}) async => true,
+        ),
+      );
+      expect(find.byKey(const Key('reset_verified_email')), findsOneWidget);
+      expect(find.text('Akaun disahkan: pic@example.com'), findsOneWidget);
+    });
+
     testWidgets(
       'Weak password prevents update',
       (tester) async {
