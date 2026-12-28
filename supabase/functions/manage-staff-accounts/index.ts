@@ -1,11 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-const VERSION = "1.5C-UI-PILOT-R3";
-const REGISTRATION_ENABLED = false;
-const PILOT_REQUEST_ID = "9c913e38-8b69-4bce-8c8c-f41dd9d9a8c2";
-const PILOT_EMAIL = (Deno.env.get("UPP_ONE_UI_PILOT_EMAIL") ?? "").trim().toLowerCase();
+// Controlled Production pilot: one explicitly approved test identity only.
+const VERSION = "1.0-ONBOARDING-PRODUCTION-R1";
 const ORIGIN = "https://sebutpro-my.github.io";
 const REDIRECT = `${ORIGIN}/upp-one/`;
+const PRODUCTION_URL = "https://cygghggbaeeasvdwpplf.supabase.co";
 
 const URL = Deno.env.get("SUPABASE_URL") ?? "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -13,9 +12,12 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Pilot is closed unless explicitly armed in server-side secrets.
-const PILOT_ENABLED = Deno.env.get("UPP_ONE_UI_PILOT_ARMED") === "true" &&
-  PILOT_EMAIL.length <= 254 && EMAIL.test(PILOT_EMAIL);
+const APPROVED_EMAIL = "uppone.johor+production-pic@gmail.com";
+const APPROVED_NAME = "UPP ONE Test PIC Production";
+const TEST_EMAIL = (Deno.env.get("UPP_PRODUCTION_STAFF_ONBOARDING_EMAIL") ?? "").trim().toLowerCase();
+const REGISTRATION_ENABLED = URL === PRODUCTION_URL && !!ANON && !!SERVICE &&
+  Deno.env.get("UPP_PRODUCTION_STAFF_ONBOARDING_ENABLED") === "true" &&
+  TEST_EMAIL === APPROVED_EMAIL;
 
 // Bound outbound calls, including response-body reads. Never log credentials.
 function boundedFetch(timeoutMs: number): typeof fetch {
@@ -197,7 +199,7 @@ Deno.serve(async (req) => {
       return reply(405, "METHOD_NOT_ALLOWED");
     }
 
-    if (!URL || !ANON) {
+    if (URL !== PRODUCTION_URL || !ANON) {
       return reply(503, "SERVICE_UNAVAILABLE");
     }
 
@@ -292,8 +294,6 @@ Deno.serve(async (req) => {
         authorized: true,
         permission: "accounts.create",
         account_mutations_enabled: REGISTRATION_ENABLED,
-        pilot_enabled: PILOT_ENABLED,
-        pilot_request_id: PILOT_ENABLED ? PILOT_REQUEST_ID : null,
       });
     }
 
@@ -312,6 +312,13 @@ Deno.serve(async (req) => {
         return reply(400, "INVALID_REGISTRATION_DATA");
       }
 
+      // The controlled Production release permits only the approved test account.
+      if (REGISTRATION_ENABLED && (validated.email !== APPROVED_EMAIL ||
+          validated.role !== "technical_officer" ||
+          validated.profile.position_code !== "pj" ||
+          validated.profile.full_name !== APPROVED_NAME)) {
+        return reply(403, "PRODUCTION_SCOPE_DENIED");
+      }
       if (operation === "validate_registration") {
         return reply(200, "REGISTRATION_DATA_VALID", {
           request_id: validated.requestId,
@@ -326,22 +333,10 @@ Deno.serve(async (req) => {
       }
     }
 
-    // General registration stays disabled. One fixed pilot request only.
-    if (!REGISTRATION_ENABLED) {
-      if (!PILOT_ENABLED || String(body.request_id).toLowerCase() !== PILOT_REQUEST_ID) {
-        return reply(403, "REGISTRATION_DISABLED");
-      }
-      if (operation === "register_staff") {
-        const pilot = validate(body);
-        if (!pilot || pilot.email !== PILOT_EMAIL ||
-            pilot.role !== "technical_officer" ||
-            pilot.profile.position_code !== "pj" ||
-            pilot.profile.full_name !== "UPP ONE UI Pilot" ||
-            pilot.profile.display_name !== "UI Pilot" ||
-            Object.keys(pilot.profile).length !== 3) {
-          return reply(403, "PILOT_SCOPE_DENIED");
-        }
-      }
+    // Status checks are read-only; allow the authenticated request owner to
+    // reconcile a previous attempt even after the invitation gate is closed.
+    if (operation === "register_staff" && !REGISTRATION_ENABLED) {
+      return reply(403, "REGISTRATION_DISABLED");
     }
 
     if (!SERVICE) {
