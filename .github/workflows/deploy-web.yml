@@ -13,11 +13,17 @@ on:
         required: true
         type: boolean
         default: false
+      enable_staff_onboarding:
+        description: "Enable the controlled staff onboarding client (server gate remains separate)"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - main
       - release/upp-one-v1.0-rc
       - release/upp-one-v1.0-final
+      - release/upp-one-v1.0-onboarding
 
 permissions:
   contents: read
@@ -28,13 +34,14 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final')
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: read
     env:
       CORRESPONDENCE_RELEASE: ${{ github.event_name != 'workflow_dispatch' || inputs.enable_operations == true }}
+      STAFF_ONBOARDING: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_staff_onboarding == true }}
 
     steps:
       - name: Checkout repository
@@ -69,6 +76,14 @@ jobs:
           flutter test --no-pub --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=true \
             test/correspondence_release_profile_test.dart
 
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check staff onboarding Edge Function
+        run: deno check supabase/functions/manage-staff-accounts/index.ts
+
       - name: Generate Build Identity
         run: |
           BUILD_TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
@@ -102,7 +117,8 @@ jobs:
             --dart-define="APP_BUILD_TIMESTAMP=$APP_BUILD_TIMESTAMP" \
             --dart-define="APP_BUILD_ID=$APP_BUILD_ID" \
             --dart-define="UPP_ONE_CORRESPONDENCE_RELEASE=$CORRESPONDENCE_RELEASE" \
-            --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=false
+            --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=false \
+            --dart-define="UPP_ONE_STAFF_ONBOARDING=$STAFF_ONBOARDING"
 
           git diff --exit-code -- pubspec.lock
 
