@@ -24,6 +24,7 @@ on:
       - release/upp-one-v1.0-rc
       - release/upp-one-v1.0-final
       - release/upp-one-v1.0-onboarding
+      - release/upp-one-v1.0-unit-head
 
 permissions:
   contents: read
@@ -34,7 +35,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding')
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head')
     runs-on: ubuntu-latest
     permissions:
       contents: read
