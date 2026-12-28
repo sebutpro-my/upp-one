@@ -25,6 +25,7 @@ on:
       - release/upp-one-v1.0-final
       - release/upp-one-v1.0-onboarding
       - release/upp-one-v1.0-unit-head
+      - release/upp-one-v1.0-onboarding-scope
 
 permissions:
   contents: read
@@ -35,7 +36,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head')
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -84,6 +85,14 @@ jobs:
 
       - name: Check staff onboarding Edge Function
         run: deno check supabase/functions/manage-staff-accounts/index.ts
+
+      - name: Setup Node for onboarding scope contract tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify onboarding scope contract
+        run: node scripts/test-staff-onboarding-scope.mjs supabase/functions/manage-staff-accounts/index.ts
 
       - name: Generate Build Identity
         run: |
