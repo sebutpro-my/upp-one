@@ -190,6 +190,12 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
         const Divider(height: 32),
         _AccountAdministrationPanel(
           key: ValueKey('account-admin-$id'), userId: id,
+          positionCode: _value(row, 'position_code'),
+          parentBusy: _busy,
+          onAppointmentBusy: (value) {
+            if (mounted) setState(() => _busy = value);
+          },
+          onAppointmentResult: (message) => _load(message: message),
           actorNames: {
             for (final staff in _staff)
               if (_value(staff, 'full_name').trim().isNotEmpty)
@@ -278,8 +284,14 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
 class _AccountAdministrationPanel extends StatefulWidget {
   final String userId;
   final Map<String, String> actorNames;
+  final String positionCode;
+  final Future<void> Function(String) onAppointmentResult;
+  final bool parentBusy;
+  final ValueChanged<bool> onAppointmentBusy;
   const _AccountAdministrationPanel({super.key, required this.userId,
-    required this.actorNames});
+    required this.actorNames, required this.positionCode,
+    required this.onAppointmentResult, required this.parentBusy,
+    required this.onAppointmentBusy});
 
   @override
   State<_AccountAdministrationPanel> createState() => _AccountAdministrationPanelState();
@@ -295,6 +307,129 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
   bool _opened = false;
   String? _notice;
   String? _auditNotice;
+  Map<String, dynamic>? _appointment;
+  final _approvalReference = TextEditingController();
+
+  @override
+  void dispose() {
+    _approvalReference.dispose();
+    super.dispose();
+  }
+
+  bool get _appointmentCandidate => _current && _editable &&
+      widget.positionCode == 'ppp' && _roles.length == 1 &&
+      _roles.single == 'management';
+  bool get _appointmentReady => _appointmentCandidate &&
+      _appointment?['enabled'] == true && _appointment?['eligible'] == true &&
+      _appointment?['target_user_id'] == widget.userId &&
+      _approvalReference.text.trim().length >= 3 &&
+      _approvalReference.text.trim().length <= 200;
+
+  Future<void> _previewAppointment() async {
+    if (_busy || widget.parentBusy || !_appointmentCandidate || _changed || _confirm) return;
+    setState(() {
+      _busy = true;
+      _appointment = null;
+      _approvalReference.clear();
+      _notice = null;
+    });
+    try {
+      final response = await SupabaseService.client.rpc(
+        'preview_unit_head_appointment',
+        params: {'p_target_user_id': widget.userId},
+      );
+      if (!_current) return;
+      final preview = Map<String, dynamic>.from(response as Map);
+      if (preview['target_user_id'] != widget.userId) {
+        throw StateError('Appointment target mismatch');
+      }
+      setState(() => _appointment = preview);
+    } catch (_) {
+      if (_current) {
+        setState(() => _notice = 'Semakan pelantikan tidak dapat disahkan.');
+      }
+    } finally {
+      if (_current) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _appoint() async {
+    if (_busy || widget.parentBusy || !_appointmentReady || !_current || _changed || _confirm) return;
+    final holder = _appointment!['current_holder_id'];
+    final reference = _approvalReference.text.trim();
+    final onBusy = widget.onAppointmentBusy;
+    final onResult = widget.onAppointmentResult;
+    onBusy(true);
+    setState(() {
+      _busy = true;
+      _appointment = null;
+      _approvalReference.clear();
+      _notice = null;
+    });
+    String notice;
+    try {
+      final response = await SupabaseService.client.rpc('appoint_unit_head', params: {
+        'p_target_user_id': widget.userId,
+        'p_expected_holder_id': holder,
+        'p_approval_reference': reference,
+      });
+      final result = Map<String, dynamic>.from(response as Map);
+      notice = switch (result['status']) {
+        'updated' => 'Pelantikan Ketua Unit berjaya. Ketua Unit baharu perlu log masuk semula.',
+        'conflict' => 'Pemegang Ketua Unit berubah. Semak semula sebelum pelantikan.',
+        _ => 'Pelantikan tidak dapat disahkan. Semak rekod dan audit sebelum mencuba semula.',
+      };
+    } catch (_) {
+      notice = 'Pelantikan tidak dapat disahkan. Semak rekod dan audit sebelum mencuba semula.';
+    }
+    try {
+      if (_current) await onResult(notice);
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  Widget _appointmentSection() {
+    final preview = _appointment;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Divider(height: 32),
+      Text('Pelantikan Ketua Unit', style: Theme.of(context).textTheme.titleMedium),
+      const Text('Pelantikan khas bagi jawatan Penolong Pengarah Pembangunan. '
+          'Rekod kelulusan jabatan diperlukan.'),
+      const SizedBox(height: 8),
+      AppButton(label: 'Semak Pelantikan Ketua Unit', type: AppButtonType.secondary,
+          onPressed: _busy || widget.parentBusy || _changed || _confirm ? null : _previewAppointment),
+      if (preview != null) ...[
+        const SizedBox(height: 12),
+        Text('Calon: ${preview['target_name'] ?? 'Nama tidak tersedia'}'),
+        Text(preview['current_holder_id'] == null
+            ? 'Pemegang semasa: Tiada'
+            : 'Pemegang semasa: ${preview['current_holder_name'] ?? 'Nama tidak tersedia'} '
+                '(${preview['current_holder_status'] ?? 'Status tidak tersedia'})'),
+        if (preview['enabled'] != true)
+          const Text('Pelantikan ditutup pada pelayan. Tiada perubahan dibenarkan.')
+        else if (preview['eligible'] != true)
+          const Text('Calon atau pemegang semasa tidak memenuhi syarat.')
+        else ...[
+          const Text('Peranan calon: Pengurusan → Ketua Unit. '
+              'Jika ada pemegang lama, peranannya menjadi Pemerhati dan akaunnya dinyahaktifkan. '
+              'Sesi dan draf pelayan akaun terlibat akan dibersihkan.'),
+          const SizedBox(height: 12),
+          AppTextField(label: 'Rujukan kelulusan pelantikan', controller: _approvalReference,
+              isRequired: true, maxLength: 200, enabled: !_busy,
+              onChanged: (_) => setState(() {})),
+          const SizedBox(height: 8),
+          AppButton(label: 'Sahkan Pelantikan Ketua Unit', type: AppButtonType.danger,
+              onPressed: _busy || widget.parentBusy || !_appointmentReady ? null : _appoint),
+        ],
+        AppButton(label: 'Batal Pelantikan', type: AppButtonType.secondary,
+            onPressed: _busy ? null : () => setState(() {
+              _appointment = null;
+              _approvalReference.clear();
+            })),
+      ],
+    ]);
+  }
 
   bool get _current => mounted && _actor != null &&
       SupabaseService.client.auth.currentUser?.id == _actor;
@@ -355,6 +490,7 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
             : 'Nama pelaksana tidak tersedia');
     final hasRoles = row['old_roles'] is List && row['new_roles'] is List;
     final hasStatus = row['old_status'] != null && row['new_status'] != null;
+    final approvalReference = row['appointment_reference']?.toString();
     String statusLabel(dynamic value) =>
         UserAccessStatus.fromCode(value.toString())?.label ?? value.toString();
     return Container(
@@ -390,6 +526,10 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
             style: theme.textTheme.bodySmall),
         ],
         const Divider(height: 24),
+        if (approvalReference != null) ...[
+          _auditValue('Rujukan kelulusan pelantikan', approvalReference),
+          const SizedBox(height: 12),
+        ],
         Text('Dilaksanakan oleh', style: theme.textTheme.labelMedium),
         const SizedBox(height: 4),
         Text(actorName, style: theme.textTheme.bodyMedium),
@@ -412,6 +552,8 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
       _confirm = false;
       _notice = notice;
       _auditNotice = null;
+      _appointment = null;
+      _approvalReference.clear();
     });
     try {
       final result = await SupabaseService.client.rpc('get_account_role_details',
@@ -492,7 +634,7 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
             contentPadding: EdgeInsets.zero,
             title: Text(role.label),
             value: _selectedRoles.contains(role.code),
-            onChanged: !_editable || _busy || _confirm ||
+            onChanged: !_editable || _busy || _confirm || _appointment != null ||
                 role == UserRole.systemAdmin || role == UserRole.unitHead
                 ? null : (value) => setState(() {
                   if (value == true) {
@@ -503,7 +645,7 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
                 }),
           ),
         if (_editable) AppButton(label: 'Simpan Peranan',
-          onPressed: _busy || _confirm || !_changed || _selectedRoles.isEmpty
+          onPressed: _busy || _confirm || _appointment != null || !_changed || _selectedRoles.isEmpty
               ? null : () => setState(() => _confirm = true)),
         if (_confirm) ...[
           const SizedBox(height: 8),
@@ -514,6 +656,7 @@ class _AccountAdministrationPanelState extends State<_AccountAdministrationPanel
           AppButton(label: 'Batal', type: AppButtonType.secondary,
             onPressed: _busy ? null : () => setState(() => _confirm = false)),
         ],
+        if (_appointmentCandidate) _appointmentSection(),
         const Divider(height: 32),
         Text('Kebenaran Akses', style: Theme.of(context).textTheme.titleMedium),
         const Text('Kebenaran berdasarkan peranan yang telah disimpan, bukan pilihan belum disahkan.'),
