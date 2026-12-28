@@ -80,6 +80,7 @@ class _RecoverySessionPageState
               'recovery_verified_reset_page',
             ),
             isInvitation: service.isInvitation,
+            verifiedEmail: service.verifiedUserEmail,
             onUpdatePassword:
                 controller.updatePassword,
             onReturnToLogin: () {
