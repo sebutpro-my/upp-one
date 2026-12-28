@@ -63,7 +63,13 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   bool _busy = false;
   bool _verified = false;
   static const _clientEnabled = bool.fromEnvironment('UPP_ONE_STAFF_ONBOARDING');
-  static const _serverVersion = '1.0-ONBOARDING-PRODUCTION-R1';
+  // Only R2 can enable new invitations from this build. R1 remains
+  // compatible for read-only status reconciliation during a closed-gate rollout.
+  static const _serverVersion = '1.0-ONBOARDING-PRODUCTION-R2';
+  static const _statusVersions = {
+    '1.0-ONBOARDING-PRODUCTION-R1',
+    _serverVersion,
+  };
   final _statusId = TextEditingController();
   bool _ready = false;
   bool get _attempted => widget.draft.invitationAttempted;
@@ -411,7 +417,9 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
       if (!current()) return;
       final result = response.data;
       if (response.status != 200 || result is! Map ||
-          result['version'] != _serverVersion || result['request_id'] != requestId) {
+          (send ? result['version'] != _serverVersion
+              : !_statusVersions.contains(result['version'])) ||
+          result['request_id'] != requestId) {
         throw StateError('Unconfirmed registration outcome');
       }
       final completed = result['code'] == 'REGISTRATION_COMPLETED' ||
