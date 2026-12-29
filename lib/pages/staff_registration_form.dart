@@ -63,11 +63,12 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
   bool _busy = false;
   bool _verified = false;
   static const _clientEnabled = bool.fromEnvironment('UPP_ONE_STAFF_ONBOARDING');
-  // Only R2 can enable new invitations from this build. R1 remains
+  // Only R3 can enable new invitations from this build. R1 and R2 remain
   // compatible for read-only status reconciliation during a closed-gate rollout.
-  static const _serverVersion = '1.0-ONBOARDING-PRODUCTION-R2';
+  static const _serverVersion = '1.0-ONBOARDING-PRODUCTION-R3';
   static const _statusVersions = {
     '1.0-ONBOARDING-PRODUCTION-R1',
+    '1.0-ONBOARDING-PRODUCTION-R2',
     _serverVersion,
   };
   final _statusId = TextEditingController();
@@ -468,7 +469,7 @@ class _StaffRegistrationFormState extends State<StaffRegistrationForm> {
           Text('Daftar Kakitangan Baharu', style: AppTypography.headingLarge(dark)),
           const SizedBox(height: 8),
           const Text(_clientEnabled
-              ? 'Onboarding ujian Production terkawal. Penghantaran memerlukan kebenaran pelayan.'
+              ? 'Onboarding Production terkawal. Penghantaran memerlukan kebenaran pelayan.'
               : 'Borang dalam mod semakan. Penghantaran jemputan masih ditutup.'),
           const SizedBox(height: 12),
           AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
