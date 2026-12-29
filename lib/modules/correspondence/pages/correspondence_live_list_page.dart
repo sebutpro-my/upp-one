@@ -90,6 +90,9 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
   bool get _fixedCompleted =>
       widget.destination == CorrespondenceDashboardDestination.completed;
 
+  bool get _dispatchQueue =>
+      widget.destination == CorrespondenceDashboardDestination.dispatchQueue;
+
   static const _statusLabels = <LetterStatus, String>{
     LetterStatus.registered: 'Berdaftar',
     LetterStatus.awaitingMinutes: 'Menunggu minit',
@@ -122,10 +125,12 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
     }
     final direction = switch (widget.destination) {
       CorrespondenceDashboardDestination.incoming => LetterDirection.incoming,
-      CorrespondenceDashboardDestination.outgoing => LetterDirection.outgoing,
+      CorrespondenceDashboardDestination.outgoing ||
+      CorrespondenceDashboardDestination.dispatchQueue => LetterDirection.outgoing,
       _ => null,
     };
-    final status = _fixedCompleted ? LetterStatus.completed :
+    final status = _dispatchQueue ? LetterStatus.registered :
+        _fixedCompleted ? LetterStatus.completed :
         (_status.isEmpty ? null : LetterStatus.values.byName(_status));
     final priority = _priority.isEmpty ? null : LetterPriority.values.byName(_priority);
     final assigned = widget.destination == CorrespondenceDashboardDestination.myActions;
@@ -287,14 +292,16 @@ class _CorrespondenceLiveListPageState extends State<CorrespondenceLiveListPage>
                 unawaited(_apply());
               }),
               const SizedBox(height: 12),
-              _choice('Status', _fixedCompleted ? 'completed' : _status, {
+              _choice('Status', _dispatchQueue ? 'registered' : _fixedCompleted ? 'completed' : _status, {
                 '': 'Semua status',
                 for (final entry in _statusLabels.entries) entry.key.name: entry.value,
-              }, _fixedCompleted ? null : (value) {
+              }, _fixedCompleted || _dispatchQueue ? null : (value) {
                 if (value == null || !widget.allowsAccess()) return;
                 setState(() => _status = value);
                 unawaited(_apply());
               }),
+              if (_dispatchQueue)
+                const Text('Pilih surat keluar berdaftar dan tekan Rekod penghantaran. Hanya surat yang belum dihantar dipaparkan.'),
               if (widget.destination == CorrespondenceDashboardDestination.myActions)
                 const Text('Skop tetap: tugasan aktif yang ditetapkan kepada saya.'),
               if (_error != null) Text(_error!),
