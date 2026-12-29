@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'staff_registration_form.dart';
+import 'staff_batch_onboarding_page.dart';
 import '../core/models/user_role.dart';
 
 import '../core/models/user_access_profile.dart';
@@ -51,6 +52,7 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
   bool _loading = true;
   bool _busy = false;
   bool _failed = false;
+  bool _batchOpen = false;
 
 
   @override
@@ -224,6 +226,12 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_batchOpen && widget.canManage && widget.canCreate && !_loading && !_failed) {
+      return StaffBatchOnboardingPage(onBack: () {
+        setState(() => _batchOpen = false);
+        _load();
+      });
+    }
     if (widget.registrationDraft.isOpen && widget.canManage &&
         widget.canCreate && !_loading && !_failed) {
       return StaffRegistrationForm(
@@ -262,8 +270,13 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
             const SizedBox(height: 12),
             if (widget.canCreate)
               AppButton(label: 'Daftar Kakitangan Baharu', icon: Icons.person_add, onPressed: _busy ? null : () => setState(() => widget.registrationDraft.isOpen = true)),
+            if (widget.canCreate) ...[
+              const SizedBox(height: 8),
+              AppButton(label: 'Pendaftaran Berkelompok', type: AppButtonType.secondary,
+                onPressed: _busy ? null : () => setState(() => _batchOpen = true)),
+            ],
             const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text(bool.fromEnvironment('UPP_ONE_STAFF_ONBOARDING')
-                  ? 'Onboarding ujian Production terkawal. Penghantaran tertakluk kepada kebenaran pelayan.'
+                  ? 'Onboarding Production terkawal. Penghantaran tertakluk kepada kebenaran pelayan.'
                   : 'Borang dalam mod semakan. Penghantaran jemputan masih ditutup.')),
           ],
           if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Tiada rekod sepadan.')),
