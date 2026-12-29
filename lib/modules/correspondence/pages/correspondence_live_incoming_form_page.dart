@@ -10,6 +10,8 @@ import '../controllers/correspondence_live_mutation_controller.dart';
 import '../controllers/correspondence_read_controllers.dart';
 import '../controllers/correspondence_transaction_recovery.dart';
 import '../models/correspondence_models.dart';
+import '../models/correspondence_request_models.dart';
+import '../widgets/correspondence_calendar_field.dart';
 import '../repositories/supabase_correspondence_repository.dart';
 
 bool get _writeReleased => correspondenceRegistrationWritesEnabled;
@@ -47,6 +49,14 @@ class _CorrespondenceLiveIncomingFormPageState
   final _letterDate = TextEditingController();
   final _category = TextEditingController();
   final _notes = TextEditingController();
+  final _fileQuery = TextEditingController();
+  final _repository = SupabaseCorrespondenceRepository();
+  FileReference? _selectedFile;
+  List<FileReference> _fileMatches = const [];
+  bool _fileSearching = false;
+  bool _pickerOpen = false;
+  String? _fileMessage;
+  int _fileTicket = 0;
   LetterPriority _priority = LetterPriority.normal;
   LetterVisibility _visibility = LetterVisibility.restricted;
 
@@ -73,10 +83,11 @@ class _CorrespondenceLiveIncomingFormPageState
 
   List<TextEditingController> get _fields => [
     _registration, _reference, _subject, _sender, _recipient,
-    _receivedDate, _letterDate, _category, _notes,
+    _receivedDate, _letterDate, _category, _notes, _fileQuery,
   ];
 
   IncomingRegistrationInput get _input => IncomingRegistrationInput(
+    fileReferenceId: _selectedFile?.id,
     registrationNumber: _registration.text,
     referenceNumber: _reference.text,
     subject: _subject.text,
@@ -106,6 +117,7 @@ class _CorrespondenceLiveIncomingFormPageState
     if (draft == null) {
       return;
     }
+    _selectedFile = draft.selectedFile;
     _registration.text = draft.registrationNumber;
     _reference.text = draft.referenceNumber;
     _subject.text = draft.subject;
@@ -125,6 +137,7 @@ class _CorrespondenceLiveIncomingFormPageState
       return;
     }
     widget.recovery.saveIncomingDraft(widget.scope.identity, (
+      selectedFile: _selectedFile,
       registrationNumber: _registration.text,
       referenceNumber: _reference.text,
       subject: _subject.text,
@@ -175,7 +188,7 @@ class _CorrespondenceLiveIncomingFormPageState
       RpcJson.date(text);
       return null;
     } catch (_) {
-      return 'Masukkan tarikh sah (YYYY-MM-DD).';
+      return 'Pilih tarikh yang sah.';
     }
   }
 
@@ -205,18 +218,93 @@ class _CorrespondenceLiveIncomingFormPageState
     bool requiredField = false,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(
-      controller: controller,
-      enabled: _canEdit,
-      maxLength: 10,
-      decoration: InputDecoration(
-        labelText: requiredField ? '$label *' : label,
-        hintText: 'YYYY-MM-DD',
-        border: const OutlineInputBorder(),
-      ),
+    child: CorrespondenceCalendarField(
+      value: controller.text, label: label, requiredField: requiredField,
+      canEdit: () => _canEdit,
       validator: (value) => _dateError(value, requiredField),
-      onChanged: (_) => _changed(),
+      onChanged: (value) {
+        if (!_canEdit) return;
+        controller.text = value;
+        _changed();
+      },
     ),
+  );
+
+  Future<void> _searchFiles() async {
+    if (!_canEdit || _fileSearching) return;
+    final query = _fileQuery.text.trim();
+    if (query.runes.length > 200 || query.runes.any(
+        (code) => code < 32 || (code >= 127 && code <= 159))) {
+      setState(() => _fileMessage = 'Carian tidak sah.');
+      return;
+    }
+    final ticket = ++_fileTicket;
+    setState(() {
+      _fileSearching = true;
+      _fileMatches = const [];
+      _fileMessage = null;
+    });
+    try {
+      final page = await _repository.listFiles(
+        CorrespondenceRequest.listFiles(search: query.isEmpty ? null : query,
+            activeOnly: true, limit: 30),
+        expectedIdentity: widget.scope.identity,
+      );
+      if (!_canEdit || ticket != _fileTicket) return;
+      setState(() {
+        _fileMatches = page.items.where((file) => file.isActive).toList();
+        _fileMessage = _fileMatches.isEmpty ? 'Tiada fail aktif sepadan.' :
+            page.hasMore ? 'Perincikan carian untuk melihat padanan lain.' : null;
+      });
+    } catch (_) {
+      if (_canEdit && ticket == _fileTicket) {
+        setState(() => _fileMessage = 'Carian tidak tersedia. Cuba semula.');
+      }
+    } finally {
+      if (mounted && ticket == _fileTicket) {
+        setState(() => _fileSearching = false);
+      }
+    }
+  }
+
+  Widget _filePicker() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Fail rujukan (pilihan)'),
+      if (_selectedFile != null) ...[
+        Text('${_selectedFile!.fileNumber} — ${_selectedFile!.title}'),
+        TextButton(onPressed: !_canEdit ? null : () {
+          setState(() { _selectedFile = null; _pickerOpen = false; });
+          _changed();
+        }, child: const Text('Buang pilihan fail')),
+      ] else ...[
+        OutlinedButton(onPressed: !_canEdit || _fileSearching ? null : () {
+          setState(() => _pickerOpen = !_pickerOpen);
+          if (_pickerOpen) unawaited(_searchFiles());
+        }, child: Text(_pickerOpen ? 'Tutup carian fail' : 'Pilih fail sedia ada')),
+        if (_pickerOpen) ...[
+          TextField(controller: _fileQuery, maxLength: 200,
+            enabled: _canEdit && !_fileSearching,
+            decoration: const InputDecoration(labelText: 'Nombor fail / tajuk'),
+            onChanged: (_) => setState(() {
+              _fileMatches = const []; _fileMessage = null;
+            }),
+            onSubmitted: (_) => unawaited(_searchFiles())),
+          OutlinedButton(onPressed: _canEdit && !_fileSearching ? _searchFiles : null,
+            child: const Text('Cari fail')),
+          if (_fileSearching) const LinearProgressIndicator(),
+          if (_fileMessage != null) Text(_fileMessage!),
+          for (final file in _fileMatches)
+            TextButton(onPressed: !_canEdit || _fileSearching ? null : () {
+              setState(() {
+                _selectedFile = file; _pickerOpen = false; _fileMatches = const [];
+              });
+              _changed();
+            }, child: Text('${file.fileNumber} — ${file.title}')),
+        ],
+      ],
+      const SizedBox(height: 12),
+    ],
   );
 
   void _review() {
@@ -238,8 +326,14 @@ class _CorrespondenceLiveIncomingFormPageState
     for (final field in _fields) {
       field.clear();
     }
+    ++_fileTicket;
     widget.recovery.clearIncomingDraft();
     setState(() {
+      _selectedFile = null;
+      _fileMatches = const [];
+      _fileSearching = false;
+      _pickerOpen = false;
+      _fileMessage = null;
       _priority = LetterPriority.normal;
       _visibility = LetterVisibility.restricted;
       _reviewed = false;
@@ -249,12 +343,29 @@ class _CorrespondenceLiveIncomingFormPageState
     });
   }
 
+  Future<bool> _selectedFileStillAvailable(FileReference file) async {
+    CorrespondenceCursor? cursor;
+    for (var i = 0; i < 20; i++) {
+      final page = await _repository.listFiles(
+        CorrespondenceRequest.listFiles(search: file.fileNumber,
+            activeOnly: true, limit: 100, cursor: cursor),
+        expectedIdentity: widget.scope.identity,
+      );
+      if (!_allowed || _selectedFile?.id != file.id) return false;
+      if (page.items.any((item) => item.id == file.id && item.isActive)) return true;
+      cursor = page.nextCursor;
+      if (cursor == null) break;
+    }
+    return false;
+  }
+
   Future<void> _submit() async {
     if (!_canEdit || !_reviewed || !_writeReleased ||
         !_transaction.canRegister || !(_form.currentState?.validate() ?? false) ||
         !_input.isValid) {
       return;
     }
+    if (_fileSearching) return;
     final input = _input;
     setState(() {
       _busy = true;
@@ -262,6 +373,24 @@ class _CorrespondenceLiveIncomingFormPageState
       _message = null;
     });
     try {
+      final file = _selectedFile;
+      if (file != null) {
+        bool available = false;
+        try {
+          available = await _selectedFileStillAvailable(file);
+        } catch (_) {
+          // A failed catalogue read is not proof of an active selection.
+        }
+        if (!_allowed) return;
+        if (!available) {
+          setState(() {
+            _reviewed = false;
+            _message = 'Fail belum dapat disahkan sebagai aktif. Pilih fail lain atau semak semula.';
+          });
+          return;
+        }
+      }
+      if (!_allowed) return;
       final accepted = await _transaction.register(input);
       if (_allowed && !accepted && !_transaction.hasPendingTransaction) {
         _message = 'Permintaan tidak tersedia. Sila semak akses dan sesi.';
@@ -397,6 +526,7 @@ class _CorrespondenceLiveIncomingFormPageState
             Text('Nombor pendaftaran: ${proof.record.registrationNumber ?? "—"}'),
             Text('Tajuk: ${proof.record.subject}'),
             Text('Versi rekod: ${proof.record.version}'),
+            Text(proof.record.fileReferenceId == null ? 'Tiada fail dipautkan' : 'Fail rujukan dipautkan dan disahkan'),
             OutlinedButton(
               onPressed: _busy ? null : _acknowledgeVerified,
               child: const Text('Akui rekod disahkan'),
@@ -465,6 +595,7 @@ class _CorrespondenceLiveIncomingFormPageState
                 const SizedBox(height: 12),
                 _text(_registration, 'Nombor pendaftaran', 200, requiredField: true),
                 _text(_reference, 'Nombor rujukan surat', 200),
+                _filePicker(),
                 _date(_receivedDate, 'Tarikh terima', requiredField: true),
                 _date(_letterDate, 'Tarikh surat'),
                 _text(_subject, 'Tajuk surat', 500, requiredField: true, lines: 2),
@@ -513,7 +644,7 @@ class _CorrespondenceLiveIncomingFormPageState
                   child: const Text('Semak borang'),
                 ),
                 ElevatedButton(
-                  onPressed: _canEdit && _reviewed && _writeReleased &&
+                  onPressed: _canEdit && !_fileSearching && _reviewed && _writeReleased &&
                           _transaction.canRegister
                       ? () => unawaited(_submit()) : null,
                   child: Text(_writeReleased ? 'Simpan' : 'Simpan (belum diaktifkan)'),

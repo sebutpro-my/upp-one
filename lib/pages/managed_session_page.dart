@@ -1263,7 +1263,10 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                   );
                 } else if (isUnitHead) {
                   content = UnitHeadDashboardPage(
-                    permissions: Set<String>.unmodifiable(items.map((item) => item.permissionCode)),
+                    permissions: Set<String>.unmodifiable({
+                      ...items.map((item) => item.permissionCode),
+                      if (canManage) 'accounts.manage',
+                    }),
                     onOpenStaff: canView ? () => select(AppDestination.staff) : null,
                     onOpenProfile: () => select(AppDestination.profile),
                   );
@@ -1287,6 +1290,9 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                   content = OperationalSupportDashboardPage(
                     permissions: operationalPermissions,
                     onOpenProfile: () => select(AppDestination.profile),
+                    onOpenCorrespondence: canOpenCorrespondence &&
+                        operationalPermissions.contains('correspondence.update')
+                        ? () => select(AppDestination.correspondence) : null,
                   );
                 } else if (isFinance) {
                   content = FinanceDashboardPage(

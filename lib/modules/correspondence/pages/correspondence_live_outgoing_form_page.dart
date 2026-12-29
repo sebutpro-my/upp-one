@@ -13,6 +13,7 @@ import '../controllers/correspondence_live_mutation_controller.dart';
 import '../controllers/correspondence_read_controllers.dart';
 import '../controllers/correspondence_transaction_recovery.dart';
 import '../models/correspondence_models.dart';
+import '../widgets/correspondence_calendar_field.dart';
 import '../repositories/supabase_correspondence_repository.dart';
 
 bool get _writeReleased => correspondenceRegistrationWritesEnabled;
@@ -201,7 +202,7 @@ class _CorrespondenceLiveOutgoingFormPageState
       RpcJson.date(text);
       return null;
     } catch (_) {
-      return 'Masukkan tarikh sah (YYYY-MM-DD).';
+      return 'Pilih tarikh yang sah.';
     }
   }
 
@@ -231,17 +232,15 @@ class _CorrespondenceLiveOutgoingFormPageState
     bool requiredField = false,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(
-      controller: controller,
-      enabled: _canEdit,
-      maxLength: 10,
-      decoration: InputDecoration(
-        labelText: requiredField ? '$label *' : label,
-        hintText: 'YYYY-MM-DD',
-        border: const OutlineInputBorder(),
-      ),
+    child: CorrespondenceCalendarField(
+      value: controller.text, label: label, requiredField: requiredField,
+      canEdit: () => _canEdit,
       validator: (value) => _dateError(value, requiredField),
-      onChanged: (_) => _changed(),
+      onChanged: (value) {
+        if (!_canEdit) return;
+        controller.text = value;
+        _changed();
+      },
     ),
   );
 

@@ -27,6 +27,11 @@ typedef CorrespondenceTransactionSnapshot = ({
   CorrespondenceMutationResult? result,
 });
 
+/// Completion receipt identification; does not infer success from submission.
+bool isPicCompletion(CorrespondenceTransactionSnapshot snapshot) =>
+    snapshot.request.rpcName == 'update_correspondence_assignment' &&
+    snapshot.request.params['p_status'] == 'completed';
+
 /// UI-only draft; independent of the transaction slot and never serialized.
 typedef LiveFileEditorDraft = ({
   FileReference? original,
@@ -37,6 +42,7 @@ typedef LiveFileEditorDraft = ({
 
 /// Unsaved official incoming form; memory only, separate from RPC state.
 typedef LiveIncomingEditorDraft = ({
+  FileReference? selectedFile,
   String registrationNumber,
   String referenceNumber,
   String subject,

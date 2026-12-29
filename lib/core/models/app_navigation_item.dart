@@ -42,6 +42,11 @@ class AppNavigationItem {
   static List<AppNavigationItem> visibleItems(
     bool Function(String permissionCode) allows,
   ) => List<AppNavigationItem>.unmodifiable(
-    items.where((item) => allows(item.permissionCode)),
+    items.where((item) => allows(item.permissionCode)).map((item) =>
+      item.destination == AppDestination.staff && !allows('accounts.manage')
+        ? const AppNavigationItem(destination: AppDestination.staff,
+            label: 'Direktori Kakitangan', permissionCode: 'accounts.view',
+            available: true)
+        : item),
   );
 }

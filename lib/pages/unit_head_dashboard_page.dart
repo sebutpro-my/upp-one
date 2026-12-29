@@ -358,8 +358,9 @@ class UnitHeadDashboardPage extends StatelessWidget {
                         icon: const Icon(
                           Icons.people_outline,
                         ),
-                        label: const Text(
-                          'Pengurusan Kakitangan',
+                        label: Text(
+                          permissions.contains('accounts.manage')
+                              ? 'Pengurusan Kakitangan' : 'Direktori Kakitangan',
                         ),
                       ),
                     if (onOpenProfile != null)

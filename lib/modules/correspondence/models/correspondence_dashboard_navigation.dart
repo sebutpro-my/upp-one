@@ -10,6 +10,7 @@ enum CorrespondenceDashboardDestination {
   completed,
   search,
   files,
+  dispatchQueue,
 }
 
 extension CorrespondenceDashboardNavigation on CorrespondenceDashboardDestination {
@@ -21,10 +22,13 @@ extension CorrespondenceDashboardNavigation on CorrespondenceDashboardDestinatio
     CorrespondenceDashboardDestination.completed => 'Rekod Selesai',
     CorrespondenceDashboardDestination.search => 'Carian Surat',
     CorrespondenceDashboardDestination.files => 'Pengurusan Fail',
+    CorrespondenceDashboardDestination.dispatchQueue => 'Menunggu Penghantaran',
   };
 
   bool allows(Set<String> permissions) =>
-      permissions.contains('correspondence.view');
+      permissions.contains('correspondence.view') &&
+      (this != CorrespondenceDashboardDestination.dispatchQueue ||
+          permissions.contains('correspondence.update'));
 
   /// The dashboard request is for recent visible active records, not totals.
   CorrespondenceRequest readRequest() => switch (this) {
@@ -40,5 +44,8 @@ extension CorrespondenceDashboardNavigation on CorrespondenceDashboardDestinatio
       CorrespondenceRequest.list(status: LetterStatus.completed),
     CorrespondenceDashboardDestination.search => CorrespondenceRequest.list(),
     CorrespondenceDashboardDestination.files => CorrespondenceRequest.listFiles(),
+    CorrespondenceDashboardDestination.dispatchQueue =>
+      CorrespondenceRequest.list(direction: LetterDirection.outgoing,
+          status: LetterStatus.registered),
   };
 }

@@ -9,6 +9,7 @@ import '../controllers/correspondence_read_controllers.dart';
 import '../controllers/correspondence_transaction_recovery.dart';
 import '../models/correspondence_models.dart';
 import '../models/correspondence_request_models.dart';
+import '../widgets/correspondence_calendar_field.dart';
 import '../repositories/supabase_correspondence_repository.dart';
 
 class CorrespondenceLiveWorkflowPanel extends StatefulWidget {
@@ -406,6 +407,17 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
         },
       );
 
+  Widget _calendar(String key, String label, {bool withTime = false}) =>
+      CorrespondenceCalendarField(
+        value: _fields[key] ?? '', label: label, withTime: withTime,
+        canEdit: () => _action != null && _eligible(_action!) && _idle && !_busy,
+        onChanged: (value) {
+          if (_action == null || !_eligible(_action!) || !_idle || _busy) return;
+          setState(() { _fields[key] = value; _confirmed = false; });
+          _saveDraft();
+        },
+      );
+
   Widget _choice(String label, String? current, Map<String, String> values,
       ValueChanged<String?> changed) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,7 +437,7 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
       return [
         _field('subject', 'Tajuk', 500), _field('sender', 'Pengirim', 500),
         _field('recipient', 'Penerima', 500), _field('reference_number', 'No. rujukan', 200),
-        _field('letter_date', 'Tarikh surat (YYYY-MM-DD)', 10),
+        _calendar('letter_date', 'Tarikh surat'),
         _field('category', 'Kategori', 100),
         _choice('Keutamaan', _fields['priority'], const {
           'normal': 'Biasa', 'urgent': 'Segera', 'critical': 'Kritikal',
@@ -471,7 +483,7 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
       }),
         _field('destination', 'Destinasi', 500), _field('tracking_reference', 'No. penjejakan (pilihan)', 200),
         _field('notes', 'Catatan (pilihan)', 4000, lines: 3),
-        _field('dispatched_at', 'Tarikh/masa MYT (YYYY-MM-DD HH:mm, pilihan)', 16),
+        _calendar('dispatched_at', 'Tarikh / masa penghantaran (MYT)', withTime: true),
         const Text('Kosongkan masa untuk gunakan masa semasa. Bukti PDF belum tersedia.'),
       ];
     }
@@ -493,7 +505,7 @@ class _PanelState extends State<CorrespondenceLiveWorkflowPanel> {
               _saveDraft();
             },
           ),
-        _field('due_date', 'Tarikh sasaran (YYYY-MM-DD, pilihan)', 10),
+        _calendar('due_date', 'Tarikh sasaran (pilihan)'),
       ],
       if (const {'revoke', 'start', 'finish'}.contains(action))
         _choice('Penetapan PIC', _assignmentId, {

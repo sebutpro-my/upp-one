@@ -14,6 +14,7 @@ const _other = AccessSessionIdentity(
   sessionId: '00000000-0000-4000-8000-000000000003',
 );
 const LiveIncomingEditorDraft _draft = (
+  selectedFile: null,
   registrationNumber: 'UJIAN/001',
   referenceNumber: 'REF/01',
   subject: 'Surat rekaan',

@@ -22,6 +22,7 @@ IncomingRegistrationInput _input({
   String number = ' UJIAN/001 ',
   String received = '2026-12-01',
   String subject = ' Surat rekaan ',
+  String? fileReferenceId,
 }) => IncomingRegistrationInput(
   registrationNumber: number,
   receivedDate: received,
@@ -29,6 +30,7 @@ IncomingRegistrationInput _input({
   sender: ' Pengirim ',
   recipient: ' Penerima ',
   referenceNumber: ' REF/001 ',
+  fileReferenceId: fileReferenceId,
   notes: ' Catatan rekaan ',
 );
 
@@ -40,12 +42,13 @@ JsonMap _result({bool replay = false}) => {
 
 JsonMap _record({
   String id = _id, int version = 1, String number = 'UJIAN/001',
+  String? fileReferenceId,
 }) => {
   'id': id,
   'direction': 'incoming',
   'registration_number': number,
   'reference_number': 'REF/001',
-  'file_reference_id': null,
+  'file_reference_id': fileReferenceId,
   'subject': 'Surat rekaan',
   'sender': 'Pengirim',
   'recipient': 'Penerima',
@@ -195,6 +198,19 @@ void main() {
     expect(h.calls.last.params['p_id'], _id);
     expect(tx.acknowledgeVerified(proof), isTrue);
     expect(tx.hasPendingTransaction, isFalse);
+  });
+
+  test('E2 — incoming file reference is sent and must match verified record', () async {
+    final tx = h.controller();
+    expect(await tx.register(_input(fileReferenceId: 'invalid')), isFalse);
+    expect(h.calls, isEmpty);
+    expect(await tx.register(_input(fileReferenceId: _other)), isTrue);
+    expect(RpcJson.object(h.calls.single.params['p_data'])['file_reference_id'], _other);
+    expect(await tx.verify(), isNull);
+    h.respond = (_, _) async => _record(fileReferenceId: _other);
+    final proof = await tx.verify();
+    expect(proof?.record.fileReferenceId, _other);
+    expect(tx.acknowledgeVerified(proof!), isTrue);
   });
 
   test('IR05 — record mismatch preserves the transaction', () async {

@@ -42,6 +42,7 @@ class AdministrativeSettingsPage extends StatelessWidget {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final canManageSettings = permissions.contains('settings.manage');
+    final canManageAccounts = permissions.contains('accounts.manage');
     final canViewAccounts = permissions.contains('accounts.view');
     final canViewAudit = permissions.contains('audit.view');
     final staffAction = onOpenStaff;
@@ -101,7 +102,7 @@ class AdministrativeSettingsPage extends StatelessWidget {
               ]),
               if (canViewAccounts) ...[
                 const SizedBox(height: 16),
-                _section(isDark, 'Pengurusan Pengguna', [
+                _section(isDark, canManageAccounts ? 'Pengurusan Pengguna' : 'Direktori Kakitangan', [
                   Text(
                     'Semak akaun dan maklumat kakitangan. Tindakan pengurusan tertakluk kepada permission masing-masing.',
                     style: AppTypography.bodyMedium(isDark),
@@ -111,7 +112,7 @@ class AdministrativeSettingsPage extends StatelessWidget {
                       key: const Key('administrative_settings_open_staff'),
                       onPressed: staffAction,
                       icon: const Icon(Icons.people_outline),
-                      label: const Text('Buka Pengurusan Kakitangan'),
+                      label: Text(canManageAccounts ? 'Buka Pengurusan Kakitangan' : 'Buka Direktori Kakitangan'),
                     )
                   else
                     Text(

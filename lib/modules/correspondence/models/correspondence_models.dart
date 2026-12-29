@@ -355,3 +355,32 @@ class CorrespondencePage<T> {
     return CorrespondencePage._(items, more, cursor);
   }
 }
+
+/// A receipt for one's own completed assignment, never a full letter.
+class OwnCompletedAssignment {
+  const OwnCompletedAssignment._({
+    required this.assignmentId, required this.assignedAt,
+    required this.completedAt, this.dueDate, this.resolutionNotes,
+  });
+  final String assignmentId;
+  final String assignedAt;
+  final String completedAt;
+  final String? dueDate;
+  final String? resolutionNotes;
+
+  factory OwnCompletedAssignment.fromJson(Object? value) {
+    final row = RpcJson.object(value);
+    const allowed = {'assignment_id', 'assigned_at', 'completed_at',
+      'due_date', 'resolution_notes'};
+    if (row.keys.any((key) => !allowed.contains(key))) {
+      throw const FormatException('Unexpected assignment history fields');
+    }
+    return OwnCompletedAssignment._(
+      assignmentId: RpcJson.uuid(RpcJson.text(row, 'assignment_id')),
+      assignedAt: RpcJson.timestamp(RpcJson.text(row, 'assigned_at')),
+      completedAt: RpcJson.timestamp(RpcJson.text(row, 'completed_at')),
+      dueDate: RpcJson.optionalDate(row, 'due_date'),
+      resolutionNotes: RpcJson.optionalText(row, 'resolution_notes'),
+    );
+  }
+}
