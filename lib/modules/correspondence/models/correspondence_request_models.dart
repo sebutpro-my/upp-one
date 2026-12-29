@@ -41,6 +41,10 @@ class CorrespondenceRequest {
       ..._page(limit, cursor),
     });
   }
+  factory CorrespondenceRequest.listOwnCompletedAssignments({
+    int limit = 20, CorrespondenceCursor? cursor,
+  }) => CorrespondenceRequest._('list_my_completed_correspondence_assignments',
+      _page(limit, cursor));
   factory CorrespondenceRequest.get(String id) =>
       CorrespondenceRequest._('get_correspondence', {'p_id': RpcJson.uuid(id)});
   factory CorrespondenceRequest.workflow(String id) =>
