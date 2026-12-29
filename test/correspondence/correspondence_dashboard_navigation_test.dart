@@ -4,8 +4,8 @@ import 'package:upp_one/modules/correspondence/models/correspondence_dashboard_n
 void main() {
   const destinations = CorrespondenceDashboardDestination.values;
   const labels = ['Surat Menyurat', 'Surat Masuk', 'Surat Keluar',
-    'Tindakan Saya', 'Rekod Selesai', 'Carian Surat', 'Pengurusan Fail'];
-  test('all seven destinations have distinct expected labels', () {
+    'Tindakan Saya', 'Rekod Selesai', 'Carian Surat', 'Pengurusan Fail', 'Menunggu Penghantaran'];
+  test('all destinations have distinct expected labels', () {
     expect(destinations.map((d) => d.label).toList(), labels);
     expect(labels.toSet().length, destinations.length);
   });
@@ -14,9 +14,11 @@ void main() {
       expect(destination.allows(const {}), isFalse);
       expect(destination.allows(const {'dashboard.view'}), isFalse);
       expect(destination.allows(const {'correspondence.create'}), isFalse);
-      expect(destination.allows(const {'correspondence.view'}), isTrue);
+      final dispatch = destination == CorrespondenceDashboardDestination.dispatchQueue;
+      expect(destination.allows(const {'correspondence.view'}), !dispatch);
       expect(destination.allows(const {'correspondence.view',
-        'correspondence.create'}), isTrue);
+        'correspondence.create'}), !dispatch);
+      expect(destination.allows(const {'correspondence.view', 'correspondence.update'}), isTrue);
     });
     test('${destination.name}: exact read request contract', () {
       final request = destination.readRequest();
@@ -31,10 +33,11 @@ void main() {
         if (!isFiles) ...{
           'p_direction': switch (destination) {
             CorrespondenceDashboardDestination.incoming => 'incoming',
-            CorrespondenceDashboardDestination.outgoing => 'outgoing',
+            CorrespondenceDashboardDestination.outgoing || CorrespondenceDashboardDestination.dispatchQueue => 'outgoing',
             _ => null,
           },
-          'p_status': destination == CorrespondenceDashboardDestination.completed ? 'completed' : null,
+          'p_status': destination == CorrespondenceDashboardDestination.completed ? 'completed' :
+              destination == CorrespondenceDashboardDestination.dispatchQueue ? 'registered' : null,
           'p_priority': null,
           'p_file_reference_id': null,
           'p_date_from': null,
