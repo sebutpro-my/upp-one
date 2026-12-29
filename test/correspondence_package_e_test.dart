@@ -49,7 +49,16 @@ void main() {
     await tester.tap(find.byTooltip('Kosongkan tarikh'));
     expect(edited, '');
     await tester.pumpWidget(field(false));
-    expect(tester.widget<IconButton>(find.byTooltip('Buka kalendar')).onPressed, isNull);
+    final calendarButton = find.widgetWithIcon(
+      IconButton,
+      Icons.calendar_today,
+    );
+
+    expect(calendarButton, findsOneWidget);
+    expect(
+      tester.widget<IconButton>(calendarButton).onPressed,
+      isNull,
+    );
   });
 
   test('E2 directory label is permission-derived, no permission change', () {
