@@ -14,6 +14,7 @@ import 'correspondence_live_file_page.dart';
 import 'correspondence_live_incoming_form_page.dart';
 import 'correspondence_live_outgoing_form_page.dart';
 import 'correspondence_live_dashboard.dart';
+import '../widgets/correspondence_own_history_panel.dart';
 import 'correspondence_detail_page.dart';
 import 'correspondence_file_management_page.dart';
 import '../repositories/correspondence_simulated_file_references.dart';
@@ -150,7 +151,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         for (final destination in _liveDestinations) {
           if (destination != CorrespondenceDashboardDestination.files &&
               destination.name == liveName &&
-              destination.allows(widget.permissions)) {
+              _allowsLiveDestination(destination)) {
             final recordId = data['live_detail_id'];
             if (recordId != null) {
               if (recordId is! String) {
@@ -191,7 +192,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         return;
       }
       for (final destination in CorrespondenceDashboardDestination.values) {
-        if (destination.name == data['destination'] &&
+        if (destination != CorrespondenceDashboardDestination.dispatchQueue && destination.name == data['destination'] &&
             destination.allows(widget.permissions)) {
           _startCreatingFile = false;
           _destination = destination;
@@ -544,12 +545,19 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
     CorrespondenceDashboardDestination.completed,
     CorrespondenceDashboardDestination.search,
     CorrespondenceDashboardDestination.files,
+    CorrespondenceDashboardDestination.dispatchQueue,
   ];
+
+  bool _allowsLiveDestination(CorrespondenceDashboardDestination destination) =>
+      destination.allows(widget.permissions) &&
+      (destination != CorrespondenceDashboardDestination.dispatchQueue ||
+          (correspondenceReleaseEnabled &&
+           widget.allowsLiveWorkflowAction?.call('dispatch') == true));
 
   void _openLiveRead(CorrespondenceDashboardDestination destination) {
     if (!mounted || !widget.allowsAccess() ||
         _runtime?.isAvailable != true ||
-        !destination.allows(widget.permissions) ||
+        !_allowsLiveDestination(destination) ||
         !_liveDestinations.contains(destination)) {
       return;
     }
@@ -967,7 +975,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           allowsAccess: () => mounted &&
               identical(_runtime, runtime) && runtime.isAvailable &&
               widget.allowsAccess() && _liveDestination == liveDestination &&
-              liveDestination.allows(widget.permissions),
+              _allowsLiveDestination(liveDestination),
           allowsCreate: () => mounted &&
               identical(_runtime, runtime) && runtime.isAvailable &&
               widget.allowsAccess() && _liveDestination == liveDestination &&
@@ -998,7 +1006,7 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
           if (mounted && identical(_runtime, runtime) &&
               runtime.isAvailable && widget.allowsAccess() &&
               _liveDestination == liveDestination &&
-              liveDestination.allows(widget.permissions)) {
+              _allowsLiveDestination(liveDestination)) {
             if (_liveDetailId != id) {
               widget.transactionRecovery?.clearWorkflowDraft();
             }
@@ -1011,17 +1019,17 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
         allowsAccess: () => mounted &&
             identical(_runtime, runtime) && runtime.isAvailable &&
             widget.allowsAccess() && _liveDestination == liveDestination &&
-            liveDestination.allows(widget.permissions),
+            _allowsLiveDestination(liveDestination),
         allowsDocumentAction: (permission) => mounted &&
             identical(_runtime, runtime) && runtime.isAvailable &&
             widget.allowsAccess() && _liveDestination == liveDestination &&
-            liveDestination.allows(widget.permissions) &&
+            _allowsLiveDestination(liveDestination) &&
             widget.permissions.contains(permission) &&
             widget.allowsDocumentAction?.call(permission) == true,
         allowsLiveWorkflowAction: (operation) => mounted &&
             identical(_runtime, runtime) && runtime.isAvailable &&
             widget.allowsAccess() && _liveDestination == liveDestination &&
-            liveDestination.allows(widget.permissions) &&
+            _allowsLiveDestination(liveDestination) &&
             widget.allowsLiveWorkflowAction?.call(operation) == true,
         onBack: () {
           if (mounted) {
@@ -1168,7 +1176,9 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(switch (phase) {
-                    CorrespondenceTransactionPhase.confirmed => 'Tindakan surat telah disahkan oleh pelayan.',
+                    CorrespondenceTransactionPhase.confirmed => isPicCompletion(snapshot)
+                        ? 'Tugasan PIC berjaya diselesaikan. Semak Sejarah Tugasan Saya.'
+                        : 'Tindakan surat telah disahkan oleh pelayan.',
                     CorrespondenceTransactionPhase.rejected => 'Tindakan surat telah ditolak oleh pelayan.',
                     CorrespondenceTransactionPhase.conflict => 'Rekod berubah. Buka semula rekod berkenaan.',
                     CorrespondenceTransactionPhase.dispatched => 'Transaksi surat sedang diproses.',
@@ -1226,6 +1236,14 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                 onOpen: _openLiveRead,
               ),
               const Divider(),
+              if (correspondenceReleaseEnabled &&
+                  widget.allowsPicAction?.call() == true)
+                CorrespondenceOwnHistoryPanel(
+                  key: ValueKey(_runtime!.scope),
+                  scope: _runtime!.scope,
+                  allowsAccess: () => mounted && _runtime?.isAvailable == true &&
+                      widget.allowsAccess() && widget.allowsPicAction?.call() == true,
+                ),
               if (_canLiveIncoming) ...[
                 OutlinedButton.icon(
                   onPressed: _openLiveIncoming,
@@ -1245,11 +1263,12 @@ class _CorrespondenceModulePageState extends State<CorrespondenceModulePage> {
                 const SizedBox(height: 8),
               ],
               for (final destination in _liveDestinations)
+                if (_allowsLiveDestination(destination))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: OutlinedButton.icon(
                     onPressed: widget.allowsAccess() &&
-                            destination.allows(widget.permissions)
+                            _allowsLiveDestination(destination)
                         ? () => _openLiveRead(destination)
                         : null,
                     icon: const Icon(Icons.search),
