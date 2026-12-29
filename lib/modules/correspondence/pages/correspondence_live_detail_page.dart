@@ -24,6 +24,7 @@ import '../services/correspondence_document_access_service.dart';
 import '../services/correspondence_pdf_picker_service.dart';
 import '../services/correspondence_pdf_upload_service.dart';
 import '../widgets/correspondence_document_list_panel.dart';
+import '../widgets/correspondence_calendar_field.dart';
 import '../widgets/correspondence_pdf_upload_panel.dart';
 import 'correspondence_live_workflow_panel.dart';
 
@@ -189,7 +190,9 @@ class _CorrespondenceLiveDetailPageState
     _auditHistory = CorrespondenceAuditHistoryController(
       _detail, repository, allowsAudit: () => _allowsAction('audit'),
     );
-    _changes = Listenable.merge([_detail, _statusHistory, _auditHistory]);
+    _changes = Listenable.merge([
+      _detail, _statusHistory, _auditHistory, widget.liveMutation,
+    ]);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _detail.canRead) {
         unawaited(_reload());
@@ -374,6 +377,32 @@ class _CorrespondenceLiveDetailPageState
       animation: _changes,
       builder: (context, _) {
         final active = widget.allowsAccess() && _detail.canRead;
+        final snapshot = active && _allowsAction('finish')
+            ? widget.liveMutation?.workflowTransaction(widget.recordId) : null;
+        if (snapshot != null && isPicCompletion(snapshot) &&
+            (snapshot.phase == CorrespondenceTransactionPhase.confirmed ||
+             snapshot.phase == CorrespondenceTransactionPhase.outcomeUnknown)) {
+          final confirmed = snapshot.phase == CorrespondenceTransactionPhase.confirmed;
+          return ListView(padding: const EdgeInsets.all(20), children: [
+            AppCard(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Icon(confirmed ? Icons.check_circle_outline : Icons.info_outline, size: 44),
+                Text(confirmed ? 'Tugasan PIC berjaya diselesaikan'
+                    : 'Keputusan penyelesaian belum dapat disahkan.'),
+                Text(confirmed
+                    ? 'Catatan tindakan telah disimpan. Akses surat terhad tamat apabila penugasan selesai. Semak Sejarah Tugasan Saya di Dashboard Surat Menyurat.'
+                    : 'Jangan ulang tindakan. Semak Sejarah Tugasan Saya dan rujuk pentadbir untuk pengesahan transaksi.'),
+                OutlinedButton(onPressed: () {
+                  if (!_allowsAction('finish')) return;
+                  if (confirmed && widget.liveMutation?.acknowledgeWorkflow(
+                      widget.recordId, snapshot.generation, conflictRead: false) != true) return;
+                  widget.onBack();
+                }, child: Text(confirmed ? 'Akui dan kembali ke senarai' : 'Kembali ke senarai')),
+              ],
+            )),
+          ]);
+        }
         final record = active ? _detail.record : null;
         final workflow = active ? _detail.workflow : null;
         return ListView(
@@ -415,11 +444,11 @@ class _CorrespondenceLiveDetailPageState
                 _field('Status', _status(record.status)),
                 _field('Nombor pendaftaran', record.registrationNumber),
                 _field('Nombor rujukan', record.referenceNumber),
-                _field('Tarikh surat', record.letterDate),
+                _field('Tarikh surat', correspondenceDateDisplay(record.letterDate ?? '')),
                 if (record.direction == LetterDirection.incoming)
-                  _field('Tarikh terima', record.receivedDate),
+                  _field('Tarikh terima', correspondenceDateDisplay(record.receivedDate ?? '')),
                 if (record.direction == LetterDirection.outgoing)
-                  _field('Tarikh keluar', record.outgoingDate),
+                  _field('Tarikh keluar', correspondenceDateDisplay(record.outgoingDate ?? '')),
                 _field('Kategori', record.category),
                 _field('Keutamaan', switch (record.priority) {
                   LetterPriority.normal => 'Biasa',
@@ -456,7 +485,7 @@ class _CorrespondenceLiveDetailPageState
                     _field('ID pengguna PIC', assignment.assigneeUserId),
                     _field('Arahan', assignment.instruction),
                     _field('Status tindakan', _assignmentStatus(assignment.status)),
-                    _field('Tarikh sasaran', assignment.dueDate),
+                    _field('Tarikh sasaran', correspondenceDateDisplay(assignment.dueDate ?? '')),
                     _field('Catatan tindakan', assignment.resolutionNotes),
                     _field('Versi penetapan', assignment.version.toString()),
                     const Divider(),
