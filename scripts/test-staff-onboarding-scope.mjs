@@ -58,6 +58,10 @@ function runtime(overrides = {}, options = {}) {
     if (key === 'mock-service') return {
       rpc: async (name, args) => {
         calls.push({name,args});
+        if (name === 'preview_staff_onboarding_batch') {
+          if (options.previewError) return {data:null,error:Error('blocked')};
+          return {data:args.p_roster.map(r=>({request_id:r.request_id,status:options.previewStatus??'ready'})),error:null};
+        }
         if (name === 'get_staff_registration_state')
           return options.noOwnership ? { data: null, error: Error('no ownership') }
             : { data: { status: 'completed' }, error: null };
@@ -98,7 +102,7 @@ async function gateDisabled(overrides) {
   const r = runtime(overrides);
   const gate = await r.invoke({operation:'check_access'});
   assert.equal(gate.status,200);
-  assert.equal(gate.version,'1.0-ONBOARDING-PRODUCTION-R2');
+  assert.equal(gate.version,'1.0-ONBOARDING-PRODUCTION-R3');
   assert.equal(gate.account_mutations_enabled,false);
   assert.equal((await r.invoke(payload('register_staff'))).code,'REGISTRATION_DISABLED');
   assert(!r.calls.some(c => c.name === 'reserve_staff_registration'));
@@ -215,5 +219,92 @@ await test('wrong origin denied before calls', async () => {
   const r=runtime();
   assert.equal((await r.invoke(payload('register_staff'),jwt(),'https://example.invalid')).code,'ORIGIN_DENIED');
   assert.equal(r.calls.length,0);
+});
+const batch = [
+  {...scope, request_id:request},
+  {login_email:'pic@example.invalid',full_name:'Synthetic PIC',
+    position_code:'pj',role_code:'technical_officer',
+    request_id:'44444444-4444-4444-8444-444444444444'},
+];
+const batchEnv = (rows=batch) => ({
+  UPP_PRODUCTION_STAFF_ONBOARDING_SCOPE:JSON.stringify(rows),
+});
+await test('batch preview is gated by administrator password session, not invitation gate', async () => {
+  const r=runtime({...batchEnv(),UPP_PRODUCTION_STAFF_ONBOARDING_ENABLED:'false'});
+  const x=await r.invoke({operation:'batch_preview'});
+  assert.equal(x.code,'BATCH_PREVIEW');
+  assert.equal(x.account_mutations_enabled,false);
+  assert.equal(x.rows.length,2);
+  assert.equal(x.rows[0].request_id,request);
+  assert.equal(x.rows[1].status,'ready');
+  assert(!r.calls.some(c=>c.name==='reserve_staff_registration'));
+  const bad=runtime(batchEnv(),{authorized:false});
+  assert.equal((await bad.invoke({operation:'batch_preview'})).code,'ACCESS_DENIED');
+  assert(!bad.calls.some(c=>c.name==='preview_staff_onboarding_batch'));
+  assert.equal((await r.invoke({operation:'batch_preview'},jwt({amr:[{method:'otp'}]}))).code,'PASSWORD_SESSION_REQUIRED');
+  assert.equal((await r.invoke({operation:'batch_preview',extra:true})).code,'INVALID_REQUEST');
+});
+await test('legacy single scope cannot reveal batch roster', async () => {
+  const r=runtime();
+  assert.equal((await r.invoke({operation:'batch_preview'})).code,'BATCH_SCOPE_UNAVAILABLE');
+});
+await test('fixed batch request IDs, exact profile and roles enforced', async () => {
+  const r=runtime(batchEnv());
+  assert.equal((await r.invoke(payload('register_staff'))).code,'REGISTRATION_COMPLETED');
+  const second=batch[1];
+  assert.equal((await r.invoke(payload('register_staff',{
+    request_id:second.request_id,login_email:second.login_email,role_code:second.role_code,
+    profile:{full_name:second.full_name,position_code:second.position_code}
+  }))).code,'REGISTRATION_COMPLETED');
+  for(const override of [
+    {request_id:second.request_id},
+    {login_email:second.login_email},
+    {profile:{full_name:scope.full_name,position_code:'ppp',display_name:'extra'}},
+  ]) {
+    assert.equal((await r.invoke(payload('register_staff',override))).code,'PRODUCTION_SCOPE_DENIED');
+  }
+  assert.equal(r.calls.filter(c=>c.name==='reserve_staff_registration').length,2);
+});
+await test('duplicate normalized emails, IDs, role mismatch, protected role, invalid size fail closed',async()=>{
+  for(const rows of [
+    [], Array.from({length:17},()=>batch[0]),
+    [batch[0],{...batch[1],login_email:batch[0].login_email.toUpperCase()}],
+    [batch[0],{...batch[1],request_id:request}],
+    [{...batch[0],role_code:'technical_officer'}],
+    [{...batch[0],role_code:'unit_head'}],
+    [{...batch[0],request_id:'invalid'}],
+    [{...batch[0],extra:'x'}],
+  ]) await gateDisabled(batchEnv(rows));
+});
+await test('batch preview propagates blocked and completed states, fails closed on RPC error',async()=>{
+  for(const status of ['blocked','completed','reserved']) {
+    const r=runtime(batchEnv(),{previewStatus:status});
+    const x=await r.invoke({operation:'batch_preview'});
+    assert(x.rows.every(row=>row.status===status));
+  }
+  const r=runtime(batchEnv(),{previewError:true});
+  assert.equal((await r.invoke({operation:'batch_preview'})).code,'BATCH_PREVIEW_UNAVAILABLE');
+});
+await test('batch gate closure preserves read-only preview and prevents new mutation',async()=>{
+  const r=runtime(batchEnv());
+  assert.equal((await r.invoke({operation:'batch_preview'})).account_mutations_enabled,true);
+  r.setEnv('UPP_PRODUCTION_STAFF_ONBOARDING_ENABLED','false');
+  assert.equal((await r.invoke(payload('register_staff'))).code,'REGISTRATION_DISABLED');
+  assert.equal((await r.invoke({operation:'batch_preview'})).account_mutations_enabled,false);
+  assert(!r.calls.some(c=>c.name==='reserve_staff_registration'));
+});
+await test('all sixteen unique approved staff accepted without reservations on preview',async()=>{
+  const positions=['ppp',...Array(9).fill('pj'),...Array(3).fill('pt'),...Array(2).fill('ps'),'pk'];
+  const roles={ppp:'management',pj:'technical_officer',pt:'administration',ps:'operational_support',pk:'finance'};
+  const roster=positions.map((position_code,i)=>({
+    request_id:'a0000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),
+    login_email:'staff'+(i+1)+'@example.invalid',full_name:'Synthetic '+(i+1),
+    position_code,role_code:roles[position_code],
+  }));
+  const r=runtime(batchEnv(roster));
+  const x=await r.invoke({operation:'batch_preview'});
+  assert.equal(x.rows.length,16);
+  assert.equal(x.account_mutations_enabled,true);
+  assert(!r.calls.some(c=>c.name==='reserve_staff_registration'));
 });
 console.log('TOTAL PASS:',count);
