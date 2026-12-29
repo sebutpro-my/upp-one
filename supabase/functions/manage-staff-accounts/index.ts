@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-// Controlled Production onboarding: one exact server-approved identity per gate window.
-const VERSION = "1.0-ONBOARDING-PRODUCTION-R2";
+// Controlled Production onboarding: one exact identity or a bounded approved roster.
+const VERSION = "1.0-ONBOARDING-PRODUCTION-R3";
 const ORIGIN = "https://sebutpro-my.github.io";
 const REDIRECT = `${ORIGIN}/upp-one/`;
 const PRODUCTION_URL = "https://cygghggbaeeasvdwpplf.supabase.co";
@@ -36,35 +36,49 @@ type ApprovedScope = {
   fullName: string;
   position: string;
   role: string;
+  requestId?: string;
 };
 
-// A single strict JSON secret keeps the approved identity and access scope together.
-// Missing, malformed or protected-role configuration always fails closed.
-// The legacy R1 email-only secret is deliberately not sufficient.
-function readApprovedScope(raw: string): ApprovedScope | null {
-  if (!raw || raw.length > 4096) return null;
+// Legacy single identity remains supported. Batch entries use fixed UUIDs and
+// position-derived roles; one invalid/duplicate entry disables the whole scope.
+const BATCH_ROLES: Record<string, string> = {
+  ppp: "management", pj: "technical_officer", pt: "administration",
+  ps: "operational_support", pk: "finance",
+};
+function readApprovedScope(raw: string): ApprovedScope[] | null {
+  if (!raw || raw.length > 32768) return null;
   try {
     const config: unknown = JSON.parse(raw);
-    if (!object(config) || !exactKeys(config, [
-      "login_email", "full_name", "position_code", "role_code",
-    ])) return null;
-    if (typeof config.login_email !== "string" ||
-        typeof config.full_name !== "string" ||
-        typeof config.position_code !== "string" ||
-        typeof config.role_code !== "string") return null;
-
-    const email = config.login_email.trim().toLowerCase();
-    const fullName = config.full_name.trim();
-    if (!email || email.length > 254 || !EMAIL.test(email) ||
-        !fullName || fullName.length > 200 ||
-        !POSITIONS.includes(config.position_code) ||
-        !ROLES.includes(config.role_code)) return null;
-    return {
-      email,
-      fullName,
-      position: config.position_code,
-      role: config.role_code,
-    };
+    const batch = Array.isArray(config);
+    const entries: unknown[] = batch ? config : [config];
+    if (entries.length < 1 || entries.length > 16) return null;
+    const approved: ApprovedScope[] = [];
+    for (const row of entries) {
+      const keys = ["login_email", "full_name", "position_code", "role_code"];
+      if (batch) keys.push("request_id");
+      if (!object(row) || !exactKeys(row, keys) ||
+          typeof row.login_email !== "string" ||
+          typeof row.full_name !== "string" ||
+          typeof row.position_code !== "string" ||
+          typeof row.role_code !== "string") return null;
+      const email = row.login_email.trim().toLowerCase();
+      const fullName = row.full_name.trim();
+      if (!email || email.length > 254 || !EMAIL.test(email) ||
+          !fullName || fullName.length > 200 ||
+          !POSITIONS.includes(row.position_code) ||
+          !ROLES.includes(row.role_code)) return null;
+      let requestId: string | undefined;
+      if (batch) {
+        if (typeof row.request_id !== "string" || !UUID.test(row.request_id) ||
+            BATCH_ROLES[row.position_code] !== row.role_code) return null;
+        requestId = row.request_id.toLowerCase();
+      }
+      if (approved.some((a) => a.email === email ||
+          (requestId !== undefined && a.requestId === requestId))) return null;
+      approved.push({email, fullName, position: row.position_code,
+        role: row.role_code, requestId});
+    }
+    return approved;
   } catch {
     return null;
   }
@@ -340,6 +354,43 @@ Deno.serve(async (req) => {
       });
     }
 
+    // The roster is never exposed before the same password-session and
+    // accounts.create authorization checks used for single onboarding.
+    if (body.operation === "batch_preview") {
+      if (!exactKeys(body, ["operation"])) return reply(400, "INVALID_REQUEST");
+      if (!SERVICE || !approvedScope ||
+          !approvedScope.every((a) => a.requestId !== undefined)) {
+        return reply(409, "BATCH_SCOPE_UNAVAILABLE");
+      }
+      const roster = approvedScope.map((a) => ({
+        request_id: a.requestId, login_email: a.email, full_name: a.fullName,
+        position_code: a.position, role_code: a.role,
+      }));
+      const admin = createClient(URL, SERVICE, {
+        global: { fetch: boundedFetch(20000) },
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+      const {data, error} = await admin.rpc("preview_staff_onboarding_batch", {
+        p_actor_user_id: identity.user.id,
+        p_actor_session_id: claims.session_id,
+        p_roster: roster,
+      });
+      if (error || !Array.isArray(data) || data.length !== roster.length) {
+        return reply(503, "BATCH_PREVIEW_UNAVAILABLE");
+      }
+      const rows = roster.map((row) => {
+        const matches = data.filter((r: unknown) => object(r) && r.request_id === row.request_id);
+        if (matches.length !== 1 || !object(matches[0]) ||
+            !["ready", "reserved", "completed", "blocked"].includes(String(matches[0].status))) {
+          throw new Error("INVALID_BATCH_PREVIEW");
+        }
+        return {...row, status: matches[0].status};
+      });
+      return reply(200, "BATCH_PREVIEW", {
+        account_mutations_enabled: registrationEnabled, rows,
+      });
+    }
+
     const operation = body.operation;
 
     if (operation !== "validate_registration" &&
@@ -357,11 +408,13 @@ Deno.serve(async (req) => {
 
       // The exact approved server scope must match on BOTH validation and write.
       // No role or scope is trusted merely because an earlier validation succeeded.
-      if (registrationEnabled && (!approvedScope ||
-          validated.email !== approvedScope.email ||
-          validated.role !== approvedScope.role ||
-          validated.profile.position_code !== approvedScope.position ||
-          validated.profile.full_name !== approvedScope.fullName)) {
+      if (registrationEnabled && !approvedScope?.some((a) =>
+          validated.email === a.email && validated.role === a.role &&
+          validated.profile.position_code === a.position &&
+          validated.profile.full_name === a.fullName &&
+          (a.requestId === undefined ||
+            (validated.requestId === a.requestId &&
+             exactKeys(validated.profile, ["full_name", "position_code"]))))) {
         return reply(403, "PRODUCTION_SCOPE_DENIED");
       }
       if (operation === "validate_registration") {
