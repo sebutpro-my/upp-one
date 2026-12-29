@@ -240,7 +240,7 @@ class _StaffManagementPageState extends State<StaffManagementPage> {
     return Scaffold(backgroundColor: AppColors.background(dark), body: SafeArea(child: Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 760), child: ListView(padding: const EdgeInsets.all(20), children: [
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _busy ? null : widget.onBack, icon: const Icon(Icons.arrow_back), label: const Text('Kembali ke Dashboard'))),
-        Text('Pengurusan Kakitangan', style: AppTypography.headingLarge(dark)),
+        Text(widget.canManage ? 'Pengurusan Kakitangan' : 'Direktori Kakitangan', style: AppTypography.headingLarge(dark)),
         const SizedBox(height: 8), Text(widget.canManage ? 'Urus profil, jawatan, peranan dan status akaun.' : 'Direktori kakitangan — paparan sahaja.'),
         if (_message != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_message!)),
         const SizedBox(height: 12),
