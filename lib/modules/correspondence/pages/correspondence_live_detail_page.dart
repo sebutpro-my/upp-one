@@ -396,7 +396,9 @@ class _CorrespondenceLiveDetailPageState
                 OutlinedButton(onPressed: () {
                   if (!_allowsAction('finish')) return;
                   if (confirmed && widget.liveMutation?.acknowledgeWorkflow(
-                      widget.recordId, snapshot.generation, conflictRead: false) != true) return;
+                      widget.recordId, snapshot.generation, conflictRead: false) != true) {
+                    return;
+                  }
                   widget.onBack();
                 }, child: Text(confirmed ? 'Akui dan kembali ke senarai' : 'Kembali ke senarai')),
               ],
