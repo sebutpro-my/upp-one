@@ -18,6 +18,7 @@ class IncomingRegistrationInput {
     required this.sender,
     required this.recipient,
     this.referenceNumber,
+    this.fileReferenceId,
     this.letterDate,
     this.category,
     this.notes,
@@ -31,6 +32,7 @@ class IncomingRegistrationInput {
   final String sender;
   final String recipient;
   final String? referenceNumber;
+  final String? fileReferenceId;
   final String? letterDate;
   final String? category;
   final String? notes;
@@ -72,7 +74,15 @@ class IncomingRegistrationInput {
     }
   }
 
+  bool get _validFile {
+    try {
+      if (fileReferenceId != null) RpcJson.uuid(fileReferenceId!);
+      return true;
+    } catch (_) { return false; }
+  }
+
   bool get isValid =>
+      _validFile &&
       _validText(registrationNumber, 200, requiredField: true) &&
       _validDate(receivedDate, requiredField: true) &&
       _validText(subject, 500, requiredField: true) &&
@@ -92,6 +102,7 @@ class IncomingRegistrationInput {
         sender: sender.trim(),
         recipient: recipient.trim(),
         referenceNumber: _optional(referenceNumber),
+        fileReferenceId: fileReferenceId,
         letterDate: _optional(letterDate),
         category: _optional(category),
         notes: _optional(notes),
@@ -221,6 +232,7 @@ class CorrespondenceIncomingTransactionController {
           record.id.toLowerCase() != result.id.toLowerCase() ||
           record.direction != LetterDirection.incoming ||
           record.registrationNumber != number ||
+          record.fileReferenceId != RpcJson.optionalUuid(data, 'file_reference_id') ||
           record.version < result.version) {
         return null;
       }
