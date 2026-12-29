@@ -152,6 +152,13 @@ class SupabaseCorrespondenceRepository implements CorrespondenceRepository, Corr
         parse: (value) => CorrespondencePage<CorrespondenceRecord>.fromJson(
             value, CorrespondenceRecord.fromJson));
 
+  Future<CorrespondencePage<OwnCompletedAssignment>> listOwnCompletedAssignments(
+    CorrespondenceRequest request, {required AccessSessionIdentity expectedIdentity}) =>
+      _execute(request, expectedIdentity: expectedIdentity,
+        allowedNames: const {'list_my_completed_correspondence_assignments'},
+        parse: (value) => CorrespondencePage<OwnCompletedAssignment>.fromJson(
+            value, OwnCompletedAssignment.fromJson));
+
   @override
   Future<CorrespondenceRecord> get(
     CorrespondenceRequest request, {required AccessSessionIdentity expectedIdentity}) =>
