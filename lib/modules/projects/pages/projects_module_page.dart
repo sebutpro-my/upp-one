@@ -20,6 +20,7 @@ import '../../correspondence/widgets/correspondence_calendar_field.dart';
 import '../../tasks/pages/task_badges.dart' show TaskProgressBar;
 import '../models/project_models.dart';
 import '../repositories/projects_repository.dart';
+import '../services/project_photo_service.dart';
 import 'project_badges.dart';
 import 'project_contract_page.dart';
 import 'project_detail_page.dart';
@@ -29,12 +30,14 @@ class ProjectsModulePage extends StatefulWidget {
   final ProjectsRepository repository;
   final ProjectModuleNavigation navigation;
   final bool Function() allowsAccess;
+  final ProjectPhotoService photos;
 
   const ProjectsModulePage({
     super.key,
     required this.repository,
     required this.navigation,
     required this.allowsAccess,
+    this.photos = const SupabaseProjectPhotoService(),
   });
 
   @override
@@ -244,7 +247,7 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
           children: [
             Text(
               [
-                project.referenceNo,
+                project.displayNo,
                 if (project.budgetCode != null) 'Kod ${project.budgetCode}',
               ].join(' · '),
               style: secondary,
@@ -361,6 +364,7 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
       return ProjectDetailPage(
         key: ValueKey('project_detail_$openId'),
         projectId: openId,
+        photos: widget.photos,
         repository: widget.repository,
         allowsAccess: widget.allowsAccess,
         onBack: _backToList,

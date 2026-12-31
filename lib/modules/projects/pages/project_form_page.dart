@@ -48,6 +48,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
   final _formKey = GlobalKey<FormState>();
   final _controllers = <TextEditingController>[];
   late final _title = _controller(_draft.title);
+  late final _quotation = _controller(_draft.quotationNo);
   late final _budgetCode = _controller(_draft.budgetCode);
   late final _owner = _controller(_draft.ownerAgency);
   late final _otherImplementer = _controller(_draft.otherImplementer);
@@ -254,6 +255,16 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                           if (value != null) _draft.year = value;
                         },
                       ),
+                    AppTextField(
+                      key: const Key('project_quotation'),
+                      label: 'No. sebut harga / rujukan',
+                      helperText: 'Boleh diisi kemudian. Digunakan sebagai '
+                          'nombor utama projek.',
+                      controller: _quotation,
+                      enabled: !_locked,
+                      maxLength: 100,
+                      onChanged: (value) => _draft.quotationNo = value,
+                    ),
                     AppTextField(
                       label: 'Kod projek',
                       hint: 'Contoh: 73002',

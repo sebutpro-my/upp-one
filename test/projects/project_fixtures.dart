@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:upp_one/core/services/guarded_rpc_client.dart';
 import 'package:upp_one/core/services/supabase_access_profile_service.dart';
 import 'package:upp_one/modules/projects/repositories/projects_repository.dart';
+import 'package:upp_one/modules/projects/services/project_photo_service.dart';
 
 const identity = AccessSessionIdentity(
   userId: '00000000-0000-4000-8000-000000000001',
@@ -48,6 +51,60 @@ Map<String, Object?> projectDetailJson({
     },
   ],
 };
+
+const visitId = '40000000-0000-4000-8000-000000000001';
+const photoId = '50000000-0000-4000-8000-000000000001';
+const photoPath = '$projectId/$visitId/$photoId.jpg';
+
+Map<String, Object?> monitoringJson({
+  bool canEdit = false, bool award = false, bool photo = false,
+}) => {
+  'id': projectId, 'can_edit': canEdit,
+  'documents': [
+    for (final code in ['award', 'work_order', 'claim'])
+      {
+        'code': code, 'is_complete': code == 'award' && award, 'note': null,
+        'completed_at': code == 'award' && award
+            ? '2026-12-31T01:00:00+00:00' : null,
+        'updated_by_name': null, 'version': 0,
+      },
+  ],
+  'visits': [
+    {
+      'id': visitId, 'kind': 'site_visit', 'visit_date': '2026-12-20',
+      'attendees': 'Pasukan rekaan', 'note': null,
+      'created_by_name': 'Pegawai Rekaan', 'version': 1,
+      'photos': [if (photo) {'id': photoId, 'path': photoPath, 'caption': null}],
+    },
+  ],
+};
+
+class FakePhotoService extends ProjectPhotoService {
+  final List<String> log;
+  final bool failUpload;
+  const FakePhotoService(this.log, {this.failUpload = false});
+
+  @override
+  Future<List<Uint8List>> pick({required int limit}) async {
+    log.add('pick:$limit');
+    return [Uint8List.fromList([1, 2, 3])];
+  }
+
+  @override
+  Future<void> upload(String path, Uint8List jpeg) async {
+    if (failUpload) throw StateError('offline');
+    log.add('upload:$path');
+  }
+
+  @override
+  Future<Uint8List> download(String path) async {
+    log.add('download:$path');
+    throw StateError('no image in tests');
+  }
+
+  @override
+  Future<void> delete(String path) async => log.add('delete:$path');
+}
 
 ProjectsRepository fakeRepository(RpcRunner run) => ProjectsRepository(
     GuardedRpcClient.withDependencies(

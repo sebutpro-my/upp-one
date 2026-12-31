@@ -184,6 +184,7 @@ String? _optionalMoney(JsonMap json, String key) {
 class ProjectRecord {
   final String id;
   final String referenceNo;
+  final String? quotationNo;
   final String title;
   final String? budgetCode;
   final String implementer;
@@ -203,6 +204,7 @@ class ProjectRecord {
   ProjectRecord._(JsonMap json)
       : id = RpcJson.uuid(RpcJson.text(json, 'id')),
         referenceNo = RpcJson.text(json, 'reference_no'),
+        quotationNo = RpcJson.optionalText(json, 'quotation_no'),
         title = RpcJson.text(json, 'title'),
         budgetCode = RpcJson.optionalText(json, 'budget_code'),
         implementer = RpcJson.text(json, 'implementer'),
@@ -219,6 +221,9 @@ class ProjectRecord {
         endDate = RpcJson.optionalDate(json, 'end_date'),
         createdAt = RpcJson.timestamp(RpcJson.text(json, 'created_at')),
         version = RpcJson.version(json['version']);
+
+  /// The office quotation number leads; the system number is the fallback.
+  String get displayNo => quotationNo ?? referenceNo;
 
   factory ProjectRecord.fromJson(Object? value) =>
       ProjectRecord._(RpcJson.object(value));
@@ -274,6 +279,9 @@ class ProjectEvent {
     'progress' => 'Kemajuan dikemas kini: $progress%',
     'phase' => 'Status: ${phase.label}',
     'note' => 'Catatan',
+    'document' => 'Senarai semak dokumen',
+    'visit' => 'Pemantauan projek',
+    'photo' => 'Gambar lawatan',
     _ => 'Kemas kini',
   };
 }
@@ -415,6 +423,7 @@ class ProjectDraft {
   final String requestId;
   int year;
   String title = '';
+  String quotationNo = '';
   String budgetCode = '';
   ProjectKind kind = ProjectKind.newProject;
   ProjectCategory category = ProjectCategory.project;
@@ -440,6 +449,7 @@ class ProjectDraft {
     final known = record.implementer == 'JAINJ' || record.implementer == 'JKR';
     return ProjectDraft(requestId, 2000)
       ..title = record.title
+      ..quotationNo = record.quotationNo ?? ''
       ..budgetCode = record.budgetCode ?? ''
       ..kind = detail.kind
       ..category = detail.category
@@ -481,6 +491,7 @@ class ProjectDraft {
 
   JsonMap toPayload() => {
     'title': title.trim(),
+    'quotation_no': _optional(quotationNo),
     'budget_code': _optional(budgetCode),
     'kind': kind.code,
     'category': category.code,

@@ -18,12 +18,15 @@ import '../../tasks/models/task_models.dart' show taskTimeLabel, taskToday;
 import '../../tasks/pages/task_badges.dart' show TaskProgressBar;
 import '../models/project_models.dart';
 import '../repositories/projects_repository.dart';
+import '../services/project_photo_service.dart';
 import 'project_badges.dart';
+import 'project_monitoring_section.dart';
 
 class ProjectDetailPage extends StatefulWidget {
   final String projectId;
   final ProjectsRepository repository;
   final bool Function() allowsAccess;
+  final ProjectPhotoService photos;
   final VoidCallback onBack;
   final ValueChanged<ProjectDetail> onEdit;
   final ValueChanged<ProjectDetail> onContract;
@@ -33,6 +36,7 @@ class ProjectDetailPage extends StatefulWidget {
     required this.projectId,
     required this.repository,
     required this.allowsAccess,
+    required this.photos,
     required this.onBack,
     required this.onEdit,
     required this.onContract,
@@ -380,7 +384,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(project.referenceNo,
+                    Text(project.displayNo,
                         style: AppTypography.label(isDark)),
                     const SizedBox(height: 4),
                     Text(project.title,
@@ -419,6 +423,15 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                 ),
                 const SizedBox(height: 16),
               ],
+              ProjectMonitoringSection(
+                key: ValueKey('project_monitoring_${project.id}'),
+                projectId: project.id,
+                // A new PIC or status can change who may edit.
+                refreshToken: project.version,
+                repository: widget.repository,
+                photos: widget.photos,
+                allowsAccess: widget.allowsAccess,
+              ),
               _section(isDark, 'Kos dan peruntukan', [
                 _field(isDark, 'Kos keseluruhan / siling',
                     ProjectMoney.display(project.ceilingCost)),
@@ -440,6 +453,9 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                       _date(detail.extendedEndDate)),
               ]),
               _section(isDark, 'Butiran projek', [
+                _field(isDark, 'No. sebut harga / rujukan',
+                    project.quotationNo),
+                _field(isDark, 'No. sistem', project.referenceNo),
                 _field(isDark, 'Kod projek', project.budgetCode),
                 _field(isDark, 'Kategori',
                     '${detail.category.label} · ${detail.kind.label}'),

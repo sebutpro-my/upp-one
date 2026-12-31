@@ -69,7 +69,8 @@ void main() {
 
   testWidgets('Peranan lihat sahaja tidak melihat butang tindakan',
       (tester) async {
-    await show(tester, module((name, params) async => name == 'get_project'
+    await show(tester, module((name, params) async => name == 'get_project_monitoring'
+        ? monitoringJson() : name == 'get_project'
         ? projectDetailJson(actions: const [], phases: const [])
         : {...summaryJson, 'can_create': false},
         navigation: ProjectModuleNavigation()..openProjectId = projectId));
@@ -84,6 +85,7 @@ void main() {
     final sent = <Object?>[];
     await show(tester, module((name, params) async {
       if (name == 'get_project') return projectDetailJson();
+      if (name == 'get_project_monitoring') return monitoringJson();
       sent.add([name, params]);
       return {'status': 'updated', 'id': projectId, 'version': 6};
     }, navigation: ProjectModuleNavigation()..openProjectId = projectId));
@@ -105,6 +107,7 @@ void main() {
     final sent = <String>[];
     await show(tester, module((name, params) async {
       if (name == 'get_project') return projectDetailJson();
+      if (name == 'get_project_monitoring') return monitoringJson();
       sent.add(name);
       return {'status': 'updated', 'id': projectId, 'version': 6};
     }, navigation: ProjectModuleNavigation()..openProjectId = projectId));
@@ -195,6 +198,7 @@ void main() {
     final detail = projectDetailJson()..['start_date'] = '2027-04-01';
     await show(tester, module((name, params) async {
       if (name == 'get_project') return detail;
+      if (name == 'get_project_monitoring') return monitoringJson();
       sent.add(name);
       return {'status': 'updated', 'id': projectId, 'version': 6};
     }, navigation: ProjectModuleNavigation()..openProjectId = projectId));
