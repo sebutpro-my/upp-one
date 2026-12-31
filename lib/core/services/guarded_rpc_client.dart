@@ -14,6 +14,8 @@ enum RpcFailure {
   sessionChanged('Sesi anda telah berubah. Sila log masuk semula.'),
   accessDenied('Tindakan ini tidak dibenarkan untuk akaun anda.'),
   invalidInput('Maklumat tidak diterima. Sila semak semula borang.'),
+  duplicate('Nombor rujukan ini telah digunakan oleh projek lain.'),
+  limitReached('Had bilangan gambar bagi lawatan ini telah dicapai.'),
   notFound('Rekod tidak dijumpai atau tidak lagi boleh diakses.'),
   requestFailed('Maklumat gagal dimuatkan. Sila cuba semula.'),
   outcomeUnknown('Keputusan simpanan tidak dapat dipastikan. '
@@ -84,6 +86,8 @@ class GuardedRpcClient {
         '42501' => RpcFailure.accessDenied,
         '22023' => RpcFailure.invalidInput,
         'P0002' => RpcFailure.notFound,
+        '23505' => RpcFailure.duplicate,
+        '54000' => RpcFailure.limitReached,
         _ => fallback,
       };
     } catch (_) {

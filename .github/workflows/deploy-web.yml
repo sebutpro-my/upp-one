@@ -40,6 +40,7 @@ on:
       - release/upp-one-v1.0-batch-onboarding
       - release/upp-one-v1.1-tasks
       - release/upp-one-v1.2-projects
+      - release/upp-one-v1.3-project-monitoring
 
 permissions:
   contents: read
@@ -50,7 +51,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope' || github.ref == 'refs/heads/release/upp-one-v1.0-package-e' || github.ref == 'refs/heads/release/upp-one-v1.0-batch-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.1-tasks' || github.ref == 'refs/heads/release/upp-one-v1.2-projects')
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope' || github.ref == 'refs/heads/release/upp-one-v1.0-package-e' || github.ref == 'refs/heads/release/upp-one-v1.0-batch-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.1-tasks' || github.ref == 'refs/heads/release/upp-one-v1.2-projects' || github.ref == 'refs/heads/release/upp-one-v1.3-project-monitoring')
     runs-on: ubuntu-latest
     permissions:
       contents: read

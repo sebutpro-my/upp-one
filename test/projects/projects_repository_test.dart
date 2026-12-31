@@ -72,7 +72,7 @@ void main() {
       ..amount = '600.50';
     final payload = draft.toPayload();
     expect(payload.keys, unorderedEquals([
-      'title', 'budget_code', 'kind', 'category', 'owner_agency',
+      'title', 'quotation_no', 'budget_code', 'kind', 'category', 'owner_agency',
       'implementer', 'district', 'parliament', 'location', 'scope',
       'ceiling_cost', 'fundings',
     ]));

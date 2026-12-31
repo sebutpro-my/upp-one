@@ -36,6 +36,7 @@ class ProjectContractPage extends StatefulWidget {
 
 class _ProjectContractPageState extends State<ProjectContractPage> {
   final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _quotation;
   late final TextEditingController _contractor;
   late final TextEditingController _price;
   ProcurementMethod? _method;
@@ -50,6 +51,7 @@ class _ProjectContractPageState extends State<ProjectContractPage> {
   void initState() {
     super.initState();
     final project = widget.project;
+    _quotation = TextEditingController(text: project.record.quotationNo ?? '');
     _contractor = TextEditingController(text: project.contractorName ?? '');
     _price = TextEditingController(text: project.contractPrice ?? '');
     _method = project.procurementMethod;
@@ -61,6 +63,7 @@ class _ProjectContractPageState extends State<ProjectContractPage> {
 
   @override
   void dispose() {
+    _quotation.dispose();
     _contractor.dispose();
     _price.dispose();
     super.dispose();
@@ -81,6 +84,7 @@ class _ProjectContractPageState extends State<ProjectContractPage> {
     try {
       final result = await widget.repository
           .updateContract(widget.project.record, {
+        'quotation_no': _optional(_quotation.text),
         'procurement_method': _method?.code,
         'contractor_name': _optional(_contractor.text),
         'contract_price': ProjectMoney.normalize(_price.text),
@@ -142,6 +146,12 @@ class _ProjectContractPageState extends State<ProjectContractPage> {
                   description: 'Isi apa yang sudah diketahui; selebihnya boleh '
                       'ditambah kemudian.',
                   children: [
+                    AppTextField(
+                      label: 'No. sebut harga / rujukan',
+                      controller: _quotation,
+                      enabled: !_saving,
+                      maxLength: 100,
+                    ),
                     AppDropdown<ProcurementMethod>(
                       label: 'Kaedah perolehan',
                       hint: 'Pilih kaedah',
