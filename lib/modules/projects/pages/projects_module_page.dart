@@ -10,6 +10,7 @@ import '../../../widgets/app_card.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_empty_state.dart';
 import '../../../widgets/app_error_state.dart';
+import '../../../widgets/app_filter_stats.dart';
 import '../../../widgets/app_loading_state.dart';
 import '../../../widgets/app_responsive_grid.dart';
 import '../../../widgets/app_stat_card.dart';
@@ -54,6 +55,8 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
   RpcFailure? _error;
   int _generation = 0;
   int _filterGeneration = 0;
+  bool _revealResults = false;
+  final _resultsKey = GlobalKey();
 
   ProjectModuleNavigation get _navigation => widget.navigation;
   ProjectQuery get _query => _navigation.query;
@@ -94,6 +97,10 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
         _cursor = page.nextCursor;
         _summary = summary;
       });
+      if (_revealResults) {
+        _revealResults = false;
+        revealResults(_resultsKey);
+      }
     } on RpcException catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -156,6 +163,7 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
     _search.clear();
     // New keys make the dropdowns show the values chosen by a card.
     _filterGeneration++;
+    _revealResults = true;
     _change(() => _navigation.query = ProjectQuery()
       ..view = view
       ..phase = phase);
@@ -192,14 +200,16 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
     });
   }
 
-  Widget _stat(String title, int? value, IconData icon, AppStatCardTone tone,
-      VoidCallback onTap) => AppStatCard(
-    title: title,
-    value: value?.toString() ?? '—',
-    icon: icon,
-    tone: tone,
-    onTap: onTap,
-  );
+  AppFilterStat _stat(String title, int? value, IconData icon,
+      AppStatCardTone tone, ProjectView view, {ProjectPhase? phase}) =>
+      AppFilterStat(
+        title: title,
+        value: value,
+        icon: icon,
+        tone: tone,
+        selected: _query.view == view && _query.phase == phase,
+        onTap: () => _showView(view, phase: phase),
+      );
 
   Widget _filter<T>(String label, String allLabel, T? value,
       Map<T, String> options, ValueChanged<T?> onChanged) {
@@ -365,9 +375,11 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final summary = _summary;
     final thisYear = DateTime.now().year;
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         Wrap(
           spacing: 16,
           runSpacing: 12,
@@ -386,18 +398,18 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
           ],
         ),
         const SizedBox(height: 16),
-        AppResponsiveGrid(children: [
+        AppFilterStats(items: [
           _stat('Projek aktif', summary?.active, Icons.work_outline,
-              AppStatCardTone.info, () => _showView(ProjectView.active)),
+              AppStatCardTone.info, ProjectView.active),
           _stat('Projek saya', summary?.mine, Icons.person_outline,
-              AppStatCardTone.neutral, () => _showView(ProjectView.mine)),
+              AppStatCardTone.neutral, ProjectView.mine),
           _stat('Menunggu kelulusan', summary?.pending, Icons.hourglass_empty,
-              AppStatCardTone.warning, () => _showView(ProjectView.pending)),
+              AppStatCardTone.warning, ProjectView.pending),
           _stat('Dalam pelaksanaan', summary?.inProgress, Icons.construction,
-              AppStatCardTone.success, () => _showView(ProjectView.active,
-                  phase: ProjectPhase.inProgress)),
+              AppStatCardTone.success, ProjectView.active,
+              phase: ProjectPhase.inProgress),
           _stat('Lewat jadual', summary?.overdue, Icons.warning_amber,
-              AppStatCardTone.danger, () => _showView(ProjectView.overdue)),
+              AppStatCardTone.danger, ProjectView.overdue),
         ]),
         const SizedBox(height: 16),
         AppCard(
@@ -452,8 +464,16 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
           ),
         ),
         const SizedBox(height: 16),
+        Text(
+          'Senarai: ${_query.view.label}'
+          '${_query.phase == null ? '' : ' · ${_query.phase!.label}'}',
+          key: _resultsKey,
+          style: AppTypography.headingMedium(isDark),
+        ),
+        const SizedBox(height: 12),
         ..._results(isDark),
-      ],
+        ],
+      ),
     );
   }
 }
