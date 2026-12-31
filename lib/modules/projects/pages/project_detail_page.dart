@@ -14,7 +14,7 @@ import '../../../widgets/app_form_section.dart';
 import '../../../widgets/app_loading_state.dart';
 import '../../../widgets/app_text_field.dart';
 import '../../correspondence/widgets/correspondence_calendar_field.dart';
-import '../../tasks/models/task_models.dart' show taskTimeLabel;
+import '../../tasks/models/task_models.dart' show taskTimeLabel, taskToday;
 import '../../tasks/pages/task_badges.dart' show TaskProgressBar;
 import '../models/project_models.dart';
 import '../repositories/projects_repository.dart';
@@ -388,6 +388,8 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     const SizedBox(height: 12),
                     ProjectBadges(project: project),
                     _field(isDark, 'PIC', project.picName ?? 'Belum ditetapkan'),
+                    _field(isDark, 'Tarikh siap semasa',
+                        detail.deadlineLabel(taskToday()) ?? 'Belum ditetapkan'),
                     const SizedBox(height: 16),
                     TaskProgressBar(progress: project.progress),
                   ],

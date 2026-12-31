@@ -49,6 +49,17 @@ void main() {
     }
   });
 
+  test('Tarikh siap semasa menerangkan lewat dan EOT', () {
+    String? label(Map<String, Object?> changes) => ProjectDetail.fromJson(
+        {...projectDetailJson(), ...changes}).deadlineLabel('2026-12-31');
+    expect(label({'end_date': '2026-12-29'}), '29/12/2026 · lewat 2 hari');
+    expect(label({'end_date': '2026-12-31'}), '31/12/2026 · hari ini');
+    expect(label({'end_date': '2027-01-14', 'extended_end_date': '2027-01-14'}),
+        '14/01/2027 selepas EOT · 14 hari lagi');
+    expect(label({'end_date': '2026-12-29', 'phase': 'on_hold'}), '29/12/2026');
+    expect(label({'end_date': null}), isNull);
+  });
+
   test('Borang menghantar setiap medan dan mengesan sumber berulang', () {
     final draft = ProjectDraft(requestId, 2026)
       ..title = ' Projek '

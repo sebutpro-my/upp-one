@@ -325,6 +325,20 @@ class ProjectDetail {
         events = RpcJson.list(json['events'], ProjectEvent.fromJson),
         eventsTotal = _integer(json, 'events_total');
 
+  /// Explains the date behind the "Lewat jadual" label, extension included.
+  String? deadlineLabel(String today) {
+    final deadline = record.endDate;
+    if (deadline == null) return null;
+    final source = extendedEndDate == null ? '' : ' selepas EOT';
+    final date = '${deadline.substring(8)}/${deadline.substring(5, 7)}/'
+        '${deadline.substring(0, 4)}$source';
+    if (record.phase != ProjectPhase.inProgress) return date;
+    final days = DateTime.parse('${deadline}T00:00:00Z')
+        .difference(DateTime.parse('${today}T00:00:00Z')).inDays;
+    return '$date · ${days < 0 ? 'lewat ${-days} hari'
+        : days == 0 ? 'hari ini' : '$days hari lagi'}';
+  }
+
   factory ProjectDetail.fromJson(Object? value) =>
       ProjectDetail._(RpcJson.object(value));
 }
