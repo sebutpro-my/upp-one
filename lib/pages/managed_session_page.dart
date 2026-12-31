@@ -1182,7 +1182,9 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     allowsAccess: () => allowsSettingsAction('tasks.view') &&
                         identity.matches(SupabaseAccessProfileService.currentIdentity()),
                     onOpen: (filter) {
-                      _taskNavigation.filter = filter;
+                      _taskNavigation
+                        ..filter = filter
+                        ..revealResults = true;
                       select(AppDestination.tasks);
                     },
                   );

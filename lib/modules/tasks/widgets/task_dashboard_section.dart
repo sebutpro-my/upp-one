@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_alert.dart';
-import '../../../widgets/app_responsive_grid.dart';
+import '../../../widgets/app_filter_stats.dart';
 import '../../../widgets/app_stat_card.dart';
 import '../models/task_models.dart';
 import '../repositories/tasks_repository.dart';
@@ -64,12 +64,10 @@ class _TaskDashboardSectionState extends State<TaskDashboardSection> {
     }
   }
 
-  Widget _card(String title, int? value, IconData icon, TaskFilter filter,
-      AppStatCardTone tone) => AppStatCard(
-    key: ValueKey('dashboard_task_${filter.name}'),
+  AppFilterStat _card(String title, int? value, IconData icon,
+      TaskFilter filter, AppStatCardTone tone) => AppFilterStat(
     title: title,
-    value: value?.toString() ?? '—',
-    subtitle: value == null && _loading ? 'Memuatkan...' : null,
+    value: value,
     icon: icon,
     tone: tone,
     onTap: () => widget.onOpen(filter),
@@ -107,7 +105,7 @@ class _TaskDashboardSectionState extends State<TaskDashboardSection> {
           ),
           const SizedBox(height: 12),
         ],
-        AppResponsiveGrid(children: [
+        AppFilterStats(items: [
           _card('Tugasan Aktif', summary?.open, Icons.assignment_outlined,
               TaskFilter.active, AppStatCardTone.info),
           _card('Tugasan Lewat', summary?.overdue, Icons.warning_amber,

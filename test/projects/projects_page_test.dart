@@ -44,6 +44,29 @@ void main() {
     expect(views, ['active', 'pending']);
   });
 
+  testWidgets('Telefon: kad membawa pengguna ke senarai dan label lewat',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: module(
+        (name, params) async => name == 'get_project_summary' ? summaryJson : {
+          'items': [
+            for (var i = 0; i < 6; i++)
+              {...projectJson(), 'is_late': true,
+                'id': '10000000-0000-4000-8000-00000000000$i'},
+          ],
+          'has_more': false, 'next_cursor': null,
+        }))));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Lewat jadual').first);
+    await tester.pumpAndSettle();
+    final heading = find.text('Senarai: Lewat jadual');
+    expect(tester.getTopLeft(heading).dy, inInclusiveRange(0, 200));
+    expect(find.text('Lewat jadual').hitTestable(), findsWidgets);
+  });
+
   testWidgets('Peranan lihat sahaja tidak melihat butang tindakan',
       (tester) async {
     await show(tester, module((name, params) async => name == 'get_project'

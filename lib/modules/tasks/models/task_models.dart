@@ -274,8 +274,12 @@ class TaskModuleNavigation {
   TaskDraft? draft;
   TaskFilter filter = TaskFilter.active;
 
+  /// Scroll to the list once, after a count card chose the filter.
+  bool revealResults = false;
+
   void clear() {
     filter = TaskFilter.active;
+    revealResults = false;
     openTaskId = null;
     draft = null;
   }

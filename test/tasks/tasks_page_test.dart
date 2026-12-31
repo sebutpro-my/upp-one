@@ -102,6 +102,34 @@ void main() {
     expect(find.textContaining('baru diubah oleh pengguna lain'), findsOneWidget);
   });
 
+  testWidgets('Telefon: kad membawa pengguna terus ke senarai ditapis',
+      (tester) async {
+    final statuses = <Object?>[];
+    tester.view.physicalSize = const Size(390, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: module(
+        (name, params) async {
+      if (name == 'get_task_summary') return _summary;
+      statuses.add(params['p_status']);
+      return {
+        'items': [
+          for (var i = 0; i < 6; i++)
+            {...taskJson(), 'id': '10000000-0000-4000-8000-00000000000$i'},
+        ],
+        'has_more': false, 'next_cursor': null,
+      };
+    }))));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Menunggu pengesahan').first);
+    await tester.pumpAndSettle();
+    expect(statuses, [null, 'submitted']);
+    final heading = find.text('Senarai: Menunggu pengesahan');
+    expect(tester.getTopLeft(heading).dy, inInclusiveRange(0, 200));
+    expect(find.text('Periksa paip bocor').hitTestable(), findsWidgets);
+  });
+
   testWidgets('Ralat senarai boleh dicuba semula', (tester) async {
     var fail = true;
     await show(tester, module((name, params) async {

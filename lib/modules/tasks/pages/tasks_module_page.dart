@@ -10,7 +10,7 @@ import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_empty_state.dart';
 import '../../../widgets/app_error_state.dart';
 import '../../../widgets/app_loading_state.dart';
-import '../../../widgets/app_responsive_grid.dart';
+import '../../../widgets/app_filter_stats.dart';
 import '../../../widgets/app_stat_card.dart';
 import '../../correspondence/controllers/correspondence_transaction_recovery.dart';
 import '../../correspondence/models/correspondence_models.dart';
@@ -53,6 +53,7 @@ class _TasksModulePageState extends State<TasksModulePage> {
   bool _loadingMore = false;
   TaskError? _error;
   int _generation = 0;
+  final _resultsKey = GlobalKey();
 
   TaskModuleNavigation get _navigation => widget.navigation;
   TaskFilter get _filter => _navigation.filter;
@@ -98,6 +99,10 @@ class _TasksModulePageState extends State<TasksModulePage> {
         _cursor = page.nextCursor;
         _summary = summary;
       });
+      if (_navigation.revealResults) {
+        _navigation.revealResults = false;
+        revealResults(_resultsKey);
+      }
     } catch (failure) {
       if (!mounted || generation != _generation) return;
       setState(() {
@@ -216,14 +221,17 @@ class _TasksModulePageState extends State<TasksModulePage> {
     _editDraft = null;
   });
 
-  Widget _stat(String title, int? value, IconData icon, TaskFilter filter,
-      AppStatCardTone tone) => AppStatCard(
-    key: ValueKey('task_stat_${filter.name}'),
+  AppFilterStat _stat(String title, int? value, IconData icon,
+      TaskFilter filter, AppStatCardTone tone) => AppFilterStat(
     title: title,
-    value: value?.toString() ?? '—',
+    value: value,
     icon: icon,
     tone: tone,
-    onTap: () => _setFilter(filter),
+    selected: _filter == filter,
+    onTap: () {
+      _navigation.revealResults = true;
+      _setFilter(filter);
+    },
   );
 
   Widget _row(bool isDark, TaskRecord task) => Padding(
@@ -336,9 +344,11 @@ class _TasksModulePageState extends State<TasksModulePage> {
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final summary = _summary;
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         Wrap(
           spacing: 16,
           runSpacing: 12,
@@ -357,7 +367,7 @@ class _TasksModulePageState extends State<TasksModulePage> {
           ],
         ),
         const SizedBox(height: 16),
-        AppResponsiveGrid(children: [
+        AppFilterStats(items: [
           _stat('Aktif', summary?.open, Icons.assignment_outlined,
               TaskFilter.active, AppStatCardTone.info),
           _stat('Lewat', summary?.overdue, Icons.warning_amber,
@@ -418,8 +428,14 @@ class _TasksModulePageState extends State<TasksModulePage> {
           ),
         ),
         const SizedBox(height: 16),
+        Text('Senarai: ${_filter.label}',
+          key: _resultsKey,
+          style: AppTypography.headingMedium(isDark),
+        ),
+        const SizedBox(height: 12),
         ..._results(isDark),
-      ],
+        ],
+      ),
     );
   }
 }
