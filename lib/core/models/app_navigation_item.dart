@@ -1,3 +1,5 @@
+import '../config/tasks_release_config.dart';
+
 enum AppDestination {
   dashboard,
   correspondence,
@@ -29,7 +31,7 @@ class AppNavigationItem {
     AppNavigationItem(destination: AppDestination.dashboard, label: 'Dashboard', permissionCode: 'dashboard.view', available: true),
     AppNavigationItem(destination: AppDestination.correspondence, label: 'Surat Menyurat', permissionCode: 'correspondence.view', available: true),
     AppNavigationItem(destination: AppDestination.documents, label: 'Dokumen & Fail', permissionCode: 'documents.view', available: true),
-    AppNavigationItem(destination: AppDestination.tasks, label: 'Tugasan', permissionCode: 'tasks.view'),
+    AppNavigationItem(destination: AppDestination.tasks, label: 'Tugasan', permissionCode: 'tasks.view', available: tasksReleaseEnabled),
     AppNavigationItem(destination: AppDestination.projects, label: 'Projek & Kontrak', permissionCode: 'projects.view'),
     AppNavigationItem(destination: AppDestination.finance, label: 'Peruntukan & Kewangan', permissionCode: 'finance.view'),
     AppNavigationItem(destination: AppDestination.activities, label: 'Aktiviti Unit', permissionCode: 'activities.view'),

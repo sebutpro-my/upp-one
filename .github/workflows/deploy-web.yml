@@ -18,6 +18,11 @@ on:
         required: true
         type: boolean
         default: false
+      enable_tasks:
+        description: "Enable the Tugasan module (apply its migration to Production first)"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -28,6 +33,7 @@ on:
       - release/upp-one-v1.0-onboarding-scope
       - release/upp-one-v1.0-package-e
       - release/upp-one-v1.0-batch-onboarding
+      - release/upp-one-v1.1-tasks
 
 permissions:
   contents: read
@@ -38,7 +44,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope' || github.ref == 'refs/heads/release/upp-one-v1.0-package-e' || github.ref == 'refs/heads/release/upp-one-v1.0-batch-onboarding')
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope' || github.ref == 'refs/heads/release/upp-one-v1.0-package-e' || github.ref == 'refs/heads/release/upp-one-v1.0-batch-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.1-tasks')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -46,6 +52,7 @@ jobs:
     env:
       CORRESPONDENCE_RELEASE: ${{ github.event_name != 'workflow_dispatch' || inputs.enable_operations == true }}
       STAFF_ONBOARDING: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_staff_onboarding == true }}
+      TASKS_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_tasks == true }}
 
     steps:
       - name: Checkout repository
@@ -79,6 +86,7 @@ jobs:
             --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=true test/correspondence_release_profile_test.dart
           flutter test --no-pub --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=true \
             test/correspondence_release_profile_test.dart
+          flutter test --no-pub --dart-define=UPP_ONE_TASKS_RELEASE=true test/tasks
 
       - name: Setup Deno
         uses: denoland/setup-deno@v2
@@ -130,7 +138,8 @@ jobs:
             --dart-define="APP_BUILD_ID=$APP_BUILD_ID" \
             --dart-define="UPP_ONE_CORRESPONDENCE_RELEASE=$CORRESPONDENCE_RELEASE" \
             --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=false \
-            --dart-define="UPP_ONE_STAFF_ONBOARDING=$STAFF_ONBOARDING"
+            --dart-define="UPP_ONE_STAFF_ONBOARDING=$STAFF_ONBOARDING" \
+            --dart-define="UPP_ONE_TASKS_RELEASE=$TASKS_RELEASE"
 
           git diff --exit-code -- pubspec.lock
 
@@ -242,7 +251,8 @@ jobs:
               "build_timestamp": os.environ["APP_BUILD_TIMESTAMP"],
               "build_id": os.environ["APP_BUILD_ID"],
               "correspondence_release_enabled": os.environ["CORRESPONDENCE_RELEASE"] == "true",
-              "correspondence_simulation_enabled": False
+              "correspondence_simulation_enabled": False,
+              "tasks_release_enabled": os.environ["TASKS_RELEASE"] == "true"
           }
 
           with deployment_file.open("w", encoding="utf-8") as file:

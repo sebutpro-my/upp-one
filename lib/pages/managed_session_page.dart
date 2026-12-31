@@ -42,6 +42,9 @@ import '../core/models/app_navigation_item.dart';
 import '../core/services/supabase_access_profile_service.dart';
 import '../modules/correspondence/pages/correspondence_module_page.dart';
 import '../modules/documents/pages/documents_module_page.dart';
+import '../modules/tasks/models/task_models.dart';
+import '../modules/tasks/pages/tasks_module_page.dart';
+import '../modules/tasks/repositories/tasks_repository.dart';
 import '../modules/correspondence/repositories/correspondence_form_recovery.dart';
 import '../modules/correspondence/repositories/form_recovery_storage.dart';
 import '../modules/correspondence/repositories/correspondence_simulated_registration.dart';
@@ -92,6 +95,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   bool _settingsOpen = false;
   bool _correspondenceOpen = false;
   bool _documentsOpen = false;
+  bool _tasksOpen = false;
+  final _taskNavigation = TaskModuleNavigation();
   final _documentNavigation = DocumentModuleNavigation();
   final _registrationDraft = RegistrationDraft();
   static const _navigationKey = 'upp_one.navigation.v1';
@@ -352,6 +357,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   void _clearNavigation() {
     _documentNavigation.clear();
     _documentsOpen = false;
+    _taskNavigation.clear();
+    _tasksOpen = false;
     _transactionRecovery?.clearFilePage();
     _transactionRecovery?.clearIncomingPage();
     _transactionRecovery?.clearOutgoingPage();
@@ -371,6 +378,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
       _documentNavigation.clear();
     }
     _documentsOpen = destination == AppDestination.documents;
+    if (destination != AppDestination.tasks) _taskNavigation.clear();
+    _tasksOpen = destination == AppDestination.tasks;
     if (destination != AppDestination.correspondence) {
       _transactionRecovery?.clearFilePage();
       _transactionRecovery?.clearIncomingPage();
@@ -1036,7 +1045,14 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     _clearNavigation();
                   }
                 }
-                final selected = _documentsOpen ? AppDestination.documents :
+                final canOpenTasks = items.any((item) =>
+                    item.destination == AppDestination.tasks && item.available);
+                if (!canOpenTasks && _tasksOpen &&
+                    _accessProfileRuntime?.controller.result.isReady == true) {
+                  _clearNavigation();
+                }
+                final selected = _tasksOpen ? AppDestination.tasks :
+                    _documentsOpen ? AppDestination.documents :
                     _correspondenceOpen ? AppDestination.correspondence :
                     _settingsOpen ? AppDestination.settings :
                     _profileOpen ? AppDestination.profile :
@@ -1105,6 +1121,18 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                         !SupabaseService.recoverySession.blocksNormalAccess &&
                         allowsSettingsAction('documents.view') &&
                         allowsSettingsAction('correspondence.view');
+                  } catch (_) {
+                    return false;
+                  }
+                }
+                bool allowsTasks() {
+                  try {
+                    return _tasksOpen && !_accessTerminationStarted &&
+                        _coordinator?.allowsProtectedContent == true &&
+                        _lifecycle?.isReady == true &&
+                        SupabaseService.isInitialized &&
+                        !SupabaseService.recoverySession.blocksNormalAccess &&
+                        allowsSettingsAction('tasks.view');
                   } catch (_) {
                     return false;
                   }
@@ -1246,6 +1274,22 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                               identity.matches(SupabaseAccessProfileService.currentIdentity()),
                           allowsDownload: () => allowsDocuments() &&
                               allowsSettingsAction('documents.export'),
+                        );
+                } else if (selected == AppDestination.tasks) {
+                  final identity = SupabaseAccessProfileService.currentIdentity();
+                  final permissions = operationalPermissions.where(
+                      (code) => code.startsWith('tasks.')).toList()..sort();
+                  content = identity == null || !identity.isValid ||
+                      identity.sessionId != _boundSessionId || !allowsTasks()
+                      ? const SizedBox.shrink()
+                      : TasksModulePage(
+                          key: ValueKey('tasks-${identity.userId}-${identity.sessionId}-${permissions.join(",")}'),
+                          repository: TasksRepository(identity),
+                          navigation: _taskNavigation,
+                          allowsAccess: () => allowsTasks() &&
+                              identity.matches(SupabaseAccessProfileService.currentIdentity()),
+                          canCreate: permissions.contains('tasks.create') &&
+                              permissions.contains('tasks.assign'),
                         );
                 } else if (selected == AppDestination.profile) {
                   content = MyProfilePage(
