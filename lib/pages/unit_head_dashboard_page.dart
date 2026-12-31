@@ -14,11 +14,15 @@ class UnitHeadDashboardPage extends StatelessWidget {
   final VoidCallback? onOpenStaff;
   final VoidCallback? onOpenProfile;
 
+  /// Live task counts. When null, the original placeholders are shown.
+  final Widget? taskSection;
+
   const UnitHeadDashboardPage({
     super.key,
     required this.permissions,
     this.onOpenStaff,
     this.onOpenProfile,
+    this.taskSection,
   });
 
   bool _allows(AccessModule module) {
@@ -122,7 +126,7 @@ class UnitHeadDashboardPage extends StatelessWidget {
           tone: AppStatCardTone.info,
         ),
       ],
-      if (_allows(AccessModule.tasks))
+      if (_allows(AccessModule.tasks) && taskSection == null)
         const AppStatCard(
           title: 'Tugasan Aktif',
           value: '—',
@@ -174,7 +178,7 @@ class UnitHeadDashboardPage extends StatelessWidget {
           isDark: isDark,
           label: 'Surat menunggu tindakan',
         ),
-      if (_allows(AccessModule.tasks))
+      if (_allows(AccessModule.tasks) && taskSection == null)
         _metricRow(
           isDark: isDark,
           label: 'Tugasan melebihi tempoh',
@@ -231,6 +235,10 @@ class UnitHeadDashboardPage extends StatelessWidget {
                   'belum tersedia, bukan nilai sifar.',
                 ),
               ),
+              if (taskSection != null) ...[
+                const SizedBox(height: 24),
+                taskSection!,
+              ],
               if (cards.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 Text(
@@ -302,7 +310,7 @@ class UnitHeadDashboardPage extends StatelessWidget {
                       isDark: isDark,
                       label: 'Kakitangan',
                     ),
-                    if (_allows(
+                    if (taskSection == null && _allows(
                       AccessModule.tasks,
                     )) ...[
                       _metricRow(

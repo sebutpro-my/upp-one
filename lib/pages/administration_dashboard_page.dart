@@ -11,10 +11,14 @@ class AdministrationDashboardPage extends StatelessWidget {
   final Set<String> permissions;
   final VoidCallback? onOpenProfile;
 
+  /// Live task counts. When null, the original placeholders are shown.
+  final Widget? taskSection;
+
   const AdministrationDashboardPage({
     super.key,
     required this.permissions,
     this.onOpenProfile,
+    this.taskSection,
   });
 
   bool _allows(AccessModule module, [AccessAction action = AccessAction.view]) =>
@@ -83,6 +87,10 @@ class AdministrationDashboardPage extends StatelessWidget {
               const Align(alignment: Alignment.centerLeft, child: AppStatusBadge(label: 'Pembangunan Berperingkat', tone: AppStatusBadgeTone.info)),
               const SizedBox(height: 20),
               AppCard(child: Text('Simbol — menunjukkan sumber data belum tersedia, bukan nilai sifar.', style: AppTypography.bodySmall(isDark))),
+              if (taskSection != null) ...[
+                const SizedBox(height: 24),
+                taskSection!,
+              ],
               if (cards.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 Text('Ringkasan Surat Menyurat', style: AppTypography.headingMedium(isDark)),
@@ -95,7 +103,7 @@ class AdministrationDashboardPage extends StatelessWidget {
                   for (final label in ['Fail Berdaftar', 'Dokumen Dalam Tindakan', 'Dokumen Diarkibkan']) _metric(isDark, label),
                 ]),
               ],
-              if (_allows(AccessModule.tasks)) ...[
+              if (_allows(AccessModule.tasks) && taskSection == null) ...[
                 const SizedBox(height: 20),
                 _section(isDark, 'Tugasan Saya', [
                   _metric(isDark, 'Tugasan Aktif'),
