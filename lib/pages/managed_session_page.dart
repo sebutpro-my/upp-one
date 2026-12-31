@@ -42,6 +42,10 @@ import '../core/models/app_navigation_item.dart';
 import '../core/services/supabase_access_profile_service.dart';
 import '../modules/correspondence/pages/correspondence_module_page.dart';
 import '../modules/documents/pages/documents_module_page.dart';
+import '../core/services/guarded_rpc_client.dart';
+import '../modules/projects/models/project_models.dart';
+import '../modules/projects/pages/projects_module_page.dart';
+import '../modules/projects/repositories/projects_repository.dart';
 import '../modules/tasks/models/task_models.dart';
 import '../modules/tasks/pages/tasks_module_page.dart';
 import '../modules/tasks/repositories/tasks_repository.dart';
@@ -98,6 +102,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   bool _documentsOpen = false;
   bool _tasksOpen = false;
   final _taskNavigation = TaskModuleNavigation();
+  bool _projectsOpen = false;
+  final _projectNavigation = ProjectModuleNavigation();
   final _documentNavigation = DocumentModuleNavigation();
   final _registrationDraft = RegistrationDraft();
   static const _navigationKey = 'upp_one.navigation.v1';
@@ -360,6 +366,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     _documentsOpen = false;
     _taskNavigation.clear();
     _tasksOpen = false;
+    _projectNavigation.clear();
+    _projectsOpen = false;
     _transactionRecovery?.clearFilePage();
     _transactionRecovery?.clearIncomingPage();
     _transactionRecovery?.clearOutgoingPage();
@@ -381,6 +389,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     _documentsOpen = destination == AppDestination.documents;
     if (destination != AppDestination.tasks) _taskNavigation.clear();
     _tasksOpen = destination == AppDestination.tasks;
+    if (destination != AppDestination.projects) _projectNavigation.clear();
+    _projectsOpen = destination == AppDestination.projects;
     if (destination != AppDestination.correspondence) {
       _transactionRecovery?.clearFilePage();
       _transactionRecovery?.clearIncomingPage();
@@ -1052,7 +1062,14 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     _accessProfileRuntime?.controller.result.isReady == true) {
                   _clearNavigation();
                 }
-                final selected = _tasksOpen ? AppDestination.tasks :
+                final canOpenProjects = items.any((item) =>
+                    item.destination == AppDestination.projects && item.available);
+                if (!canOpenProjects && _projectsOpen &&
+                    _accessProfileRuntime?.controller.result.isReady == true) {
+                  _clearNavigation();
+                }
+                final selected = _projectsOpen ? AppDestination.projects :
+                    _tasksOpen ? AppDestination.tasks :
                     _documentsOpen ? AppDestination.documents :
                     _correspondenceOpen ? AppDestination.correspondence :
                     _settingsOpen ? AppDestination.settings :
@@ -1122,6 +1139,18 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                         !SupabaseService.recoverySession.blocksNormalAccess &&
                         allowsSettingsAction('documents.view') &&
                         allowsSettingsAction('correspondence.view');
+                  } catch (_) {
+                    return false;
+                  }
+                }
+                bool allowsProjects() {
+                  try {
+                    return _projectsOpen && !_accessTerminationStarted &&
+                        _coordinator?.allowsProtectedContent == true &&
+                        _lifecycle?.isReady == true &&
+                        SupabaseService.isInitialized &&
+                        !SupabaseService.recoverySession.blocksNormalAccess &&
+                        allowsSettingsAction('projects.view');
                   } catch (_) {
                     return false;
                   }
@@ -1297,6 +1326,18 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                               identity.matches(SupabaseAccessProfileService.currentIdentity()),
                           allowsDownload: () => allowsDocuments() &&
                               allowsSettingsAction('documents.export'),
+                        );
+                } else if (selected == AppDestination.projects) {
+                  final identity = SupabaseAccessProfileService.currentIdentity();
+                  content = identity == null || !identity.isValid ||
+                      identity.sessionId != _boundSessionId || !allowsProjects()
+                      ? const SizedBox.shrink()
+                      : ProjectsModulePage(
+                          key: ValueKey('projects-${identity.userId}-${identity.sessionId}'),
+                          repository: ProjectsRepository(GuardedRpcClient(identity)),
+                          navigation: _projectNavigation,
+                          allowsAccess: () => allowsProjects() &&
+                              identity.matches(SupabaseAccessProfileService.currentIdentity()),
                         );
                 } else if (selected == AppDestination.tasks) {
                   final identity = SupabaseAccessProfileService.currentIdentity();
