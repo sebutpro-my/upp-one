@@ -7,12 +7,16 @@ import '../widgets/app_card.dart';
 class OperationalSupportDashboardPage extends StatelessWidget {
   final Set<String> permissions;
   final VoidCallback? onOpenProfile;
+
+  /// Live task counts. When null, the original placeholders are shown.
+  final Widget? taskSection;
   final VoidCallback? onOpenCorrespondence;
 
   const OperationalSupportDashboardPage({
     super.key,
     required this.permissions,
     this.onOpenProfile,
+    this.taskSection,
     this.onOpenCorrespondence,
   });
 
@@ -79,7 +83,11 @@ class OperationalSupportDashboardPage extends StatelessWidget {
                   const Text('Surat yang telah dihantar boleh disemak melalui Surat Keluar, status Dihantar.'),
                 ]),
               ],
-              if (_allows(AccessModule.tasks)) ...[
+              if (taskSection != null) ...[
+                const SizedBox(height: 24),
+                taskSection!,
+              ],
+              if (_allows(AccessModule.tasks) && taskSection == null) ...[
                 const SizedBox(height: 20),
                 _section(isDark, 'Tugasan Saya', [
                   _metric(isDark, 'Tugasan Aktif'),

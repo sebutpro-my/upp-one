@@ -42,7 +42,6 @@ class TasksModulePage extends StatefulWidget {
 class _TasksModulePageState extends State<TasksModulePage> {
   final _search = TextEditingController();
   Timer? _debounce;
-  TaskFilter _filter = TaskFilter.active;
   TaskPriority? _priority;
   TaskSummary? _summary;
   List<TaskRecord> _items = const [];
@@ -56,6 +55,7 @@ class _TasksModulePageState extends State<TasksModulePage> {
   int _generation = 0;
 
   TaskModuleNavigation get _navigation => widget.navigation;
+  TaskFilter get _filter => _navigation.filter;
 
   @override
   void initState() {
@@ -163,7 +163,7 @@ class _TasksModulePageState extends State<TasksModulePage> {
   }
 
   void _setFilter(TaskFilter filter) {
-    setState(() => _filter = filter);
+    setState(() => _navigation.filter = filter);
     unawaited(_load());
   }
 

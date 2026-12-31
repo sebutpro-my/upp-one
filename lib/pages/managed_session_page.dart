@@ -45,6 +45,7 @@ import '../modules/documents/pages/documents_module_page.dart';
 import '../modules/tasks/models/task_models.dart';
 import '../modules/tasks/pages/tasks_module_page.dart';
 import '../modules/tasks/repositories/tasks_repository.dart';
+import '../modules/tasks/widgets/task_dashboard_section.dart';
 import '../modules/correspondence/repositories/correspondence_form_recovery.dart';
 import '../modules/correspondence/repositories/form_recovery_storage.dart';
 import '../modules/correspondence/repositories/correspondence_simulated_registration.dart';
@@ -1137,6 +1138,28 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     return false;
                   }
                 }
+                Widget? buildTaskSection() {
+                  final identity = SupabaseAccessProfileService.currentIdentity();
+                  if (!canOpenTasks || identity == null || !identity.isValid ||
+                      identity.sessionId != _boundSessionId) {
+                    return null;
+                  }
+                  final supervises = operationalPermissions.contains('tasks.assign') ||
+                      operationalPermissions.contains('tasks.review');
+                  return TaskDashboardSection(
+                    key: ValueKey('dashboard-tasks-${identity.userId}-${identity.sessionId}-$supervises'),
+                    title: supervises ? 'Tugasan Unit' : 'Tugasan Saya',
+                    repository: TasksRepository(identity),
+                    allowsAccess: () => allowsSettingsAction('tasks.view') &&
+                        identity.matches(SupabaseAccessProfileService.currentIdentity()),
+                    onOpen: (filter) {
+                      _taskNavigation.filter = filter;
+                      select(AppDestination.tasks);
+                    },
+                  );
+                }
+                final taskSection = selected == AppDestination.dashboard
+                    ? buildTaskSection() : null;
                 final Widget content;
                 if (selected == AppDestination.settings) {
                   content = const SizedBox.shrink();
@@ -1307,6 +1330,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                   );
                 } else if (isUnitHead) {
                   content = UnitHeadDashboardPage(
+                    taskSection: taskSection,
                     permissions: Set<String>.unmodifiable({
                       ...items.map((item) => item.permissionCode),
                       if (canManage) 'accounts.manage',
@@ -1322,16 +1346,19 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                   );
                 } else if (isTechnicalOfficer) {
                   content = TechnicalDashboardPage(
+                    taskSection: taskSection,
                     permissions: Set<String>.unmodifiable(items.map((item) => item.permissionCode)),
                     onOpenProfile: () => select(AppDestination.profile),
                   );
                 } else if (isAdministration) {
                   content = AdministrationDashboardPage(
+                    taskSection: taskSection,
                     permissions: Set<String>.unmodifiable(items.map((item) => item.permissionCode)),
                     onOpenProfile: () => select(AppDestination.profile),
                   );
                 } else if (isOperationalSupport) {
                   content = OperationalSupportDashboardPage(
+                    taskSection: taskSection,
                     permissions: operationalPermissions,
                     onOpenProfile: () => select(AppDestination.profile),
                     onOpenCorrespondence: canOpenCorrespondence &&
@@ -1340,6 +1367,7 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                   );
                 } else if (isFinance) {
                   content = FinanceDashboardPage(
+                    taskSection: taskSection,
                     permissions: operationalPermissions,
                     onOpenProfile: () => select(AppDestination.profile),
                   );
@@ -1350,6 +1378,10 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     children: [
                       Text('Dashboard', style: AppTypography.headingLarge(isDark)),
                       const SizedBox(height: 12),
+                      if (taskSection != null) ...[
+                        taskSection,
+                        const SizedBox(height: 24),
+                      ],
                       AppCard(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

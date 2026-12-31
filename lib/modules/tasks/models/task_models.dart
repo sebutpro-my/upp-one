@@ -272,8 +272,10 @@ class TaskDraft {
 class TaskModuleNavigation {
   String? openTaskId;
   TaskDraft? draft;
+  TaskFilter filter = TaskFilter.active;
 
   void clear() {
+    filter = TaskFilter.active;
     openTaskId = null;
     draft = null;
   }

@@ -11,10 +11,14 @@ class FinanceDashboardPage extends StatelessWidget {
   final Set<String> permissions;
   final VoidCallback? onOpenProfile;
 
+  /// Live task counts. When null, the original placeholders are shown.
+  final Widget? taskSection;
+
   const FinanceDashboardPage({
     super.key,
     required this.permissions,
     this.onOpenProfile,
+    this.taskSection,
   });
 
   bool _allows(AccessModule module, [AccessAction action = AccessAction.view]) =>
@@ -93,6 +97,10 @@ class FinanceDashboardPage extends StatelessWidget {
               const Align(alignment: Alignment.centerLeft, child: AppStatusBadge(label: 'Pembangunan Berperingkat', tone: AppStatusBadgeTone.info)),
               const SizedBox(height: 20),
               AppCard(child: Text('Simbol — menunjukkan sumber data belum tersedia, bukan nilai sifar.', style: AppTypography.bodySmall(isDark))),
+              if (taskSection != null) ...[
+                const SizedBox(height: 24),
+                taskSection!,
+              ],
               if (finance) ...[
                 const SizedBox(height: 20),
                 _section(isDark, 'Ringkasan Peruntukan', [

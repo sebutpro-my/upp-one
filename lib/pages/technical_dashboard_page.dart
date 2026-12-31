@@ -11,10 +11,14 @@ class TechnicalDashboardPage extends StatelessWidget {
   final Set<String> permissions;
   final VoidCallback? onOpenProfile;
 
+  /// Live task counts. When null, the original placeholders are shown.
+  final Widget? taskSection;
+
   const TechnicalDashboardPage({
     super.key,
     required this.permissions,
     this.onOpenProfile,
+    this.taskSection,
   });
 
   bool _allows(AccessModule module) =>
@@ -58,7 +62,7 @@ class TechnicalDashboardPage extends StatelessWidget {
     final cards = <Widget>[
       if (_allows(AccessModule.correspondence))
         const AppStatCard(title: 'Surat Dalam Tindakan', value: '—', subtitle: 'Modul belum tersedia', icon: Icons.mail_outline, tone: AppStatCardTone.info),
-      if (_allows(AccessModule.tasks)) ...[
+      if (_allows(AccessModule.tasks) && taskSection == null) ...[
         const AppStatCard(title: 'Tugasan Aktif', value: '—', subtitle: 'Modul belum tersedia', icon: Icons.assignment_outlined),
         const AppStatCard(title: 'Tugasan Tertunggak', value: '—', subtitle: 'Modul belum tersedia', icon: Icons.warning_amber, tone: AppStatCardTone.warning),
       ],
@@ -69,7 +73,7 @@ class TechnicalDashboardPage extends StatelessWidget {
     ];
     final attention = <Widget>[
       if (_allows(AccessModule.correspondence)) _metric(isDark, 'Surat memerlukan tindakan'),
-      if (_allows(AccessModule.tasks)) _metric(isDark, 'Tugasan hampir tamat tempoh'),
+      if (_allows(AccessModule.tasks) && taskSection == null) _metric(isDark, 'Tugasan hampir tamat tempoh'),
       if (_allows(AccessModule.projects)) _metric(isDark, 'Projek memerlukan semakan'),
     ];
     return SingleChildScrollView(
@@ -90,9 +94,13 @@ class TechnicalDashboardPage extends StatelessWidget {
               const Align(alignment: Alignment.centerLeft, child: AppStatusBadge(label: 'Pembangunan Berperingkat', tone: AppStatusBadgeTone.info)),
               const SizedBox(height: 20),
               AppCard(child: Text('Simbol — menunjukkan sumber data belum tersedia, bukan nilai sifar.', style: AppTypography.bodySmall(isDark))),
+              if (taskSection != null) ...[
+                const SizedBox(height: 24),
+                taskSection!,
+              ],
               if (cards.isNotEmpty) ...[
                 const SizedBox(height: 24),
-                Text('Ringkasan Tugasan Saya', style: AppTypography.headingMedium(isDark)),
+                Text(taskSection == null ? 'Ringkasan Tugasan Saya' : 'Ringkasan Lain', style: AppTypography.headingMedium(isDark)),
                 const SizedBox(height: 12),
                 _cards(cards),
               ],
