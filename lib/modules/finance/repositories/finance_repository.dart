@@ -37,6 +37,18 @@ class FinanceRepository {
         'p_offset': offset,
       }, (value) => FinancePage.fromJson(value, FinanceClaim.fromJson));
 
+  Future<SavingPage> savings(int year, String search, int offset) =>
+      _client.call('list_finance_savings', {
+        'p_year': year,
+        'p_search': search.trim().isEmpty ? null : search.trim(),
+        'p_limit': pageSize,
+        'p_offset': offset,
+      }, SavingPage.fromJson);
+
+  Future<List<SavingTarget>> savingTargets(String projectId) => _client.call(
+      'list_saving_targets', {'p_id': projectId},
+      (value) => RpcJson.list(value, SavingTarget.fromJson));
+
   Future<ProjectFinance> project(String id) => _client.call(
       'get_project_finance', {'p_id': RpcJson.uuid(id)}, (value) {
         final result = ProjectFinance.fromJson(value);
@@ -70,6 +82,15 @@ class FinanceRepository {
         'p_id': projectId, 'p_expected_version': version,
         'p_year': year, 'p_items': items,
       });
+
+  Future<ProjectMutationResult> transferSaving(
+          String requestId, String projectId, JsonMap data) =>
+      _change('transfer_project_saving', {
+        'p_request_id': requestId, 'p_id': projectId, 'p_data': data,
+      });
+
+  Future<ProjectMutationResult> voidSaving(String id, String? note) =>
+      _change('void_project_saving', {'p_transfer_id': id, 'p_note': note});
 
   Future<ProjectMutationResult> addVariation(
           String requestId, String projectId, JsonMap data) =>

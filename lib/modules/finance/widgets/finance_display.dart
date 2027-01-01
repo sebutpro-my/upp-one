@@ -32,7 +32,7 @@ class FinanceLine extends StatelessWidget {
                 .copyWith(color: AppColors.secondaryText(isDark))),
           ),
           const SizedBox(width: 12),
-          Flexible(
+          Expanded(
             child: Text(value, textAlign: TextAlign.end, style: isWarning
                 ? style.copyWith(color: AppColors.statusError(isDark)) : style),
           ),
