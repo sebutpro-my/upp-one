@@ -249,6 +249,8 @@ class FinanceEntry {
   final String? reference;
   final String? note;
   final String createdByName;
+  final bool isVoid;
+  final String? voidReason;
 
   FinanceEntry._(JsonMap json)
       : id = RpcJson.uuid(RpcJson.text(json, 'id')),
@@ -265,7 +267,9 @@ class FinanceEntry {
         entryDate = RpcJson.date(RpcJson.text(json, 'entry_date')),
         reference = RpcJson.optionalText(json, 'reference'),
         note = RpcJson.optionalText(json, 'note'),
-        createdByName = RpcJson.text(json, 'created_by_name');
+        createdByName = RpcJson.text(json, 'created_by_name'),
+        isVoid = RpcJson.boolean(json, 'is_void'),
+        voidReason = RpcJson.optionalText(json, 'void_reason');
 
   factory FinanceEntry.fromJson(Object? value) =>
       FinanceEntry._(RpcJson.object(value));
@@ -535,7 +539,7 @@ class FinancePage<T> {
 }
 
 enum FinanceFormKind {
-  allocation, projection, votes, variation, voidVariation,
+  allocation, voidAllocation, projection, votes, variation, voidVariation,
   claim, editClaim, certify, query, cancelClaim, payment, voidPayment;
 
   /// Creates are repeated with the same request id when the result is unknown.

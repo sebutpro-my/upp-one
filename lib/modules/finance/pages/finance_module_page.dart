@@ -62,7 +62,8 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
   int get _year => _navigation.year ?? DateTime.now().year;
   FinanceForm? get _form {
     final form = _navigation.forms.current;
-    return form?.kind == FinanceFormKind.allocation ? form : null;
+    return form?.kind == FinanceFormKind.allocation ||
+            form?.kind == FinanceFormKind.voidAllocation ? form : null;
   }
 
   @override
@@ -168,8 +169,8 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
     return FinanceFormPanel(
       key: ValueKey(form.requestId),
       title: 'Rekod peruntukan ${form.year}',
-      description: 'Rekod yang disimpan tidak boleh dipadam. Kesilapan '
-          'dibetulkan dengan rekod tambahan atau pengurangan.',
+      description: 'Rekod yang tersilap boleh dibatalkan kemudian melalui '
+          'Sejarah pindaan.',
       form: form,
       fields: [
         FinanceField('kind', 'Jenis rekod', FinanceFieldType.choice, options: {
@@ -223,13 +224,75 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
               ? form.text('to_vote_code') : null,
         });
       },
-      onSaved: () {
-        _navigation.forms.current = null;
-        if (!mounted) return;
-        setState(() => _message = 'Peruntukan disimpan.');
-        unawaited(_load());
-      },
+      onSaved: () => _allocationSaved('Peruntukan disimpan.'),
       onCancel: () => setState(() => _navigation.forms.current = null),
+    );
+  }
+
+  void _openForm(FinanceFormKind kind, Map<String, String> values,
+      {String? targetId}) {
+    setState(() {
+      _message = null;
+      _navigation.forms.current = FinanceForm(
+        kind, CorrespondenceTransactionRecovery.newRequestId(),
+        targetId: targetId, year: _year, values: values,
+      );
+    });
+    revealResults(_topKey);
+  }
+
+  void _allocationSaved(String message) {
+    _navigation.forms.current = null;
+    if (!mounted) return;
+    setState(() => _message = message);
+    unawaited(_load());
+  }
+
+  Widget _voidForm(FinanceForm form) => FinanceFormPanel(
+    key: ValueKey(form.requestId),
+    title: 'Batalkan rekod peruntukan',
+    description: '${form.values['label'] ?? ''}\nRekod ini tidak lagi dikira, '
+        'tetapi kekal dalam sejarah. Pindahan dibatalkan pada kedua-dua vot.',
+    form: form,
+    fields: const [FinanceField('note', 'Sebab', FinanceFieldType.note)],
+    rejection: 'Rekod ini tidak boleh dibatalkan kerana peruntukan akan '
+        'menjadi negatif. Batalkan pengurangan atau pindahan dahulu.',
+    allowsAccess: widget.allowsAccess,
+    onSubmit: () =>
+        widget.repository.voidAllocation(form.targetId!, form.text('note')),
+    onSaved: () => _allocationSaved('Rekod peruntukan dibatalkan.'),
+    onCancel: () => setState(() => _navigation.forms.current = null),
+  );
+
+  Widget _entry(bool isDark, FinanceRow row, FinanceEntry entry,
+      bool canManage) {
+    final amount =
+        FinanceMoney.display(entry.isOut ? -entry.amount : entry.amount);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FinanceLine(
+          '${entry.label} · ${correspondenceDateDisplay(entry.entryDate)}'
+              '${entry.isVoid ? ' · DIBATALKAN' : ''}\n'
+              '${[
+                entry.reference, entry.note, entry.createdByName,
+                if (entry.voidReason != null) 'Sebab: ${entry.voidReason}',
+              ].nonNulls.join(' · ')}',
+          amount,
+        ),
+        if (canManage && !entry.isVoid)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: ValueKey('finance_void_entry_${entry.id}'),
+              onPressed: _form != null ? null : () => _openForm(
+                  FinanceFormKind.voidAllocation,
+                  {'label': '${row.title}: ${entry.label}, $amount'},
+                  targetId: entry.id),
+              child: const Text('Batalkan rekod'),
+            ),
+          ),
+      ],
     );
   }
 
@@ -262,20 +325,9 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
         key: const Key('finance_allocation'),
         label: 'Rekod peruntukan',
         icon: Icons.add,
-        onPressed: () {
-          setState(() {
-            _message = null;
-            _navigation.forms.current = FinanceForm(
-              FinanceFormKind.allocation,
-              CorrespondenceTransactionRecovery.newRequestId(),
-              year: _year,
-              values: {
-                'kind': 'original', 'source': 'P73', 'entry_date': taskToday(),
-              },
-            );
-          });
-          revealResults(_topKey);
-        },
+        onPressed: () => _openForm(FinanceFormKind.allocation, {
+          'kind': 'original', 'source': 'P73', 'entry_date': taskToday(),
+        }),
       ),
       const SizedBox(height: 16),
     ],
@@ -312,14 +364,7 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
               children: [
                 for (final entry
                     in _entries[row.allocationId] ?? const <FinanceEntry>[])
-                  FinanceLine(
-                    '${entry.label} · '
-                        '${correspondenceDateDisplay(entry.entryDate)}\n'
-                        '${[entry.reference, entry.note, entry.createdByName]
-                            .nonNulls.join(' · ')}',
-                    FinanceMoney.display(
-                        entry.isOut ? -entry.amount : entry.amount),
-                  ),
+                  _entry(isDark, row, entry, data.canManage),
               ],
             ),
         ],
@@ -553,7 +598,8 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
               ],
               if (form != null && overview != null &&
                   _navigation.tab == FinanceTab.allocation) ...[
-                _allocationForm(form, overview),
+                form.kind == FinanceFormKind.voidAllocation
+                    ? _voidForm(form) : _allocationForm(form, overview),
                 const SizedBox(height: 16),
               ],
               if (_error != null)

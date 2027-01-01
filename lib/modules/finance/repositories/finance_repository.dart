@@ -55,6 +55,9 @@ class FinanceRepository {
       _change('record_finance_allocation',
           {'p_request_id': requestId, 'p_data': data});
 
+  Future<ProjectMutationResult> voidAllocation(String id, String? note) =>
+      _change('void_finance_allocation', {'p_entry_id': id, 'p_note': note});
+
   Future<ProjectMutationResult> setProjection(
           String projectId, int version, List<JsonMap> items) =>
       _change('set_project_projection', {
