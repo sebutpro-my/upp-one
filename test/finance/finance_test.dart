@@ -223,7 +223,8 @@ void main() {
       (tester) async {
     await _show(tester, _section(
         (name, params) async => _project(claims: const []), FinanceForms()));
-    expect(find.textContaining('RM 1,000,000.00'), findsOneWidget);
+    expect(find.textContaining('siling: RM 1,000,000.00'), findsOneWidget);
+    expect(find.text('Siling peruntukan'), findsOneWidget);
     expect(find.text('500,000.00'), findsOneWidget);
     expect(find.text('800,000.00'), findsOneWidget);
     expect(find.text('Beza: RM 200,000.00.'), findsOneWidget);
