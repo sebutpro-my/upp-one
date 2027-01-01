@@ -153,8 +153,8 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
     try {
       targets = await widget.repository.savingTargets(data.projectId);
       if (targets.isEmpty) {
-        problem = 'Tiada projek lain yang telah diluluskan di bawah vot yang '
-            'sama.';
+        problem = 'Tiada projek lain yang telah diluluskan di bawah vot dan '
+            'tahun peruntukan yang sama.';
       }
     } on RpcException catch (error) {
       problem = error.failure.message;
@@ -301,8 +301,10 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
                 FinanceFieldType.text),
             note,
           ],
-          'Tidak diterima. Amaun tidak boleh melebihi baki penjimatan vot itu, '
-              'dan kedua-dua projek mesti di bawah vot yang sama.',
+          'Tidak diterima. Amaun tidak boleh melebihi baki penjimatan vot itu. '
+              'Penjimatan P73, Pejabat Menteri Besar dan LKWA hanya boleh '
+              'digunakan pada tahun peruntukan yang sama; semak tarikh '
+              'kelulusan.',
           () {
             final parts = form.text('target')!.split('|');
             return repository.transferSaving(form.requestId, data.projectId, {
