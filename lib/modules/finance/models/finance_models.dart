@@ -440,6 +440,156 @@ class ContractVariation {
       ContractVariation._(RpcJson.object(value));
 }
 
+/// A vote of P73, or another funding source, with an amount.
+class BucketAmount {
+  final FundingSource source;
+  final String? voteCode;
+  final BigInt amount;
+
+  BucketAmount._(JsonMap json)
+      : source = _code(json['source'], FundingSource.values),
+        voteCode = RpcJson.optionalText(json, 'vote_code'),
+        amount = _money(json, 'amount');
+
+  factory BucketAmount.fromJson(Object? value) =>
+      BucketAmount._(RpcJson.object(value));
+
+  String get label => voteCode ??
+      (source == FundingSource.p73 ? 'P73 (vot belum ditetapkan)'
+          : source.label);
+}
+
+class SavingTransfer {
+  final String id;
+  final bool isOut;
+  final BigInt amount;
+  final String bucket;
+  final String transferDate;
+  final String reference;
+  final String? note;
+  final bool isVoid;
+  final String otherNo;
+  final String otherTitle;
+
+  SavingTransfer._(JsonMap json)
+      : id = RpcJson.uuid(RpcJson.text(json, 'id')),
+        isOut = RpcJson.boolean(json, 'is_out'),
+        amount = _money(json, 'amount'),
+        bucket = RpcJson.optionalText(json, 'vote_code') ??
+            _code(json['source'], FundingSource.values).label,
+        transferDate = RpcJson.date(RpcJson.text(json, 'transfer_date')),
+        reference = RpcJson.text(json, 'reference'),
+        note = RpcJson.optionalText(json, 'note'),
+        isVoid = RpcJson.boolean(json, 'is_void'),
+        otherNo = RpcJson.text(json, 'other_no'),
+        otherTitle = RpcJson.text(json, 'other_title');
+
+  factory SavingTransfer.fromJson(Object? value) =>
+      SavingTransfer._(RpcJson.object(value));
+}
+
+/// Siling less the current contract. Null amounts: no contract yet.
+class ProjectSaving {
+  final BigInt? original;
+  final BigInt? variation;
+  final BigInt received;
+  final BigInt given;
+  final BigInt? balance;
+  final bool canShare;
+  final bool canVoid;
+  final List<BucketAmount> votes;
+  final List<SavingTransfer> transfers;
+
+  ProjectSaving._(JsonMap json)
+      : original = _optionalMoney(json, 'original'),
+        variation = _optionalMoney(json, 'variation'),
+        received = _money(json, 'received'),
+        given = _money(json, 'given'),
+        balance = _optionalMoney(json, 'balance'),
+        canShare = RpcJson.boolean(json, 'can_share'),
+        canVoid = RpcJson.boolean(json, 'can_void'),
+        votes = RpcJson.list(json['votes'], BucketAmount.fromJson),
+        transfers = RpcJson.list(json['transfers'], SavingTransfer.fromJson);
+
+  factory ProjectSaving.fromJson(Object? value) =>
+      ProjectSaving._(RpcJson.object(value));
+}
+
+class SavingTarget {
+  final String projectId;
+  final FundingSource source;
+  final String? voteCode;
+  final String label;
+
+  SavingTarget._(JsonMap json)
+      : projectId = RpcJson.uuid(RpcJson.text(json, 'project_id')),
+        source = _code(json['source'], FundingSource.values),
+        voteCode = RpcJson.optionalText(json, 'vote_code'),
+        label = '${json['vote_code'] ?? json['source']} · '
+            '${RpcJson.text(json, 'project_no')} · '
+            '${RpcJson.text(json, 'title')}';
+
+  factory SavingTarget.fromJson(Object? value) =>
+      SavingTarget._(RpcJson.object(value));
+
+  String get key => '$projectId|${source.code}|${voteCode ?? ''}';
+}
+
+class SavingRow {
+  final String projectId;
+  final String projectNo;
+  final String title;
+  final String? contractorName;
+  final BigInt ceiling;
+  final BigInt price;
+  final BigInt original;
+  final BigInt variation;
+  final BigInt received;
+  final BigInt given;
+  final BigInt balance;
+  final List<String> votes;
+
+  SavingRow._(JsonMap json)
+      : projectId = RpcJson.uuid(RpcJson.text(json, 'id')),
+        projectNo = RpcJson.text(json, 'project_no'),
+        title = RpcJson.text(json, 'title'),
+        contractorName = RpcJson.optionalText(json, 'contractor_name'),
+        ceiling = _money(json, 'ceiling'),
+        price = _money(json, 'price'),
+        original = _money(json, 'original'),
+        variation = _money(json, 'variation'),
+        received = _money(json, 'received'),
+        given = _money(json, 'given'),
+        balance = _money(json, 'balance'),
+        votes = RpcJson.list(json['votes'], (value) => value is String
+            ? value : throw const FormatException('Invalid vote'));
+
+  factory SavingRow.fromJson(Object? value) =>
+      SavingRow._(RpcJson.object(value));
+}
+
+class SavingPage extends FinancePage<SavingRow> {
+  final BigInt ceiling;
+  final BigInt price;
+  final BigInt variation;
+  final BigInt balance;
+  final List<BucketAmount> votes;
+
+  SavingPage._(JsonMap json, JsonMap total)
+      : ceiling = _money(total, 'ceiling'),
+        price = _money(total, 'price'),
+        variation = _money(total, 'variation'),
+        balance = _money(total, 'balance'),
+        votes = RpcJson.list(json['votes'], BucketAmount.fromJson),
+        super(RpcJson.list(json['items'], SavingRow.fromJson),
+            RpcJson.boolean(json, 'has_more'));
+
+  factory SavingPage.fromJson(Object? value) {
+    final json = RpcJson.object(value);
+    return SavingPage._(json, RpcJson.object(json['total']));
+  }
+}
+
 class FinanceEvent {
   final String summary;
   final String? note;
@@ -469,6 +619,7 @@ class ProjectFinance {
   final BigInt settled;
   final BigInt? balance;
   final BigInt retention;
+  final ProjectSaving saving;
   final int planVersion;
   final bool canProject;
   final bool canVary;
@@ -497,6 +648,7 @@ class ProjectFinance {
         settled = _money(json, 'settled'),
         balance = _optionalMoney(json, 'balance'),
         retention = _money(json, 'retention'),
+        saving = ProjectSaving.fromJson(json['saving']),
         planVersion = _integer(json, 'plan_version'),
         canProject = RpcJson.boolean(json, 'can_project'),
         canVary = RpcJson.boolean(json, 'can_vary'),
@@ -540,11 +692,12 @@ class FinancePage<T> {
 
 enum FinanceFormKind {
   allocation, voidAllocation, projection, votes, variation, voidVariation,
-  claim, editClaim, certify, query, cancelClaim, payment, voidPayment;
+  claim, editClaim, certify, query, cancelClaim, payment, voidPayment,
+  saving, voidSaving;
 
   /// Creates are repeated with the same request id when the result is unknown.
   bool get isCreate => this == allocation || this == variation ||
-      this == claim || this == payment;
+      this == claim || this == payment || this == saving;
 }
 
 /// Unsent input. Kept by the signed-in session, so switching to the official
@@ -576,7 +729,7 @@ class FinanceForms {
   FinanceForm? current;
 }
 
-enum FinanceTab { summary, allocation, commitment, claim }
+enum FinanceTab { summary, allocation, commitment, saving, claim }
 
 /// Survives access revalidation; cleared when leaving the module or session.
 class FinanceModuleNavigation {

@@ -50,6 +50,8 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
   FinanceOverview? _overview;
   List<FinanceCommitment> _commitments = const [];
   List<FinanceClaim> _claims = const [];
+  SavingPage? _savings;
+  List<SavingRow> _savingRows = const [];
   final _entries = <String, List<FinanceEntry>>{};
   bool _hasMore = false;
   bool _loading = true;
@@ -107,6 +109,13 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
               more ? _commitments.length : 0);
           if (!mounted || generation != _generation) return;
           _commitments = [if (more) ..._commitments, ...page.items];
+          _hasMore = page.hasMore;
+        case FinanceTab.saving:
+          final page = await repository.savings(_year, _navigation.search,
+              more ? _savingRows.length : 0);
+          if (!mounted || generation != _generation) return;
+          _savings = page;
+          _savingRows = [if (more) ..._savingRows, ...page.items];
           _hasMore = page.hasMore;
         case FinanceTab.claim:
           final page = await repository.claims(_navigation.claimView,
@@ -449,6 +458,52 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
       ]),
   ];
 
+  List<Widget> _savingList(bool isDark) {
+    final data = _savings;
+    return [
+      _searchField(),
+      const SizedBox(height: 12),
+      if (data != null && _savingRows.isNotEmpty)
+        FinanceCard(
+          title: 'Jumlah penjimatan $_year',
+          subtitle: 'Projek berkontrak yang mempunyai peruntukan tahun ini.',
+          children: [
+            FinanceLine('Siling peruntukan', FinanceMoney.display(data.ceiling)),
+            FinanceLine('Harga kontrak', FinanceMoney.display(data.price)),
+            FinanceLine('Penjimatan asal',
+                FinanceMoney.display(data.ceiling - data.price)),
+            FinanceLine('Jumlah APK/VO', FinanceMoney.display(data.variation)),
+            FinanceLine('Baki penjimatan', FinanceMoney.display(data.balance),
+                isStrong: true, isWarning: data.balance.isNegative),
+            for (final item in data.votes)
+              FinanceLine('Baki di bawah ${item.label}',
+                  FinanceMoney.display(item.amount),
+                  isWarning: item.amount.isNegative),
+          ],
+        ),
+      if (_savingRows.isEmpty)
+        const AppEmptyState(title: 'Tiada projek',
+            message: 'Penjimatan dikira selepas SST dan harga kontrak '
+                'direkodkan.'),
+      for (final item in _savingRows)
+        _item(isDark, item.projectId, item.projectNo, item.title,
+            item.contractorName, [
+          FinanceLine('Vot / sumber', item.votes.join(', ')),
+          FinanceLine('Siling peruntukan', FinanceMoney.display(item.ceiling)),
+          FinanceLine('Harga kontrak', FinanceMoney.display(item.price)),
+          FinanceLine('Penjimatan asal', FinanceMoney.display(item.original)),
+          FinanceLine('Jumlah APK/VO', FinanceMoney.display(item.variation)),
+          if (item.received > BigInt.zero)
+            FinanceLine('Diterima', FinanceMoney.display(item.received)),
+          if (item.given > BigInt.zero)
+            FinanceLine('Digunakan projek lain',
+                FinanceMoney.display(-item.given)),
+          FinanceLine('Baki penjimatan', FinanceMoney.display(item.balance),
+              isStrong: true, isWarning: item.balance.isNegative),
+        ]),
+    ];
+  }
+
   List<Widget> _claimList(bool isDark) => [
     _view(_navigation.claimView, ClaimView.values,
         (value) => _navigation.claimView = value),
@@ -506,6 +561,8 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
         return data == null ? const [] : _allocations(isDark, data);
       case FinanceTab.commitment:
         return _commitmentList(isDark);
+      case FinanceTab.saving:
+        return _savingList(isDark);
       case FinanceTab.claim:
         return _claimList(isDark);
     }
@@ -563,6 +620,7 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
                     (FinanceTab.summary, 'Ringkasan'),
                     (FinanceTab.allocation, 'Peruntukan'),
                     (FinanceTab.commitment, 'Komitmen'),
+                    (FinanceTab.saving, 'Penjimatan'),
                     (FinanceTab.claim, 'Tuntutan & bayaran'),
                   ])
                     ChoiceChip(

@@ -54,6 +54,7 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
   static const _maxVotes = 4;
   final _topKey = GlobalKey();
   ProjectFinance? _data;
+  List<SavingTarget>? _targets;
   bool _busy = false;
   String? _message;
   bool _failed = false;
@@ -83,7 +84,13 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
     if (!widget.allowsAccess()) return;
     try {
       final data = await widget.repository.project(widget.projectId);
-      if (mounted) setState(() => _data = data);
+      if (!mounted) return;
+      setState(() => _data = data);
+      // A kept savings form needs its project list again.
+      if (_form?.kind == FinanceFormKind.saving && _targets == null) {
+        final targets = await widget.repository.savingTargets(data.projectId);
+        if (mounted) setState(() => _targets = targets);
+      }
     } on RpcException catch (error) {
       if (mounted) _show(error.failure.message, failed: true);
     }
@@ -133,6 +140,33 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
       );
     });
     revealResults(_topKey);
+  }
+
+  Future<void> _openSaving(ProjectFinance data) async {
+    if (_busy || !widget.allowsAccess()) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    List<SavingTarget>? targets;
+    String? problem;
+    try {
+      targets = await widget.repository.savingTargets(data.projectId);
+      if (targets.isEmpty) {
+        problem = 'Tiada projek lain yang telah diluluskan di bawah vot yang '
+            'sama.';
+      }
+    } on RpcException catch (error) {
+      problem = error.failure.message;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (problem != null) {
+      _show(problem, failed: true);
+      return;
+    }
+    _targets = targets;
+    _open(FinanceFormKind.saving, values: {'transfer_date': taskToday()});
   }
 
   void _saved() {
@@ -246,22 +280,69 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
                     '${FinanceMoney.display(_p73(data, form.year))}.';
           },
         ),
+      FinanceFormKind.saving => (
+          'Guna penjimatan untuk projek lain',
+          'Baki penjimatan: ${[
+            for (final item in data.saving.votes)
+              '${item.label} ${FinanceMoney.display(item.amount)}',
+          ].join(', ')}. Hanya projek di bawah vot yang sama disenaraikan.',
+          [
+            FinanceField('target', 'Vot dan projek penerima',
+                FinanceFieldType.choice,
+                options: {
+                  for (final item in _targets ?? const <SavingTarget>[])
+                    item.key: item.label,
+                }),
+            const FinanceField('amount', 'Amaun digunakan',
+                FinanceFieldType.money),
+            const FinanceField('transfer_date', 'Tarikh kelulusan',
+                FinanceFieldType.date),
+            const FinanceField('reference', 'No. rujukan kelulusan',
+                FinanceFieldType.text),
+            note,
+          ],
+          'Tidak diterima. Amaun tidak boleh melebihi baki penjimatan vot itu, '
+              'dan kedua-dua projek mesti di bawah vot yang sama.',
+          () {
+            final parts = form.text('target')!.split('|');
+            return repository.transferSaving(form.requestId, data.projectId, {
+              'to_project_id': parts[0],
+              'source': parts[1],
+              'vote_code': parts[2].isEmpty ? null : parts[2],
+              'amount': form.money('amount'),
+              'transfer_date': form.text('transfer_date'),
+              'reference': form.text('reference'),
+              'note': form.text('note'),
+            });
+          },
+          null,
+        ),
+      FinanceFormKind.voidSaving => (
+          'Batalkan penggunaan penjimatan',
+          form.values['label'], const [reason],
+          'Rekod ini tidak boleh dibatalkan.',
+          () => repository.voidSaving(form.targetId!, form.text('note')),
+          null,
+        ),
       FinanceFormKind.variation => (
-          'Arahan Perubahan Kerja (APK)',
-          'Rekod APK yang telah diluluskan sahaja.',
+          'Arahan Perubahan Kerja (APK/VO)',
+          'Rekod APK/VO yang telah diluluskan sahaja. Baki penjimatan '
+              'sekarang: ${data.saving.balance == null ? '—'
+                  : FinanceMoney.display(data.saving.balance!)}. Nilai yang '
+              'melebihi baki ini masih boleh disimpan, dengan amaran.',
           const [
-            FinanceField('reference', 'No. APK', FinanceFieldType.text),
+            FinanceField('reference', 'No. APK/VO', FinanceFieldType.text),
             FinanceField('direction', 'Perubahan', FinanceFieldType.choice,
                 options: {
                   'add': 'Tambah nilai kontrak',
                   'reduce': 'Kurangkan nilai kontrak',
                 }),
-            FinanceField('amount', 'Nilai APK', FinanceFieldType.money),
+            FinanceField('amount', 'Nilai APK/VO', FinanceFieldType.money),
             FinanceField('approved_date', 'Tarikh kelulusan',
                 FinanceFieldType.date),
             note,
           ],
-          'APK tidak diterima. Nilai kontrak tidak boleh kurang daripada '
+          'APK/VO tidak diterima. Nilai kontrak tidak boleh kurang daripada '
               'tuntutan yang telah diperakukan atau dibayar.',
           () => repository.addVariation(form.requestId, data.projectId, {
             'reference': form.text('reference'),
@@ -273,9 +354,9 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
           null,
         ),
       FinanceFormKind.voidVariation => (
-          'Batalkan APK ${form.values['label'] ?? ''}',
+          'Batalkan APK/VO ${form.values['label'] ?? ''}',
           null, const [reason],
-          'APK ini tidak boleh dibatalkan kerana nilai kontrak akan kurang '
+          'APK/VO ini tidak boleh dibatalkan kerana nilai kontrak akan kurang '
               'daripada tuntutan yang telah direkodkan.',
           () => repository.voidVariation(form.targetId!, form.text('note')),
           null,
@@ -431,7 +512,7 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
       children: [
         FinanceLine('Nilai kontrak asal', data.contractPrice == null
             ? '—' : FinanceMoney.display(data.contractPrice!)),
-        FinanceLine('Nilai kontrak semasa (selepas APK)',
+        FinanceLine('Nilai kontrak semasa (selepas APK/VO)',
             value == null ? '—' : FinanceMoney.display(value), isStrong: true),
         FinanceLine('Jumlah bayaran', FinanceMoney.display(data.settled)),
         FinanceLine('Baki kontrak', data.balance == null
@@ -452,6 +533,78 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
             ratio: FinanceMoney.ratio(data.settled, value),
             color: AppColors.statusSuccess(isDark),
           ),
+      ],
+    );
+  }
+
+  Widget _saving(bool isDark, ProjectFinance data) {
+    final saving = data.saving;
+    final balance = saving.balance;
+    return FinanceCard(
+      title: 'Penjimatan projek',
+      subtitle: 'Siling ditolak nilai kontrak. Digunakan untuk APK/VO, atau '
+          'projek lain di bawah vot yang sama.',
+      children: [
+        FinanceLine('Siling peruntukan', FinanceMoney.display(data.ceiling)),
+        if (balance == null)
+          const FinanceLine('Penjimatan', 'Selepas harga kontrak diisi')
+        else ...[
+          FinanceLine('Harga kontrak',
+              FinanceMoney.display(data.contractPrice!)),
+          FinanceLine('Penjimatan asal',
+              FinanceMoney.display(saving.original!), isStrong: true),
+          FinanceLine('Jumlah APK/VO',
+              FinanceMoney.display(saving.variation!)),
+          if (saving.received > BigInt.zero)
+            FinanceLine('Diterima daripada projek lain',
+                FinanceMoney.display(saving.received)),
+          if (saving.given > BigInt.zero)
+            FinanceLine('Digunakan untuk projek lain',
+                FinanceMoney.display(-saving.given)),
+          FinanceLine('Baki penjimatan', FinanceMoney.display(balance),
+              isStrong: true, isWarning: balance.isNegative),
+          if (saving.votes.length > 1)
+            for (final item in saving.votes)
+              FinanceLine('Baki di bawah ${item.label}',
+                  FinanceMoney.display(item.amount)),
+          if (balance.isNegative) ...[
+            const SizedBox(height: 12),
+            const AppAlert(
+              title: 'Melebihi siling projek',
+              message: 'Gunakan penjimatan projek lain di bawah vot yang sama, '
+                  'atau dapatkan peruntukan tambahan.',
+              type: AppAlertType.warning,
+            ),
+          ],
+        ],
+        for (final item in saving.transfers) ...[
+          FinanceLine(
+            '${item.isOut ? 'Kepada' : 'Daripada'} ${item.otherNo} — '
+                '${item.otherTitle}\n${item.bucket} · '
+                '${correspondenceDateDisplay(item.transferDate)} · '
+                '${item.reference}${item.isVoid ? ' · Dibatalkan' : ''}',
+            FinanceMoney.display(item.isOut ? -item.amount : item.amount),
+          ),
+          if (item.note != null)
+            Text(item.note!, style: AppTypography.bodySmall(isDark)),
+          if (saving.canVoid && !item.isVoid)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _busy || _form != null ? null : () => _open(
+                    FinanceFormKind.voidSaving, targetId: item.id,
+                    values: {
+                      'label': '${FinanceMoney.display(item.amount)} · '
+                          '${item.otherNo}',
+                    }),
+                child: const Text('Batalkan penggunaan'),
+              ),
+            ),
+        ],
+        if (saving.canShare && balance != null && balance > BigInt.zero)
+          _button('Guna untuk projek lain', Icons.swap_horiz,
+              () => unawaited(_openSaving(data)),
+              key: const Key('finance_saving')),
       ],
     );
   }
@@ -566,10 +719,10 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
   }
 
   Widget _variations(bool isDark, ProjectFinance data) => FinanceCard(
-    title: 'Arahan Perubahan Kerja (APK)',
+    title: 'Arahan Perubahan Kerja (APK/VO)',
     children: [
       if (data.variations.isEmpty)
-        const FinanceLine('Tiada APK direkodkan', ''),
+        const FinanceLine('Tiada APK/VO direkodkan', ''),
       for (final item in data.variations) ...[
         FinanceLine(
           '${item.reference} · ${correspondenceDateDisplay(item.approvedDate)}'
@@ -585,12 +738,12 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
               onPressed: _busy || _form != null ? null : () => _open(
                   FinanceFormKind.voidVariation, targetId: item.id,
                   values: {'label': item.reference}),
-              child: const Text('Batalkan APK'),
+              child: const Text('Batalkan APK/VO'),
             ),
           ),
       ],
       if (data.canVary)
-        _button('Rekod APK', Icons.add, () => _open(
+        _button('Rekod APK/VO', Icons.add, () => _open(
               FinanceFormKind.variation, values: {
                 'approved_date': taskToday(), 'direction': 'add',
               }), key: const Key('finance_variation')),
@@ -835,8 +988,11 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
                   style: AppTypography.bodyMedium(isDark)),
             const SizedBox(height: 16),
           ],
-          if (form != null) _panel(form, data),
+          if (form != null &&
+              (form.kind != FinanceFormKind.saving || _targets != null))
+            _panel(form, data),
           _contract(isDark, data),
+          _saving(isDark, data),
           KeyedSubtree(key: widget.planKey, child: _plan(isDark, data)),
           KeyedSubtree(
               key: widget.variationKey, child: _variations(isDark, data)),

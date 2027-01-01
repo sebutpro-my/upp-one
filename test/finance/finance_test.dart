@@ -61,14 +61,27 @@ Map<String, Object?> _claim({
   'actions': actions, 'version': 7,
 };
 
+Map<String, Object?> _saving({
+  bool canShare = false, String balance = '18000.00',
+  List<Object?> transfers = const [],
+}) => {
+  'original': '30000.00', 'variation': '12000.00', 'received': '0',
+  'given': '0', 'balance': balance, 'can_share': canShare,
+  'can_void': canShare,
+  'votes': [{'source': 'P73', 'vote_code': '73002', 'amount': balance}],
+  'transfers': transfers,
+};
+
 Map<String, Object?> _project({
   List<Object?>? claims, bool pic = false, bool clerk = false,
+  Map<String, Object?>? saving,
 }) => {
   'id': projectId, 'title': 'Projek rekaan', 'project_no': 'JAINJ/SH/01',
   'kind': 'continuing', 'contractor_name': 'Syarikat Rekaan', 'progress': 85,
   'is_awarded': true, 'ceiling_cost': '1000000.00',
   'contract_price': '250000.00', 'contract_value': '265000.00',
   'settled': '195000.00', 'balance': '70000.00', 'retention': '0',
+  'saving': saving ?? _saving(canShare: clerk),
   'plan_version': 2, 'can_project': pic, 'can_vary': pic,
   'can_vote': pic || clerk, 'can_claim': clerk, 'can_void': clerk,
   'votes': _votes, 'default_vote': '73002', 'sources': ['P73'],
@@ -424,5 +437,86 @@ void main() {
         isVisible: true, child: Text('Kandungan')), width: 320);
     expect(find.textContaining('LAMAN UJIAN'), findsOneWidget);
     expect(find.text('Kandungan'), findsOneWidget);
+  });
+
+  testWidgets('Penjimatan projek dan amaran APK/VO melebihi baki',
+      (tester) async {
+    await _show(tester, _section(
+        (name, params) async => _project(), FinanceForms()));
+    expect(find.text('RM 30,000.00'), findsOneWidget);
+    expect(find.text('RM 12,000.00'), findsOneWidget);
+    expect(find.text('RM 18,000.00'), findsOneWidget);
+    expect(find.text('Melebihi siling projek'), findsNothing);
+    expect(find.byKey(const Key('finance_saving')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _show(tester, _section((name, params) async =>
+        _project(saving: _saving(balance: '-4000.00')), FinanceForms()));
+    expect(find.text('-RM 4,000.00'), findsOneWidget);
+    expect(find.text('Melebihi siling projek'), findsOneWidget);
+  });
+
+  testWidgets('Guna penjimatan menghantar projek dan vot yang dipilih',
+      (tester) async {
+    Object? sent;
+    const other = '50000000-0000-4000-8000-00000000000b';
+    final forms = FinanceForms();
+    Future<Object?> run(String name, Map<String, Object?> params) async {
+      if (name == 'get_project_finance') return _project(clerk: true);
+      if (name == 'list_saving_targets') {
+        return [{'project_id': other, 'source': 'P73', 'vote_code': '73002',
+          'project_no': 'JAINJ/02', 'title': 'Projek B'}];
+      }
+      sent = params['p_data'];
+      return _saved;
+    }
+
+    await _show(tester, _section(run, forms));
+    await tester.tap(find.byKey(const Key('finance_saving')));
+    await tester.pumpAndSettle();
+    await tester.enterText(_input('reference'), 'K1');
+    // The form and its project list survive a rebuilt screen.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _show(tester, _section(run, forms));
+    expect(find.text('K1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('finance_target')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('73002 · JAINJ/02 · Projek B').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(_input('amount'), '10000');
+    await tester.tap(find.byKey(const Key('finance_save')));
+    await tester.pumpAndSettle();
+    expect(sent, isA<Map<String, Object?>>()
+        .having((item) => item['to_project_id'], 'project', other)
+        .having((item) => item['vote_code'], 'vote', '73002')
+        .having((item) => item['amount'], 'amount', '10000')
+        .having((item) => item['reference'], 'reference', 'K1'));
+  });
+
+  testWidgets('Tab Penjimatan memaparkan jumlah dan setiap projek',
+      (tester) async {
+    await _show(tester, FinanceModulePage(
+      repository: _repository((name, params) async => {
+        'has_more': false,
+        'total': {'ceiling': '600000.00', 'price': '575000.00',
+          'variation': '12000.00', 'balance': '13000.00'},
+        'votes': [
+          {'source': 'P73', 'vote_code': '73002', 'amount': '13000.00'},
+        ],
+        'items': [
+          {'id': projectId, 'project_no': 'JAINJ/01', 'title': 'Projek A',
+            'contractor_name': null, 'ceiling': '300000.00',
+            'price': '270000.00', 'original': '30000.00',
+            'variation': '12000.00', 'received': '0', 'given': '10000.00',
+            'balance': '8000.00', 'votes': ['73002']},
+        ],
+      }),
+      navigation: FinanceModuleNavigation()..tab = FinanceTab.saving,
+      allowsAccess: () => true,
+    ));
+    expect(find.text('RM 25,000.00'), findsOneWidget);
+    expect(find.text('Baki di bawah 73002'), findsOneWidget);
+    expect(find.text('Projek A'), findsOneWidget);
+    expect(find.text('-RM 10,000.00'), findsOneWidget);
+    expect(find.text('RM 8,000.00'), findsOneWidget);
   });
 }

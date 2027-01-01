@@ -34,3 +34,9 @@ Undur: deploy semula tanpa `enable_finance`.
 - `20270105000100`: rekod peruntukan boleh dibatalkan dengan sebab (`V01-V04 PASS`).
   Jalankan SEBELUM deploy aplikasi.
 - Jalur "LAMAN UJIAN" pada alamat staging; pintasan Kewangan, Unjuran dan APK dalam projek.
+
+## V1.4.2 — Penjimatan projek
+- `20270106000100` (`S01-S07 PASS`), selepas `20270105000100` dan SEBELUM deploy aplikasi.
+- Penjimatan asal = siling − harga kontrak; baki = siling − nilai kontrak semasa + diterima − digunakan.
+- Penjimatan boleh digunakan untuk projek lain hanya di bawah vot (atau sumber tanpa vot) yang sama,
+  tidak melebihi baki vot itu. APK/VO melebihi baki dibenarkan dengan amaran.

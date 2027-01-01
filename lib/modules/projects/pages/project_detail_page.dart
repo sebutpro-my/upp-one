@@ -287,7 +287,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                 ? 'Memuatkan senarai kakitangan...'
                 : pics.isEmpty ? 'Tiada kakitangan lain' : 'Pilih PIC',
             helperText: 'PIC Pentadbiran tidak boleh memperakukan tuntutan, '
-                'merekod APK atau mengisi unjuran.',
+                'merekod APK/VO atau mengisi unjuran.',
             isRequired: true,
             enabled: !_busy,
             initialValue: _picId,
@@ -448,7 +448,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                       ('Ke Kewangan', Icons.account_balance_wallet_outlined,
                           _financeKey),
                       ('Ke Unjuran', Icons.timeline, _planKey),
-                      ('Ke APK', Icons.edit_document, _variationKey),
+                      ('Ke APK/VO', Icons.edit_document, _variationKey),
                     ])
                       ActionChip(
                         avatar: Icon(icon, size: 18),
