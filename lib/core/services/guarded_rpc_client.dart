@@ -14,7 +14,7 @@ enum RpcFailure {
   sessionChanged('Sesi anda telah berubah. Sila log masuk semula.'),
   accessDenied('Tindakan ini tidak dibenarkan untuk akaun anda.'),
   invalidInput('Maklumat tidak diterima. Sila semak semula borang.'),
-  duplicate('Nombor rujukan ini telah digunakan oleh projek lain.'),
+  duplicate('Nombor atau rekod ini telah digunakan. Semak rekod sedia ada.'),
   limitReached('Had bilangan gambar bagi lawatan ini telah dicapai.'),
   notFound('Rekod tidak dijumpai atau tidak lagi boleh diakses.'),
   requestFailed('Maklumat gagal dimuatkan. Sila cuba semula.'),

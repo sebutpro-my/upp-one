@@ -17,6 +17,7 @@ import '../../../widgets/app_stat_card.dart';
 import '../../correspondence/controllers/correspondence_transaction_recovery.dart';
 import '../../correspondence/models/correspondence_models.dart';
 import '../../correspondence/widgets/correspondence_calendar_field.dart';
+import '../../finance/repositories/finance_repository.dart';
 import '../../tasks/pages/task_badges.dart' show TaskProgressBar;
 import '../models/project_models.dart';
 import '../repositories/projects_repository.dart';
@@ -32,12 +33,16 @@ class ProjectsModulePage extends StatefulWidget {
   final bool Function() allowsAccess;
   final ProjectPhotoService photos;
 
+  /// Null when the role or this release has no finance access.
+  final FinanceRepository? finance;
+
   const ProjectsModulePage({
     super.key,
     required this.repository,
     required this.navigation,
     required this.allowsAccess,
     this.photos = const SupabaseProjectPhotoService(),
+    this.finance,
   });
 
   @override
@@ -366,6 +371,8 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
         projectId: openId,
         photos: widget.photos,
         uploads: _navigation.photoUploads,
+        finance: widget.finance,
+        financeForms: _navigation.financeForms,
         repository: widget.repository,
         allowsAccess: widget.allowsAccess,
         onBack: _backToList,

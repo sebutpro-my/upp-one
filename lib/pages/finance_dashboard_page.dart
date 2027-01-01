@@ -14,11 +14,17 @@ class FinanceDashboardPage extends StatelessWidget {
   /// Live task counts. When null, the original placeholders are shown.
   final Widget? taskSection;
 
+  /// Live finance summary. When null, the original placeholders are shown.
+  final Widget? financeSection;
+  final VoidCallback? onOpenFinance;
+
   const FinanceDashboardPage({
     super.key,
     required this.permissions,
     this.onOpenProfile,
     this.taskSection,
+    this.financeSection,
+    this.onOpenFinance,
   });
 
   bool _allows(AccessModule module, [AccessAction action = AccessAction.view]) =>
@@ -72,6 +78,7 @@ class FinanceDashboardPage extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final finance = _allows(AccessModule.finance);
+    final isLive = finance && financeSection != null;
     final projects = _allows(AccessModule.projects);
     final documents = _allows(AccessModule.documents);
     final canRegister = finance && projects && documents &&
@@ -96,12 +103,26 @@ class FinanceDashboardPage extends StatelessWidget {
               const SizedBox(height: 12),
               const Align(alignment: Alignment.centerLeft, child: AppStatusBadge(label: 'Pembangunan Berperingkat', tone: AppStatusBadgeTone.info)),
               const SizedBox(height: 20),
-              AppCard(child: Text('Simbol — menunjukkan sumber data belum tersedia, bukan nilai sifar.', style: AppTypography.bodySmall(isDark))),
+              if (!isLive) AppCard(child: Text('Simbol — menunjukkan sumber data belum tersedia, bukan nilai sifar.', style: AppTypography.bodySmall(isDark))),
               if (taskSection != null) ...[
                 const SizedBox(height: 24),
                 taskSection!,
               ],
-              if (finance) ...[
+              if (isLive) ...[
+                const SizedBox(height: 24),
+                Text('Kewangan ${DateTime.now().year}',
+                    style: AppTypography.headingMedium(isDark)),
+                const SizedBox(height: 12),
+                financeSection!,
+                if (onOpenFinance != null)
+                  OutlinedButton.icon(
+                    key: const Key('finance_open_module'),
+                    onPressed: onOpenFinance,
+                    icon: const Icon(Icons.account_balance_wallet_outlined),
+                    label: const Text('Buka Peruntukan & Kewangan'),
+                  ),
+              ],
+              if (finance && !isLive) ...[
                 const SizedBox(height: 20),
                 _section(isDark, 'Ringkasan Peruntukan', [
                   const AppStatCard(title: 'Jumlah Peruntukan Tahunan', value: 'RM —', subtitle: 'Modul belum tersedia', icon: Icons.account_balance_wallet_outlined),
@@ -109,7 +130,7 @@ class FinanceDashboardPage extends StatelessWidget {
                   const AppStatCard(title: 'Baki Peruntukan', value: 'RM —', subtitle: 'Modul belum tersedia', icon: Icons.account_balance_wallet_outlined),
                 ]),
               ],
-              if (finance && projects && documents) ...[
+              if (finance && projects && documents && !isLive) ...[
                 const SizedBox(height: 24),
                 Text('Pengurusan Inden Kerja', style: AppTypography.headingMedium(isDark)),
                 const SizedBox(height: 12),
@@ -144,7 +165,7 @@ class FinanceDashboardPage extends StatelessWidget {
                   for (final label in ['Dokumen kontraktor belum lengkap', 'Inden Kerja belum dikeluarkan', 'Dokumen bayaran belum lengkap', 'Bayaran selesai tetapi EFT belum tersedia']) _metric(isDark, label),
                 ]),
               ],
-              if (finance) ...[
+              if (finance && !isLive) ...[
                 const SizedBox(height: 20),
                 _section(isDark, 'Pemantauan Kewangan', [
                   for (final label in ['Komitmen Kontrak', 'Baki Komitmen', 'Peruntukan Belum Dikomitmen', 'Prestasi Perbelanjaan']) _metric(isDark, label),
@@ -154,12 +175,12 @@ class FinanceDashboardPage extends StatelessWidget {
               if (onOpenProfile != null || finance || _allows(AccessModule.reports)) ...[
                 const SizedBox(height: 20),
                 _section(isDark, 'Tindakan Pantas', [
-                  if (canRegister) ...[
+                  if (canRegister && !isLive) ...[
                     _futureAction('Daftar Inden Kerja'),
                     _futureAction('Daftar EFT Bayaran'),
                   ],
-                  if (finance && projects && documents) _futureAction('Semak Status Dokumen'),
-                  if (canCreateFinance) ...[
+                  if (finance && projects && documents && !isLive) _futureAction('Semak Status Dokumen'),
+                  if (canCreateFinance && !isLive) ...[
                     _futureAction('Daftar Peruntukan'),
                     _futureAction('Rekod Bayaran'),
                   ],

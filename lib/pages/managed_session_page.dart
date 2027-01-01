@@ -43,6 +43,10 @@ import '../core/services/supabase_access_profile_service.dart';
 import '../modules/correspondence/pages/correspondence_module_page.dart';
 import '../modules/documents/pages/documents_module_page.dart';
 import '../core/services/guarded_rpc_client.dart';
+import '../modules/finance/models/finance_models.dart';
+import '../modules/finance/pages/finance_module_page.dart';
+import '../modules/finance/repositories/finance_repository.dart';
+import '../modules/finance/widgets/finance_summary.dart';
 import '../modules/projects/models/project_models.dart';
 import '../modules/projects/pages/projects_module_page.dart';
 import '../modules/projects/repositories/projects_repository.dart';
@@ -104,6 +108,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
   final _taskNavigation = TaskModuleNavigation();
   bool _projectsOpen = false;
   final _projectNavigation = ProjectModuleNavigation();
+  bool _financeOpen = false;
+  final _financeNavigation = FinanceModuleNavigation();
   final _documentNavigation = DocumentModuleNavigation();
   final _registrationDraft = RegistrationDraft();
   static const _navigationKey = 'upp_one.navigation.v1';
@@ -368,6 +374,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     _tasksOpen = false;
     _projectNavigation.clear();
     _projectsOpen = false;
+    _financeNavigation.clear();
+    _financeOpen = false;
     _transactionRecovery?.clearFilePage();
     _transactionRecovery?.clearIncomingPage();
     _transactionRecovery?.clearOutgoingPage();
@@ -391,6 +399,8 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
     _tasksOpen = destination == AppDestination.tasks;
     if (destination != AppDestination.projects) _projectNavigation.clear();
     _projectsOpen = destination == AppDestination.projects;
+    if (destination != AppDestination.finance) _financeNavigation.clear();
+    _financeOpen = destination == AppDestination.finance;
     if (destination != AppDestination.correspondence) {
       _transactionRecovery?.clearFilePage();
       _transactionRecovery?.clearIncomingPage();
@@ -1068,7 +1078,14 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                     _accessProfileRuntime?.controller.result.isReady == true) {
                   _clearNavigation();
                 }
+                final canOpenFinance = items.any((item) =>
+                    item.destination == AppDestination.finance && item.available);
+                if (!canOpenFinance && _financeOpen &&
+                    _accessProfileRuntime?.controller.result.isReady == true) {
+                  _clearNavigation();
+                }
                 final selected = _projectsOpen ? AppDestination.projects :
+                    _financeOpen ? AppDestination.finance :
                     _tasksOpen ? AppDestination.tasks :
                     _documentsOpen ? AppDestination.documents :
                     _correspondenceOpen ? AppDestination.correspondence :
@@ -1151,6 +1168,18 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                         SupabaseService.isInitialized &&
                         !SupabaseService.recoverySession.blocksNormalAccess &&
                         allowsSettingsAction('projects.view');
+                  } catch (_) {
+                    return false;
+                  }
+                }
+                bool allowsFinance() {
+                  try {
+                    return _financeOpen && !_accessTerminationStarted &&
+                        _coordinator?.allowsProtectedContent == true &&
+                        _lifecycle?.isReady == true &&
+                        SupabaseService.isInitialized &&
+                        !SupabaseService.recoverySession.blocksNormalAccess &&
+                        allowsSettingsAction('finance.view');
                   } catch (_) {
                     return false;
                   }
@@ -1338,7 +1367,21 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                           key: ValueKey('projects-${identity.userId}-${identity.sessionId}'),
                           repository: ProjectsRepository(GuardedRpcClient(identity)),
                           navigation: _projectNavigation,
+                          finance: canOpenFinance && allowsSettingsAction('finance.view')
+                              ? FinanceRepository(GuardedRpcClient(identity)) : null,
                           allowsAccess: () => allowsProjects() &&
+                              identity.matches(SupabaseAccessProfileService.currentIdentity()),
+                        );
+                } else if (selected == AppDestination.finance) {
+                  final identity = SupabaseAccessProfileService.currentIdentity();
+                  content = identity == null || !identity.isValid ||
+                      identity.sessionId != _boundSessionId || !allowsFinance()
+                      ? const SizedBox.shrink()
+                      : FinanceModulePage(
+                          key: ValueKey('finance-${identity.userId}-${identity.sessionId}'),
+                          repository: FinanceRepository(GuardedRpcClient(identity)),
+                          navigation: _financeNavigation,
+                          allowsAccess: () => allowsFinance() &&
                               identity.matches(SupabaseAccessProfileService.currentIdentity()),
                         );
                 } else if (selected == AppDestination.tasks) {
@@ -1409,8 +1452,32 @@ class _ManagedSessionPageState extends State<ManagedSessionPage> {
                         ? () => select(AppDestination.correspondence) : null,
                   );
                 } else if (isFinance) {
+                  final identity = SupabaseAccessProfileService.currentIdentity();
                   content = FinanceDashboardPage(
                     taskSection: taskSection,
+                    financeSection: !canOpenFinance || identity == null ||
+                        !identity.isValid || identity.sessionId != _boundSessionId
+                        ? null
+                        : FinanceDashboardSection(
+                            key: ValueKey('dashboard-finance-${identity.userId}-${identity.sessionId}'),
+                            repository: FinanceRepository(GuardedRpcClient(identity)),
+                            allowsAccess: () => allowsSettingsAction('finance.view') &&
+                                identity.matches(SupabaseAccessProfileService.currentIdentity()),
+                            onClaims: (view) {
+                              _financeNavigation
+                                ..tab = FinanceTab.claim
+                                ..claimView = view;
+                              select(AppDestination.finance);
+                            },
+                            onNoClaim: () {
+                              _financeNavigation
+                                ..tab = FinanceTab.commitment
+                                ..commitmentView = CommitmentView.noClaim;
+                              select(AppDestination.finance);
+                            },
+                          ),
+                    onOpenFinance: canOpenFinance
+                        ? () => select(AppDestination.finance) : null,
                     permissions: operationalPermissions,
                     onOpenProfile: () => select(AppDestination.profile),
                   );

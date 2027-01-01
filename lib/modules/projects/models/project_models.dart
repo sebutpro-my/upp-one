@@ -1,5 +1,6 @@
 // UPP ONE — Fasa 5. Project RPC models, drafts and display rules.
 import '../../correspondence/models/correspondence_models.dart';
+import '../../finance/models/finance_models.dart' show FinanceForms;
 import '../controllers/project_photo_uploads.dart';
 
 /// Common shape for server codes that are shown with a Malay label.
@@ -521,9 +522,11 @@ class ProjectModuleNavigation {
   ProjectDraft? draft;
   ProjectQuery query = ProjectQuery();
   final photoUploads = ProjectPhotoUploads();
+  final financeForms = FinanceForms();
 
   void clear() {
     photoUploads.cancel();
+    financeForms.current = null;
     openProjectId = null;
     draft = null;
     query = ProjectQuery();
