@@ -45,6 +45,9 @@ class FinanceFormPanel extends StatefulWidget {
 
   /// Likely reasons when the server refuses the values.
   final String rejection;
+
+  /// Clearer wording when the record already exists.
+  final String? duplicate;
   final Future<ProjectMutationResult> Function() onSubmit;
   final bool Function() allowsAccess;
   final VoidCallback onSaved;
@@ -62,6 +65,7 @@ class FinanceFormPanel extends StatefulWidget {
     required this.onCancel,
     this.description,
     this.check,
+    this.duplicate,
   });
 
   @override
@@ -127,7 +131,9 @@ class _FinanceFormPanelState extends State<FinanceFormPanel> {
           ? 'Sambungan terputus semasa menyimpan. Tekan Sahkan simpanan; '
               'rekod tidak akan disimpan dua kali.'
           : failure == RpcFailure.invalidInput
-              ? widget.rejection : failure.message;
+              ? widget.rejection
+              : failure == RpcFailure.duplicate
+                  ? widget.duplicate ?? failure.message : failure.message;
     }
     if (!mounted) return;
     setState(() {

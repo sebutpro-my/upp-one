@@ -519,4 +519,25 @@ void main() {
     expect(find.text('-RM 10,000.00'), findsOneWidget);
     expect(find.text('RM 8,000.00'), findsOneWidget);
   });
+
+  testWidgets('Peruntukan asal berulang diterangkan', (tester) async {
+    await _show(tester, FinanceModulePage(
+      repository: _repository((name, params) async {
+        if (name == 'get_finance_overview') return _overview();
+        throw const PostgrestException(message: 'x', code: '23505');
+      }),
+      navigation: FinanceModuleNavigation()
+        ..tab = FinanceTab.allocation
+        ..year = 2027
+        ..forms.current = FinanceForm(FinanceFormKind.allocation, requestId,
+            year: 2027, values: {
+              'kind': 'original', 'source': 'P73', 'vote_code': '73002',
+              'amount': '500000', 'entry_date': '2026-01-01',
+            }),
+      allowsAccess: () => true,
+    ));
+    await tester.tap(find.byKey(const Key('finance_save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('sudah ada untuk tahun 2027'), findsOneWidget);
+  });
 }

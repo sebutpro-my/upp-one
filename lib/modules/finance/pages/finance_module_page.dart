@@ -201,7 +201,7 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
             FinanceFieldType.date),
         const FinanceField('reference', 'No. rujukan surat kelulusan',
             FinanceFieldType.text, isRequired: false,
-            helper: 'Wajib bagi tambahan, pengurangan dan pindahan.'),
+            helper: 'Wajib kecuali peruntukan asal.'),
         const FinanceField('note', 'Catatan', FinanceFieldType.note,
             isRequired: false),
       ],
@@ -213,6 +213,9 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
                   (form.values['source'] != 'P73' ||
                       form.values['vote_code'] == form.values['to_vote_code'])
               ? 'Pilih vot atau sumber yang berbeza untuk pindahan.' : null,
+      duplicate: 'Peruntukan asal bagi vot atau sumber ini sudah ada untuk '
+          'tahun ${form.year}. Batalkan rekod lama dalam Sejarah pindaan, atau '
+          'pilih Tambahan / Pengurangan.',
       rejection: 'Rekod tidak diterima. Pengurangan atau pindahan tidak boleh '
           'melebihi peruntukan semasa.',
       allowsAccess: widget.allowsAccess,
