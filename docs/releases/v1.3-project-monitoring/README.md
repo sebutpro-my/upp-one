@@ -17,3 +17,8 @@ selepas migration. Staging: `20270102000100`, ujian `M01-M09 PASS`. Tiada piliha
 workflow baharu; ciri ini mengikut `enable_projects`.
 
 Backup `pg_dump` tidak mengandungi fail gambar; hanya rekodnya.
+
+## V1.3.1 — Pembetulan muat naik gambar
+Membuka kamera atau galeri menghantar aplikasi ke latar belakang; semakan akses kemudian
+membuang skrin projek bersama gambar yang dipilih. Muat naik kini dimiliki oleh navigasi
+projek bagi sesi yang sama, bukan skrin. Tiada perubahan database.

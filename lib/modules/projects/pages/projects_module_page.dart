@@ -365,6 +365,7 @@ class _ProjectsModulePageState extends State<ProjectsModulePage> {
         key: ValueKey('project_detail_$openId'),
         projectId: openId,
         photos: widget.photos,
+        uploads: _navigation.photoUploads,
         repository: widget.repository,
         allowsAccess: widget.allowsAccess,
         onBack: _backToList,

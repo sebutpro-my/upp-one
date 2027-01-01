@@ -82,11 +82,13 @@ Map<String, Object?> monitoringJson({
 class FakePhotoService extends ProjectPhotoService {
   final List<String> log;
   final bool failUpload;
-  const FakePhotoService(this.log, {this.failUpload = false});
+  final Future<void>? pickGate;
+  const FakePhotoService(this.log, {this.failUpload = false, this.pickGate});
 
   @override
   Future<List<Uint8List>> pick({required int limit}) async {
     log.add('pick:$limit');
+    await pickGate;
     return [Uint8List.fromList([1, 2, 3])];
   }
 

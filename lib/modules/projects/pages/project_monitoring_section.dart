@@ -15,6 +15,7 @@ import '../../../widgets/app_text_field.dart';
 import '../../correspondence/controllers/correspondence_transaction_recovery.dart';
 import '../../correspondence/widgets/correspondence_calendar_field.dart';
 import '../../tasks/models/task_models.dart' show taskTimeLabel, taskToday;
+import '../controllers/project_photo_uploads.dart';
 import '../models/project_monitoring_models.dart';
 import '../repositories/projects_repository.dart';
 import '../services/project_photo_service.dart';
@@ -26,6 +27,7 @@ class ProjectMonitoringSection extends StatefulWidget {
   final int refreshToken;
   final ProjectsRepository repository;
   final ProjectPhotoService photos;
+  final ProjectPhotoUploads uploads;
   final bool Function() allowsAccess;
 
   const ProjectMonitoringSection({
@@ -34,6 +36,7 @@ class ProjectMonitoringSection extends StatefulWidget {
     required this.refreshToken,
     required this.repository,
     required this.photos,
+    required this.uploads,
     required this.allowsAccess,
   });
 
@@ -56,22 +59,38 @@ class _ProjectMonitoringSectionState extends State<ProjectMonitoringSection> {
   ProjectVisitKind? _kind;
   String? _requestId;
   String _date = '';
-  bool _busy = false;
-  String? _progress;
+  bool _saving = false;
+  bool _uploading = false;
   String? _message;
   bool _failed = false;
 
+  bool get _busy => _saving || widget.uploads.isBusy;
   bool get _formOpen => _requestId != null;
 
   @override
   void initState() {
     super.initState();
+    _uploading = widget.uploads.isBusy;
+    widget.uploads.addListener(_onUploads);
     unawaited(_load());
+  }
+
+  void _onUploads() {
+    if (!mounted) return;
+    final finished = _uploading && !widget.uploads.isBusy;
+    _uploading = widget.uploads.isBusy;
+    setState(() {});
+    if (finished) unawaited(_load());
   }
 
   @override
   void didUpdateWidget(covariant ProjectMonitoringSection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.uploads != widget.uploads) {
+      oldWidget.uploads.removeListener(_onUploads);
+      _uploading = widget.uploads.isBusy;
+      widget.uploads.addListener(_onUploads);
+    }
     if (oldWidget.refreshToken != widget.refreshToken && !_busy) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_load());
@@ -81,6 +100,7 @@ class _ProjectMonitoringSectionState extends State<ProjectMonitoringSection> {
 
   @override
   void dispose() {
+    widget.uploads.removeListener(_onUploads);
     for (final controller in _notes.values) {
       controller.dispose();
     }
@@ -120,8 +140,9 @@ class _ProjectMonitoringSectionState extends State<ProjectMonitoringSection> {
   /// Runs one change, then always reloads so the screen matches the server.
   Future<void> _run(Future<String> Function() action) async {
     if (_busy || !widget.allowsAccess()) return;
+    widget.uploads.clearMessage();
     setState(() {
-      _busy = true;
+      _saving = true;
       _message = null;
     });
     String message;
@@ -131,20 +152,14 @@ class _ProjectMonitoringSectionState extends State<ProjectMonitoringSection> {
     } on RpcException catch (error) {
       message = error.failure.message;
       failed = true;
-    } on ProjectPhotoException catch (error) {
-      message = error.message;
-      failed = true;
     } catch (_) {
-      message = 'Gambar tidak dapat dimuat naik. Semak sambungan dan cuba lagi.';
+      message = 'Perubahan gagal disimpan. Semak sambungan dan cuba lagi.';
       failed = true;
     }
     if (!mounted) return;
     await _load();
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _progress = null;
-    });
+    setState(() => _saving = false);
     if (message.isNotEmpty) _show(message, failed: failed);
   }
 
@@ -202,20 +217,17 @@ class _ProjectMonitoringSectionState extends State<ProjectMonitoringSection> {
     });
   }
 
-  Future<void> _addPhotos(ProjectVisit visit) => _run(() async {
-    final images = await widget.photos
-        .pick(limit: _photoLimit - visit.photos.length);
-    for (var i = 0; i < images.length; i++) {
-      if (!mounted || !widget.allowsAccess()) return '';
-      setState(() =>
-          _progress = 'Memuat naik gambar ${i + 1} daripada ${images.length}...');
-      final photo = await widget.repository.reservePhoto(visit.id);
-      await widget.photos.upload(photo.path, images[i])
-          .timeout(const Duration(seconds: 90));
-      await widget.repository.confirmPhoto(photo.id);
-    }
-    return images.isEmpty ? '' : '${images.length} gambar dimuat naik.';
-  });
+  Future<void> _addPhotos(ProjectVisit visit) async {
+    if (_busy || !widget.allowsAccess()) return;
+    setState(() => _message = null);
+    await widget.uploads.start(
+      projectId: widget.projectId,
+      visitId: visit.id,
+      limit: _photoLimit - visit.photos.length,
+      repository: widget.repository,
+      photos: widget.photos,
+    );
+  }
 
   Future<void> _removePhoto(ProjectPhoto photo) async {
     final confirmed = await showDialog<bool>(
@@ -509,22 +521,26 @@ class _ProjectMonitoringSectionState extends State<ProjectMonitoringSection> {
     if (!widget.allowsAccess()) return const SizedBox.shrink();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final data = _data;
-    final message = _message;
+    final uploads = widget.uploads;
+    final uploadMessage = uploads.messageFor(widget.projectId);
+    final progress = uploads.progressFor(widget.projectId);
+    final message = _message ?? uploadMessage;
+    final failed = _message == null ? uploads.failed : _failed;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (message != null) ...[
           AppAlert(
-            title: _failed ? 'Perlu perhatian' : 'Berjaya',
+            title: failed ? 'Perlu perhatian' : 'Berjaya',
             message: message,
-            type: _failed ? AppAlertType.warning : AppAlertType.success,
-            actionLabel: _failed ? 'Muat semula' : null,
-            onAction: _failed && !_busy ? () => unawaited(_load()) : null,
+            type: failed ? AppAlertType.warning : AppAlertType.success,
+            actionLabel: failed ? 'Muat semula' : null,
+            onAction: failed && !_busy ? () => unawaited(_load()) : null,
           ),
           const SizedBox(height: 16),
         ],
-        if (_progress != null) ...[
-          Text(_progress!, style: AppTypography.bodyMedium(isDark)),
+        if (progress != null) ...[
+          Text(progress, style: AppTypography.bodyMedium(isDark)),
           const SizedBox(height: 8),
           const LinearProgressIndicator(),
           const SizedBox(height: 16),
