@@ -1,5 +1,6 @@
 // UPP ONE — Fasa 5. Project RPC models, drafts and display rules.
 import '../../correspondence/models/correspondence_models.dart';
+import '../controllers/project_photo_uploads.dart';
 
 /// Common shape for server codes that are shown with a Malay label.
 abstract interface class ProjectCode {
@@ -519,8 +520,10 @@ class ProjectModuleNavigation {
   String? openProjectId;
   ProjectDraft? draft;
   ProjectQuery query = ProjectQuery();
+  final photoUploads = ProjectPhotoUploads();
 
   void clear() {
+    photoUploads.cancel();
     openProjectId = null;
     draft = null;
     query = ProjectQuery();

@@ -17,6 +17,7 @@ import '../../correspondence/widgets/correspondence_calendar_field.dart';
 import '../../tasks/models/task_models.dart' show taskTimeLabel, taskToday;
 import '../../tasks/pages/task_badges.dart' show TaskProgressBar;
 import '../models/project_models.dart';
+import '../controllers/project_photo_uploads.dart';
 import '../repositories/projects_repository.dart';
 import '../services/project_photo_service.dart';
 import 'project_badges.dart';
@@ -27,6 +28,7 @@ class ProjectDetailPage extends StatefulWidget {
   final ProjectsRepository repository;
   final bool Function() allowsAccess;
   final ProjectPhotoService photos;
+  final ProjectPhotoUploads uploads;
   final VoidCallback onBack;
   final ValueChanged<ProjectDetail> onEdit;
   final ValueChanged<ProjectDetail> onContract;
@@ -37,6 +39,7 @@ class ProjectDetailPage extends StatefulWidget {
     required this.repository,
     required this.allowsAccess,
     required this.photos,
+    required this.uploads,
     required this.onBack,
     required this.onEdit,
     required this.onContract,
@@ -430,6 +433,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                 refreshToken: project.version,
                 repository: widget.repository,
                 photos: widget.photos,
+                uploads: widget.uploads,
                 allowsAccess: widget.allowsAccess,
               ),
               _section(isDark, 'Kos dan peruntukan', [

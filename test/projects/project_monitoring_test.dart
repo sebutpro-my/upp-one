@@ -1,8 +1,11 @@
 // Fasa 5. Checklist, visits and photos with offline doubles.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:upp_one/core/services/guarded_rpc_client.dart';
+import 'package:upp_one/modules/projects/controllers/project_photo_uploads.dart';
 import 'package:upp_one/modules/projects/models/project_models.dart';
 import 'package:upp_one/modules/projects/models/project_monitoring_models.dart';
 import 'package:upp_one/modules/projects/pages/project_monitoring_section.dart';
@@ -11,7 +14,7 @@ import 'project_fixtures.dart';
 
 void main() {
   Future<void> show(WidgetTester tester, RpcRunner run,
-      FakePhotoService photos) async {
+      FakePhotoService photos, {ProjectPhotoUploads? uploads}) async {
     tester.view.physicalSize = const Size(390, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -21,6 +24,7 @@ void main() {
         refreshToken: 1,
         repository: fakeRepository(run),
         photos: photos,
+        uploads: uploads ?? ProjectPhotoUploads(),
         allowsAccess: () => true,
       )),
     )));
@@ -137,5 +141,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(log, ['pick:12', 'reserve_project_photo']);
     expect(find.textContaining('tidak dapat dimuat naik'), findsOneWidget);
+  });
+
+  testWidgets('Gambar kekal dimuat naik walaupun skrin dibuang oleh kamera',
+      (tester) async {
+    final log = <String>[];
+    final gate = Completer<void>();
+    final uploads = ProjectPhotoUploads();
+    var saved = false;
+    Future<Object?> run(String name, Map<String, Object?> params) async {
+      if (name == 'get_project_monitoring') {
+        return monitoringJson(canEdit: true, photo: saved);
+      }
+      log.add(name);
+      if (name == 'confirm_project_photo') saved = true;
+      return name == 'reserve_project_photo'
+          ? {'id': photoId, 'path': photoPath}
+          : {'status': 'updated', 'id': photoId, 'version': 1};
+    }
+
+    await show(tester, run, FakePhotoService(log, pickGate: gate.future),
+        uploads: uploads);
+    await tester.tap(find.byKey(const ValueKey('project_visit_photo_$visitId')));
+    await tester.pump();
+    // The access recheck removes the whole screen while the camera is open.
+    await tester.pumpWidget(const SizedBox.shrink());
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(log, ['pick:12', 'reserve_project_photo', 'upload:$photoPath',
+      'confirm_project_photo']);
+
+    await show(tester, run, FakePhotoService(log), uploads: uploads);
+    expect(find.text('1 gambar dimuat naik.'), findsOneWidget);
+    expect(find.text('Tambah gambar (1/12)'), findsOneWidget);
+  });
+
+  test('Keluar daripada modul menghentikan gambar yang belum dihantar',
+      () async {
+    final log = <String>[];
+    final gate = Completer<void>();
+    final navigation = ProjectModuleNavigation();
+    final upload = navigation.photoUploads.start(
+      projectId: projectId, visitId: visitId, limit: 12,
+      repository: fakeRepository((name, params) async {
+        log.add(name);
+        return null;
+      }),
+      photos: FakePhotoService(log, pickGate: gate.future),
+    );
+    navigation.clear();
+    gate.complete();
+    await upload;
+    expect(log, ['pick:12']);
+    expect(navigation.photoUploads.isBusy, isFalse);
   });
 }

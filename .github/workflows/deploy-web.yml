@@ -41,6 +41,7 @@ on:
       - release/upp-one-v1.1-tasks
       - release/upp-one-v1.2-projects
       - release/upp-one-v1.3-project-monitoring
+      - release/upp-one-v1.3.1-photo-upload
 
 permissions:
   contents: read
@@ -51,7 +52,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope' || github.ref == 'refs/heads/release/upp-one-v1.0-package-e' || github.ref == 'refs/heads/release/upp-one-v1.0-batch-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.1-tasks' || github.ref == 'refs/heads/release/upp-one-v1.2-projects' || github.ref == 'refs/heads/release/upp-one-v1.3-project-monitoring')
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope' || github.ref == 'refs/heads/release/upp-one-v1.0-package-e' || github.ref == 'refs/heads/release/upp-one-v1.0-batch-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.1-tasks' || github.ref == 'refs/heads/release/upp-one-v1.2-projects' || github.ref == 'refs/heads/release/upp-one-v1.3-project-monitoring' || github.ref == 'refs/heads/release/upp-one-v1.3.1-photo-upload')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -96,6 +97,7 @@ jobs:
             test/correspondence_release_profile_test.dart
           flutter test --no-pub --dart-define=UPP_ONE_TASKS_RELEASE=true test/tasks
           flutter test --no-pub --dart-define=UPP_ONE_PROJECTS_RELEASE=true test/projects
+          flutter test --no-pub --platform chrome test/projects/project_photo_resizer_browser_test.dart
 
       - name: Setup Deno
         uses: denoland/setup-deno@v2
