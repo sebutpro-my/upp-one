@@ -14,6 +14,9 @@ import '../../../widgets/app_form_section.dart';
 import '../../../widgets/app_loading_state.dart';
 import '../../../widgets/app_text_field.dart';
 import '../../correspondence/widgets/correspondence_calendar_field.dart';
+import '../../finance/models/finance_models.dart' show FinanceForms;
+import '../../finance/pages/project_finance_section.dart';
+import '../../finance/repositories/finance_repository.dart';
 import '../../tasks/models/task_models.dart' show taskTimeLabel, taskToday;
 import '../../tasks/pages/task_badges.dart' show TaskProgressBar;
 import '../models/project_models.dart';
@@ -29,6 +32,8 @@ class ProjectDetailPage extends StatefulWidget {
   final bool Function() allowsAccess;
   final ProjectPhotoService photos;
   final ProjectPhotoUploads uploads;
+  final FinanceRepository? finance;
+  final FinanceForms financeForms;
   final VoidCallback onBack;
   final ValueChanged<ProjectDetail> onEdit;
   final ValueChanged<ProjectDetail> onContract;
@@ -40,6 +45,8 @@ class ProjectDetailPage extends StatefulWidget {
     required this.allowsAccess,
     required this.photos,
     required this.uploads,
+    required this.finance,
+    required this.financeForms,
     required this.onBack,
     required this.onEdit,
     required this.onContract,
@@ -436,6 +443,15 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                 uploads: widget.uploads,
                 allowsAccess: widget.allowsAccess,
               ),
+              if (widget.finance != null)
+                ProjectFinanceSection(
+                  key: ValueKey('project_finance_${project.id}'),
+                  projectId: project.id,
+                  refreshToken: project.version,
+                  repository: widget.finance!,
+                  forms: widget.financeForms,
+                  allowsAccess: widget.allowsAccess,
+                ),
               _section(isDark, 'Kos dan peruntukan', [
                 _field(isDark, 'Kos keseluruhan / siling',
                     ProjectMoney.display(project.ceilingCost)),

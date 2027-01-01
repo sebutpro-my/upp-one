@@ -28,6 +28,11 @@ on:
         required: true
         type: boolean
         default: false
+      enable_finance:
+        description: "Enable the Kewangan module (apply its migration to Production first)"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -42,6 +47,7 @@ on:
       - release/upp-one-v1.2-projects
       - release/upp-one-v1.3-project-monitoring
       - release/upp-one-v1.3.1-photo-upload
+      - release/upp-one-v1.4-finance
 
 permissions:
   contents: read
@@ -52,7 +58,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope' || github.ref == 'refs/heads/release/upp-one-v1.0-package-e' || github.ref == 'refs/heads/release/upp-one-v1.0-batch-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.1-tasks' || github.ref == 'refs/heads/release/upp-one-v1.2-projects' || github.ref == 'refs/heads/release/upp-one-v1.3-project-monitoring' || github.ref == 'refs/heads/release/upp-one-v1.3.1-photo-upload')
+    if: github.repository == 'sebutpro-my/upp-one' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/upp-one-v1.0-rc' || github.ref == 'refs/heads/release/upp-one-v1.0-final' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.0-unit-head' || github.ref == 'refs/heads/release/upp-one-v1.0-onboarding-scope' || github.ref == 'refs/heads/release/upp-one-v1.0-package-e' || github.ref == 'refs/heads/release/upp-one-v1.0-batch-onboarding' || github.ref == 'refs/heads/release/upp-one-v1.1-tasks' || github.ref == 'refs/heads/release/upp-one-v1.2-projects' || github.ref == 'refs/heads/release/upp-one-v1.3-project-monitoring' || github.ref == 'refs/heads/release/upp-one-v1.3.1-photo-upload' || github.ref == 'refs/heads/release/upp-one-v1.4-finance')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -62,6 +68,7 @@ jobs:
       STAFF_ONBOARDING: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_staff_onboarding == true }}
       TASKS_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_tasks == true }}
       PROJECTS_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_projects == true }}
+      FINANCE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.enable_finance == true }}
 
     steps:
       - name: Checkout repository
@@ -97,6 +104,7 @@ jobs:
             test/correspondence_release_profile_test.dart
           flutter test --no-pub --dart-define=UPP_ONE_TASKS_RELEASE=true test/tasks
           flutter test --no-pub --dart-define=UPP_ONE_PROJECTS_RELEASE=true test/projects
+          flutter test --no-pub --dart-define=UPP_ONE_FINANCE_RELEASE=true test/finance
           flutter test --no-pub --platform chrome test/projects/project_photo_resizer_browser_test.dart
 
       - name: Setup Deno
@@ -151,7 +159,8 @@ jobs:
             --dart-define=UPP_ONE_CORRESPONDENCE_SIMULATION=false \
             --dart-define="UPP_ONE_STAFF_ONBOARDING=$STAFF_ONBOARDING" \
             --dart-define="UPP_ONE_TASKS_RELEASE=$TASKS_RELEASE" \
-            --dart-define="UPP_ONE_PROJECTS_RELEASE=$PROJECTS_RELEASE"
+            --dart-define="UPP_ONE_PROJECTS_RELEASE=$PROJECTS_RELEASE" \
+            --dart-define="UPP_ONE_FINANCE_RELEASE=$FINANCE_RELEASE"
 
           git diff --exit-code -- pubspec.lock
 
@@ -265,7 +274,8 @@ jobs:
               "correspondence_release_enabled": os.environ["CORRESPONDENCE_RELEASE"] == "true",
               "correspondence_simulation_enabled": False,
               "tasks_release_enabled": os.environ["TASKS_RELEASE"] == "true",
-              "projects_release_enabled": os.environ["PROJECTS_RELEASE"] == "true"
+              "projects_release_enabled": os.environ["PROJECTS_RELEASE"] == "true",
+              "finance_release_enabled": os.environ["FINANCE_RELEASE"] == "true"
           }
 
           with deployment_file.open("w", encoding="utf-8") as file:
