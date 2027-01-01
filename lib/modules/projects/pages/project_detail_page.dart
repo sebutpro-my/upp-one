@@ -10,6 +10,7 @@ import '../../../widgets/app_button.dart';
 import '../../../widgets/app_card.dart';
 import '../../../widgets/app_dropdown.dart';
 import '../../../widgets/app_error_state.dart';
+import '../../../widgets/app_filter_stats.dart' show revealResults;
 import '../../../widgets/app_form_section.dart';
 import '../../../widgets/app_loading_state.dart';
 import '../../../widgets/app_text_field.dart';
@@ -58,6 +59,9 @@ class ProjectDetailPage extends StatefulWidget {
 
 class _ProjectDetailPageState extends State<ProjectDetailPage> {
   final _formKey = GlobalKey<FormState>();
+  final _financeKey = GlobalKey();
+  final _planKey = GlobalKey();
+  final _variationKey = GlobalKey();
   final _note = TextEditingController();
   ProjectDetail? _detail;
   RpcFailure? _loadError;
@@ -281,7 +285,9 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
             label: 'PIC',
             hint: _pics == null
                 ? 'Memuatkan senarai kakitangan...'
-                : pics.isEmpty ? 'Tiada Pegawai Teknikal lain' : 'Pilih PIC',
+                : pics.isEmpty ? 'Tiada kakitangan lain' : 'Pilih PIC',
+            helperText: 'PIC Pentadbiran tidak boleh memperakukan tuntutan, '
+                'merekod APK atau mengisi unjuran.',
             isRequired: true,
             enabled: !_busy,
             initialValue: _picId,
@@ -433,6 +439,26 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                 ),
                 const SizedBox(height: 16),
               ],
+              if (widget.finance != null) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (label, icon, target) in [
+                      ('Ke Kewangan', Icons.account_balance_wallet_outlined,
+                          _financeKey),
+                      ('Ke Unjuran', Icons.timeline, _planKey),
+                      ('Ke APK', Icons.edit_document, _variationKey),
+                    ])
+                      ActionChip(
+                        avatar: Icon(icon, size: 18),
+                        label: Text(label),
+                        onPressed: () => revealResults(target),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
               ProjectMonitoringSection(
                 key: ValueKey('project_monitoring_${project.id}'),
                 projectId: project.id,
@@ -444,13 +470,18 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                 allowsAccess: widget.allowsAccess,
               ),
               if (widget.finance != null)
-                ProjectFinanceSection(
+                KeyedSubtree(
+                  key: _financeKey,
+                  child: ProjectFinanceSection(
                   key: ValueKey('project_finance_${project.id}'),
+                  planKey: _planKey,
+                  variationKey: _variationKey,
                   projectId: project.id,
                   refreshToken: project.version,
                   repository: widget.finance!,
                   forms: widget.financeForms,
                   allowsAccess: widget.allowsAccess,
+                  ),
                 ),
               _section(isDark, 'Kos dan peruntukan', [
                 _field(isDark, 'Kos keseluruhan / siling',

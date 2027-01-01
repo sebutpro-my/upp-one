@@ -30,6 +30,10 @@ class ProjectFinanceSection extends StatefulWidget {
   final bool Function() allowsAccess;
   final bool showTitle;
 
+  /// Scroll targets for the shortcuts at the top of a project.
+  final GlobalKey? planKey;
+  final GlobalKey? variationKey;
+
   const ProjectFinanceSection({
     super.key,
     required this.projectId,
@@ -38,6 +42,8 @@ class ProjectFinanceSection extends StatefulWidget {
     required this.allowsAccess,
     this.refreshToken = 0,
     this.showTitle = false,
+    this.planKey,
+    this.variationKey,
   });
 
   @override
@@ -330,7 +336,8 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
           () => repository.voidPayment(form.targetId!, form.text('note')),
           null,
         ),
-      FinanceFormKind.payment || FinanceFormKind.allocation => (
+      FinanceFormKind.payment || FinanceFormKind.allocation ||
+      FinanceFormKind.voidAllocation => (
           'Rekod bayaran ${form.values['label'] ?? ''}',
           'Rekod bayaran yang telah dibuat dalam sistem kewangan rasmi. '
               'Jika beberapa vot, simpan satu rekod bagi setiap vot dengan '
@@ -830,8 +837,9 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
           ],
           if (form != null) _panel(form, data),
           _contract(isDark, data),
-          _plan(isDark, data),
-          _variations(isDark, data),
+          KeyedSubtree(key: widget.planKey, child: _plan(isDark, data)),
+          KeyedSubtree(
+              key: widget.variationKey, child: _variations(isDark, data)),
           _claims(isDark, data),
           _history(isDark, data),
         ],

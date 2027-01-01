@@ -14,6 +14,7 @@ import 'widgets/app_update_gate.dart';
 import 'widgets/component_preview.dart';
 import 'widgets/form_preview.dart';
 import 'widgets/status_preview.dart';
+import 'widgets/test_site_banner.dart';
 import 'pages/design_system_page.dart';
 import 'pages/app_startup_page.dart';
 
@@ -164,12 +165,12 @@ class _MyAppState extends State<MyApp> {
         mode: _themeMode,
         onChangeMode: _changeThemeMode,
         appVersion: _appVersion,
-        child: widget.enableAppUpdates &&
-                _requiresSupabase
-            ? AppUpdateGate(
-                child: child ?? const SizedBox.shrink(),
-              )
-            : child ?? const SizedBox.shrink(),
+        child: TestSiteBanner(
+          isVisible: isTestSite(Uri.base),
+          child: widget.enableAppUpdates && _requiresSupabase
+              ? AppUpdateGate(child: child ?? const SizedBox.shrink())
+              : child ?? const SizedBox.shrink(),
+        ),
       ),
       home: widget.showDesignPreview
           ? Builder(

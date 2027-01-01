@@ -28,3 +28,9 @@ Merekod dan memantau sahaja; bayaran sebenar dibuat melalui sistem kewangan rasm
 1. Backup. 2. `20270103000100_finance_foundation.sql` (`MODUL KEWANGAN DIPASANG`).
 3. Staging sahaja: ujian `F01-F12 PASS`. 4. Deploy dengan `enable_finance`.
 Undur: deploy semula tanpa `enable_finance`.
+
+## V1.4.1
+- `20270104000100`: Pentadbiran aktif boleh menjadi PIC projek, tanpa kuasa kewangan.
+- `20270105000100`: rekod peruntukan boleh dibatalkan dengan sebab (`V01-V04 PASS`).
+  Jalankan SEBELUM deploy aplikasi.
+- Jalur "LAMAN UJIAN" pada alamat staging; pintasan Kewangan, Unjuran dan APK dalam projek.

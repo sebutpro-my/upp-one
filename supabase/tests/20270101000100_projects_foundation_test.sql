@@ -109,8 +109,8 @@ BEGIN
   PERFORM public.review_project(a,3,'approve');
 
   -- P08: hanya Ketua Unit menetapkan PIC; PIC mesti Pegawai Teknikal.
-  IF public.list_project_pics()::text NOT LIKE '%'||pic2||'%' OR public.list_project_pics()::text LIKE '%'||clerk||'%' THEN RAISE EXCEPTION 'P08 PIC list'; END IF;
-  PERFORM pg_temp.must_fail('P08 clerk PIC',format('SELECT public.assign_project_pic(%L,4,%L)',a,clerk),'22023');
+  IF public.list_project_pics()::text NOT LIKE '%'||pic2||'%' OR public.list_project_pics()::text LIKE '%'||viewer||'%' THEN RAISE EXCEPTION 'P08 PIC list'; END IF;
+  PERFORM pg_temp.must_fail('P08 viewer PIC',format('SELECT public.assign_project_pic(%L,4,%L)',a,viewer),'22023');
   PERFORM public.assign_project_pic(a,4,pic2);
   PERFORM pg_temp.act_as(pic2);
   IF public.get_project(a)->'actions'<>'["phase","edit","contract","note"]'::jsonb THEN RAISE EXCEPTION 'P08 PIC actions %',public.get_project(a)->'actions'; END IF;

@@ -10,6 +10,7 @@ import 'package:upp_one/modules/finance/pages/finance_module_page.dart';
 import 'package:upp_one/modules/finance/pages/project_finance_section.dart';
 import 'package:upp_one/modules/finance/repositories/finance_repository.dart';
 import 'package:upp_one/pages/finance_dashboard_page.dart';
+import 'package:upp_one/widgets/test_site_banner.dart';
 
 import '../projects/project_fixtures.dart' show identity, projectId, requestId;
 
@@ -361,5 +362,67 @@ void main() {
       ..clear();
     expect(navigation.openProjectId, isNull);
     expect(navigation.forms.current, isNull);
+  });
+
+  testWidgets('Rekod peruntukan dibatalkan dengan sebab; sejarah kekal',
+      (tester) async {
+    Map<String, Object?>? sent;
+    const entryId = '90000000-0000-4000-8000-000000000001';
+    Map<String, Object?> entry(String id, bool isVoid) => {
+      'id': id, 'kind': 'original', 'amount': '500000.00',
+      'entry_date': '2027-01-01', 'reference': null, 'note': null,
+      'created_by_name': 'Kewangan Rekaan', 'is_void': isVoid,
+      'void_reason': isVoid ? 'Silap amaun' : null,
+    };
+    await _show(tester, FinanceModulePage(
+      repository: _repository((name, params) async {
+        if (name == 'get_finance_overview') return _overview();
+        if (name == 'get_finance_allocation') {
+          return {'entries': [entry(entryId, false),
+            entry('90000000-0000-4000-8000-000000000002', true)]};
+        }
+        sent = {'name': name, ...params};
+        return _saved;
+      }),
+      navigation: FinanceModuleNavigation()..tab = FinanceTab.allocation,
+      allowsAccess: () => true,
+    ));
+    await tester.tap(find.text('Sejarah pindaan').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('DIBATALKAN'), findsOneWidget);
+    expect(find.textContaining('Sebab: Silap amaun'), findsOneWidget);
+    expect(find.text('Batalkan rekod'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('finance_void_entry_$entryId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('finance_save')));
+    await tester.pumpAndSettle();
+    expect(sent, isNull);
+    await tester.enterText(_input('note'), 'Salah vot');
+    await tester.tap(find.byKey(const Key('finance_save')));
+    await tester.pumpAndSettle();
+    expect(sent, {'name': 'void_finance_allocation', 'p_entry_id': entryId,
+      'p_note': 'Salah vot'});
+    expect(find.text('Rekod peruntukan dibatalkan.'), findsOneWidget);
+  });
+
+  test('Hanya alamat staging dianggap laman ujian', () {
+    expect(isTestSite(Uri.parse('https://upp-one-staging.pages.dev/')), isTrue);
+    expect(isTestSite(Uri.parse('https://a1.upp-one-staging.pages.dev/x')),
+        isTrue);
+    expect(isTestSite(Uri.parse('https://sebutpro-my.github.io/upp-one/')),
+        isFalse);
+    expect(isTestSite(Uri.parse('https://sebutpro-my.github.io/?x=staging')),
+        isFalse);
+  });
+
+  testWidgets('Jalur laman ujian tidak mengubah laman sebenar',
+      (tester) async {
+    await _show(tester, const TestSiteBanner(
+        isVisible: false, child: Text('Kandungan')));
+    expect(find.textContaining('LAMAN UJIAN'), findsNothing);
+    await _show(tester, const TestSiteBanner(
+        isVisible: true, child: Text('Kandungan')), width: 320);
+    expect(find.textContaining('LAMAN UJIAN'), findsOneWidget);
+    expect(find.text('Kandungan'), findsOneWidget);
   });
 }
