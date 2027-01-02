@@ -319,6 +319,7 @@ class FinanceClaim {
   final BigInt paid;
   final ClaimStatus status;
   final String? queryReason;
+  final String? orderNo;
   final Set<ClaimDocument> documents;
   final Set<ClaimAction> actions;
   final int version;
@@ -338,6 +339,7 @@ class FinanceClaim {
         paid = _money(json, 'paid'),
         status = _code(json['status'], ClaimStatus.values),
         queryReason = RpcJson.optionalText(json, 'query_reason'),
+        orderNo = RpcJson.optionalText(json, 'order_no'),
         documents = Set<ClaimDocument>.unmodifiable(RpcJson.list(
             json['documents'], (value) => _code(value, ClaimDocument.values))),
         actions = Set<ClaimAction>.unmodifiable(RpcJson.list(
@@ -427,6 +429,7 @@ class ContractVariation {
   final String approvedDate;
   final String? note;
   final bool isVoid;
+  final String? indentNo;
 
   ContractVariation._(JsonMap json)
       : id = RpcJson.uuid(RpcJson.text(json, 'id')),
@@ -434,7 +437,8 @@ class ContractVariation {
         amount = _money(json, 'amount'),
         approvedDate = RpcJson.date(RpcJson.text(json, 'approved_date')),
         note = RpcJson.optionalText(json, 'note'),
-        isVoid = RpcJson.boolean(json, 'is_void');
+        isVoid = RpcJson.boolean(json, 'is_void'),
+        indentNo = RpcJson.optionalText(json, 'indent_no');
 
   factory ContractVariation.fromJson(Object? value) =>
       ContractVariation._(RpcJson.object(value));
@@ -620,6 +624,8 @@ class ProjectFinance {
   final BigInt? balance;
   final BigInt retention;
   final ProjectSaving saving;
+  final String? indentNo;
+  final String? indentPrintNo;
   final int planVersion;
   final bool canProject;
   final bool canVary;
@@ -649,6 +655,8 @@ class ProjectFinance {
         balance = _optionalMoney(json, 'balance'),
         retention = _money(json, 'retention'),
         saving = ProjectSaving.fromJson(json['saving']),
+        indentNo = RpcJson.optionalText(json, 'indent_no'),
+        indentPrintNo = RpcJson.optionalText(json, 'indent_print_no'),
         planVersion = _integer(json, 'plan_version'),
         canProject = RpcJson.boolean(json, 'can_project'),
         canVary = RpcJson.boolean(json, 'can_vary'),
@@ -693,7 +701,7 @@ class FinancePage<T> {
 enum FinanceFormKind {
   allocation, voidAllocation, projection, votes, variation, voidVariation,
   claim, editClaim, certify, query, cancelClaim, payment, voidPayment,
-  saving, voidSaving;
+  saving, voidSaving, reference;
 
   /// Creates are repeated with the same request id when the result is unknown.
   bool get isCreate => this == allocation || this == variation ||
@@ -729,7 +737,7 @@ class FinanceForms {
   FinanceForm? current;
 }
 
-enum FinanceTab { summary, allocation, commitment, saving, claim }
+enum FinanceTab { summary, allocation, commitment, saving, claim, report }
 
 /// Survives access revalidation; cleared when leaving the module or session.
 class FinanceModuleNavigation {

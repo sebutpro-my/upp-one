@@ -142,6 +142,24 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
     revealResults(_topKey);
   }
 
+  void _reference(String kind, String id, String title,
+          Map<String, String?> values) =>
+      _open(FinanceFormKind.reference, targetId: id, values: {
+        'kind': kind,
+        'title': title,
+        for (final item in values.entries) item.key: item.value ?? '',
+      });
+
+  Widget _referenceLink(String label, VoidCallback onPressed, {Key? key}) =>
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          key: key,
+          onPressed: _busy || _form != null ? null : onPressed,
+          child: Text(label),
+        ),
+      );
+
   Future<void> _openSaving(ProjectFinance data) async {
     if (_busy || !widget.allowsAccess()) return;
     setState(() {
@@ -315,6 +333,34 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
               'transfer_date': form.text('transfer_date'),
               'reference': form.text('reference'),
               'note': form.text('note'),
+            });
+          },
+          null,
+        ),
+      FinanceFormKind.reference => (
+          form.values['title'] ?? 'Nombor rujukan',
+          'Salin nombor daripada sistem kewangan rasmi. Kosongkan untuk '
+              'membuangnya.',
+          [
+            if (form.values['kind'] == 'claim')
+              const FinanceField('order_no', 'No. terimaan arahan bayaran',
+                  FinanceFieldType.text, isRequired: false)
+            else ...[
+              const FinanceField('indent_no', 'No. inden',
+                  FinanceFieldType.text, isRequired: false),
+              if (form.values['kind'] == 'project')
+                const FinanceField('indent_print_no', 'No. cetak inden',
+                    FinanceFieldType.text, isRequired: false),
+            ],
+          ],
+          'Nombor tidak diterima. Semak semula.',
+          () {
+            final kind = form.values['kind']!;
+            return repository.setReference(kind, form.targetId!, {
+              if (kind == 'claim') 'order_no': form.text('order_no')
+              else 'indent_no': form.text('indent_no'),
+              if (kind == 'project')
+                'indent_print_no': form.text('indent_print_no'),
             });
           },
           null,
@@ -522,6 +568,8 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
         if (data.retention > BigInt.zero)
           FinanceLine('Wang tahanan (termasuk dalam baki)',
               FinanceMoney.display(data.retention)),
+        FinanceLine('No. inden', data.indentNo ?? '—'),
+        FinanceLine('No. cetak inden', data.indentPrintNo ?? '—'),
         FinanceBar(
           label: 'Kemajuan fizikal',
           value: '${data.progress}%',
@@ -535,6 +583,12 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
             ratio: FinanceMoney.ratio(data.settled, value),
             color: AppColors.statusSuccess(isDark),
           ),
+        if (data.canVoid)
+          _button('Isi no. inden', Icons.tag, () => _reference(
+              'project', data.projectId, 'No. inden projek', {
+                'indent_no': data.indentNo,
+                'indent_print_no': data.indentPrintNo,
+              }), key: const Key('finance_indent')),
       ],
     );
   }
@@ -733,6 +787,11 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
         ),
         if (item.note != null)
           Text(item.note!, style: AppTypography.bodySmall(isDark)),
+        if (item.indentNo != null) FinanceLine('No. inden', item.indentNo!),
+        if (data.canVoid && !item.isVoid)
+          _referenceLink('Isi no. inden APK/VO', () => _reference(
+              'variation', item.id, 'No. inden APK/VO ${item.reference}',
+              {'indent_no': item.indentNo})),
         if (data.canVary && !item.isVoid)
           Align(
             alignment: Alignment.centerRight,
@@ -856,6 +915,12 @@ class _ProjectFinanceSectionState extends State<ProjectFinanceSection> {
           if (claim.certifiedByName != null)
             FinanceLine('Diperakukan oleh', claim.certifiedByName!),
           FinanceLine('Dibayar', FinanceMoney.display(claim.paid)),
+          FinanceLine('No. arahan bayaran', claim.orderNo ?? '—'),
+          if (data.canVoid && claim.status != ClaimStatus.cancelled)
+            _referenceLink('Isi no. arahan bayaran', () => _reference(
+                'claim', claim.id, 'No. arahan bayaran ${claim.claimNo}',
+                {'order_no': claim.orderNo}),
+                key: ValueKey('finance_order_${claim.id}')),
           if (claim.status == ClaimStatus.queried)
             AppAlert(title: 'Sebab kuiri', message: claim.queryReason ?? '—',
                 type: AppAlertType.warning),

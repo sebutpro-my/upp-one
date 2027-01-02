@@ -3,6 +3,7 @@ import '../../../core/services/guarded_rpc_client.dart';
 import '../../correspondence/models/correspondence_models.dart';
 import '../../projects/models/project_models.dart';
 import '../models/finance_models.dart';
+import '../reports/finance_report.dart';
 
 class FinanceRepository {
   final GuardedRpcClient _client;
@@ -36,6 +37,15 @@ class FinanceRepository {
         'p_limit': pageSize,
         'p_offset': offset,
       }, (value) => FinancePage.fromJson(value, FinanceClaim.fromJson));
+
+  Future<FinanceReportData> report(int year) => _client.call(
+      'get_finance_report', {'p_year': year}, FinanceReportData.fromJson);
+
+  /// [kind] is project, variation or claim.
+  Future<ProjectMutationResult> setReference(
+          String kind, String id, JsonMap data) =>
+      _change('set_finance_reference',
+          {'p_kind': kind, 'p_id': id, 'p_data': data});
 
   Future<SavingPage> savings(int year, String search, int offset) =>
       _client.call('list_finance_savings', {

@@ -20,6 +20,8 @@ import '../../correspondence/widgets/correspondence_calendar_field.dart'
 import '../../projects/models/project_models.dart';
 import '../../tasks/models/task_models.dart' show taskToday;
 import '../models/finance_models.dart';
+import '../reports/finance_report.dart' show FinanceReportData;
+import '../reports/finance_report_section.dart';
 import '../repositories/finance_repository.dart';
 import '../widgets/finance_display.dart';
 import '../widgets/finance_form_panel.dart';
@@ -51,6 +53,7 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
   List<FinanceCommitment> _commitments = const [];
   List<FinanceClaim> _claims = const [];
   SavingPage? _savings;
+  FinanceReportData? _report;
   List<SavingRow> _savingRows = const [];
   final _entries = <String, List<FinanceEntry>>{};
   bool _hasMore = false;
@@ -117,6 +120,11 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
           _savings = page;
           _savingRows = [if (more) ..._savingRows, ...page.items];
           _hasMore = page.hasMore;
+        case FinanceTab.report:
+          final data = await repository.report(_year);
+          if (!mounted || generation != _generation) return;
+          _report = data;
+          _hasMore = false;
         case FinanceTab.claim:
           final page = await repository.claims(_navigation.claimView,
               _navigation.search, more ? _claims.length : 0);
@@ -568,6 +576,10 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
         return _savingList(isDark);
       case FinanceTab.claim:
         return _claimList(isDark);
+      case FinanceTab.report:
+        final report = _report;
+        return report == null
+            ? const [] : [FinanceReportSection(data: report)];
     }
   }
 
@@ -625,6 +637,7 @@ class _FinanceModulePageState extends State<FinanceModulePage> {
                     (FinanceTab.commitment, 'Komitmen'),
                     (FinanceTab.saving, 'Penjimatan'),
                     (FinanceTab.claim, 'Tuntutan & bayaran'),
+                    (FinanceTab.report, 'Laporan'),
                   ])
                     ChoiceChip(
                       key: ValueKey('finance_tab_${tab.name}'),

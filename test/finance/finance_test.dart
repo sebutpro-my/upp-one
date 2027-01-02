@@ -57,7 +57,7 @@ Map<String, Object?> _claim({
   'claim_no': 'IP1', 'kind': 'interim', 'received_date': '2026-12-01',
   'amount_claimed': '80000.00', 'amount_certified': certified,
   'certified_by_name': certified == null ? null : 'PIC Rekaan', 'paid': '0',
-  'status': status, 'query_reason': null, 'documents': ['award'],
+  'order_no': null, 'status': status, 'query_reason': null, 'documents': ['award'],
   'actions': actions, 'version': 7,
 };
 
@@ -81,6 +81,7 @@ Map<String, Object?> _project({
   'is_awarded': true, 'ceiling_cost': '1000000.00',
   'contract_price': '250000.00', 'contract_value': '265000.00',
   'settled': '195000.00', 'balance': '70000.00', 'retention': '0',
+  'indent_no': 'IK-01', 'indent_print_no': null,
   'saving': saving ?? _saving(canShare: clerk),
   'plan_version': 2, 'can_project': pic, 'can_vary': pic,
   'can_vote': pic || clerk, 'can_claim': clerk, 'can_void': clerk,
@@ -98,7 +99,7 @@ Map<String, Object?> _project({
   'variations': [
     {
       'id': '80000000-0000-4000-8000-000000000001', 'reference': 'APK1',
-      'amount': '15000.00', 'approved_date': '2026-11-01', 'note': null,
+      'amount': '15000.00', 'approved_date': '2026-11-01', 'note': null, 'indent_no': null,
       'is_void': false,
     },
   ],
@@ -540,5 +541,29 @@ void main() {
     await tester.tap(find.byKey(const Key('finance_save')));
     await tester.pumpAndSettle();
     expect(find.textContaining('sudah ada untuk tahun 2027'), findsOneWidget);
+  });
+
+  testWidgets('Kewangan mengisi no. inden dan arahan bayaran',
+      (tester) async {
+    final sent = <Object?>[];
+    await _show(tester, _section((name, params) async {
+      if (name == 'get_project_finance') return _project(clerk: true);
+      sent.add([params['p_kind'], params['p_id'], params['p_data']]);
+      return _saved;
+    }, FinanceForms()));
+    await tester.tap(find.byKey(const Key('finance_indent')));
+    await tester.pumpAndSettle();
+    await tester.enterText(_input('indent_print_no'), 'CI-01');
+    await tester.tap(find.byKey(const Key('finance_save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('finance_order_$_claimId')));
+    await tester.pumpAndSettle();
+    await tester.enterText(_input('order_no'), 'AB-01');
+    await tester.tap(find.byKey(const Key('finance_save')));
+    await tester.pumpAndSettle();
+    expect(sent, [
+      ['project', projectId, {'indent_no': 'IK-01', 'indent_print_no': 'CI-01'}],
+      ['claim', _claimId, {'order_no': 'AB-01'}],
+    ]);
   });
 }
