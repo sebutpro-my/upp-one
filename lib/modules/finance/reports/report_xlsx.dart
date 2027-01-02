@@ -145,7 +145,7 @@ String _sheet(ReportTable table, String subtitle) {
       '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" '
       'header="0.3" footer="0.3"/>'
       '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" '
-      'fitToHeight="0"/><headerFooter><oddFooter>&amp;L${_escape(_escape(reportUnit))}'
+      'fitToHeight="0"/><headerFooter><oddFooter>&amp;L${_escape(reportUnit.replaceAll('&', '&&'))}'
       '&amp;RMuka surat &amp;P / &amp;N</oddFooter></headerFooter></worksheet>';
 }
 

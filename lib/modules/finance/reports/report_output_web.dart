@@ -69,6 +69,6 @@ bool printReportPage(String html) {
     ..write(html)
     ..close();
   page.focus();
-  Timer(const Duration(milliseconds: 500), page.print);
+  Timer(const Duration(milliseconds: 500), () => page.print());
   return true;
 }
