@@ -40,3 +40,7 @@ Undur: deploy semula tanpa `enable_finance`.
 - Penjimatan asal = siling − harga kontrak; baki = siling − nilai kontrak semasa + diterima − digunakan.
 - Penjimatan boleh digunakan untuk projek lain hanya di bawah vot (atau sumber tanpa vot) yang sama,
   tidak melebihi baki vot itu. APK/VO melebihi baki dibenarkan dengan amaran.
+
+## V1.4.3
+- `20270107000100` (`Y01-Y03 PASS`): penjimatan P73, Pejabat Menteri Besar dan LKWA tidak boleh
+  merentas tahun peruntukan. MAINJ, L171 dan L172 dikecualikan. Database sahaja.
