@@ -146,7 +146,7 @@ BEGIN
       AND EXISTS (SELECT 1 FROM private.project_fundings f WHERE f.project_id = p.id AND f.year = p_year))
   )
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
-      'id', r.id, 'project_no', COALESCE((r.p).quotation_no, (r.p).reference_no), 'title', (r.p).title, 'kind', (r.p).kind,
+      'id', r.id, 'project_no', COALESCE((r.p).quotation_no, (r.p).reference_no), 'title', (r.p).title, 'kind', (r.p).kind, 'phase', (r.p).phase,
       'contractor_name', (r.p).contractor_name, 'source', r.source, 'vote_code', r.vote_code, 'buckets', r.buckets,
       'start_date', (r.p).start_date, 'end_date', COALESCE((r.p).extended_end_date, (r.p).end_date),
       'is_awarded', (r.p).award_date IS NOT NULL AND (r.p).contract_price IS NOT NULL,

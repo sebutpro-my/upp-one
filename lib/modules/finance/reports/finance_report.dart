@@ -72,6 +72,7 @@ class ReportProject {
   final String projectNo;
   final String title;
   final bool isContinuing;
+  final String phase;
   final String? contractorName;
   final String source;
   final String? voteCode;
@@ -99,6 +100,7 @@ class ReportProject {
       : projectNo = RpcJson.text(json, 'project_no'),
         title = RpcJson.text(json, 'title'),
         isContinuing = json['kind'] == 'continuing',
+        phase = RpcJson.text(json, 'phase'),
         contractorName = _text(json, 'contractor_name'),
         source = RpcJson.text(json, 'source'),
         voteCode = _text(json, 'vote_code'),
@@ -129,7 +131,9 @@ class ReportProject {
   BigInt get variation =>
       price == null ? BigInt.zero : value! - price!;
   String get bucketText => buckets.join(', ');
-  String get status => !isAwarded ? 'Belum mula'
+  /// UPP flow: ditanggung (title and budget approved), perolehan, pelaksanaan.
+  String get status => !isAwarded
+      ? phase == 'procurement' ? 'Perolehan' : 'Tanggung'
       : settled >= value! ? 'Siap bayaran' : 'Dalam pelaksanaan';
 }
 
@@ -447,7 +451,8 @@ ReportTable _votePage(FinanceReportData data, FinanceRow row) {
       ('Dibayar (RM)', row.paid),
       ('Belum komited (RM)', row.uncommitted),
       ('Bilangan kerja', projects.length),
-      ('Belum mula', count('Belum mula')),
+      ('Tanggung', count('Tanggung')),
+      ('Perolehan', count('Perolehan')),
       ('Dalam pelaksanaan', count('Dalam pelaksanaan')),
       ('Siap bayaran', count('Siap bayaran')),
     ],

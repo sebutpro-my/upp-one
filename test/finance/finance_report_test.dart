@@ -12,10 +12,12 @@ import 'package:upp_one/modules/finance/reports/report_xlsx.dart';
 
 Map<String, Object?> _project(String no, {
   String? price = '270000.00', String value = '282000.00',
-  String settled = '100000.00', List<Object?> claims = const [],
+  String settled = '100000.00', String phase = 'planning',
+  List<Object?> claims = const [],
   List<Object?> payments = const [], List<Object?> variations = const [],
 }) => {
   'id': no, 'project_no': no, 'title': 'Projek $no <A&B>', 'kind': 'new',
+  'phase': phase,
   'contractor_name': 'Syarikat Rekaan', 'source': 'P73', 'vote_code': '73002',
   'buckets': ['73002'], 'start_date': '2027-01-05', 'end_date': '2027-03-01',
   'is_awarded': price != null, 'ceiling': '300000.00', 'funding': '300000.00',
@@ -62,6 +64,7 @@ FinanceReportData _data() => FinanceReportData.fromJson({
         'retention': '5000.00', 'lad': '0', 'deduction': '100.05'},
     ]),
     _project('B', price: null),
+    _project('C', price: null, phase: 'procurement'),
   ],
 });
 
@@ -93,7 +96,9 @@ void main() {
 
   test('Helaian vot: APK/VO dikira sekali; projek belum SST tiada baki', () {
     final vote = _table(tables, '73002');
-    expect(vote.rows, hasLength(3));
+    expect(vote.rows, hasLength(4));
+    expect([for (final row in vote.rows) if (!row.isDetail) row.cells[13]],
+        ['Dalam pelaksanaan', 'Tanggung', 'Perolehan']);
     expect(vote.rows[1].isDetail, isTrue);
     expect(vote.rows[1].cells[9], 'DB1');
     expect(vote.total(4), _rm('12000'));
@@ -121,8 +126,8 @@ z = zipfile.ZipFile(sys.argv[1])
 assert z.testzip() is None
 for n in z.namelist(): E.fromstring(z.read(n))
 s = z.read("xl/worksheets/sheet8.xml").decode()
-assert "<f>C16-D16-E16</f><v>18000.00</v>" in s, s[:3000]
-assert "SUM(F16:F18)" in s and "Projek A &lt;A&amp;B&gt;" in s
+assert "<f>C17-D17-E17</f><v>18000.00</v>" in s, s[:3000]
+assert "SUM(F17:F20)" in s and "Projek A &lt;A&amp;B&gt;" in s
 print(len(z.namelist()))
 ''', file.path]);
     expect(result.exitCode, 0, reason: '${result.stderr}');

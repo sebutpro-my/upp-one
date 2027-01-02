@@ -79,8 +79,8 @@ BEGIN
   -- R03: data laporan dibaca oleh Ketua Unit; peranan tanpa Kewangan ditolak.
   PERFORM pg_temp.act_as(head); r := public.get_finance_report(2001);
   SELECT v INTO t FROM jsonb_array_elements(r->'projects') v WHERE v->>'id'=a::text;
-  PERFORM pg_temp.expect('R03 row',concat_ws('/',t->>'vote_code',t->>'end_date',t->>'ceiling',t->>'value',t->>'given',t->>'committed',t->>'paid',t->>'settled',t->>'retention',t#>>'{claims,0,order_no}',t#>>'{payments,0,net}'),
-    '73002/2001-06-01/300000.00/282000.00/18000.00/282000.00/95000.00/95000.00/5000.00/AB1/95000.00');
+  PERFORM pg_temp.expect('R03 row',concat_ws('/',t->>'phase',t->>'vote_code',t->>'end_date',t->>'ceiling',t->>'value',t->>'given',t->>'committed',t->>'paid',t->>'settled',t->>'retention',t#>>'{claims,0,order_no}',t#>>'{payments,0,net}'),
+    'planning/73002/2001-06-01/300000.00/282000.00/18000.00/282000.00/95000.00/95000.00/5000.00/AB1/95000.00');
   PERFORM pg_temp.expect('R03 next year excludes payments',(SELECT jsonb_array_length(v->'payments')::text FROM jsonb_array_elements(public.get_finance_report(2002)->'projects') v WHERE v->>'id'=a::text),'0');
   RESET ROLE; UPDATE public.user_role_assignments SET role_code='administration' WHERE user_id=fin; SET LOCAL ROLE authenticated;
   PERFORM pg_temp.act_as(fin); PERFORM pg_temp.must_fail('R03 administration','SELECT public.get_finance_report(2001)','42501');
